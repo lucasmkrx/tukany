@@ -130,6 +130,9 @@ The [design notes](docs/design.md) explain the research and layout decisions.
 
 ## Engineering highlights
 
+Lucas Marques explains how the fretboard, audio player, and printable guides
+share a pitch model in the [Tukany case study](https://lucasgmarques.com/projects/tukany).
+
 | Decision                       | Purpose                                                                | Where to look                                                      |
 | ------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Shared pitch model             | Keep web and PDF notes consistent across tunings and handedness        | [Music engine](src/music.mjs)                                      |
