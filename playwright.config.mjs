@@ -19,7 +19,15 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    {
+      name: 'webkit',
+      use: {
+        ...devices['Desktop Safari'],
+        // Match the other CI browsers at 1x on software-rendered runners.
+        // Keep Safari's native 2x coverage in local runs.
+        ...(process.env.CI && { deviceScaleFactor: 1 }),
+      },
+    },
   ],
   webServer: {
     command: 'npm run build && node scripts/serve.mjs',

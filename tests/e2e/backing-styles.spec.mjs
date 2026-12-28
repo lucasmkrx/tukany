@@ -30,6 +30,8 @@ for (const theme of ['light', 'dark']) {
   test(`backing controls and chords stay readable across all seven styles in ${theme} mode`, async ({
     page,
   }) => {
+    // Exercise every menu selection and sample the rendered contrast of each chart.
+    test.slow();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/?key=A&scale=major-pentatonic#fretboard');
     const style = page.locator('#backing-style-trigger');

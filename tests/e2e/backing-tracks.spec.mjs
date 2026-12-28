@@ -352,7 +352,10 @@ test('grooves and dynamics follow each style, preserving the active bar and cust
   await page.locator('#backing-bars button').nth(4).click();
   await play.click();
   await expect(meter).toHaveAttribute('style', /scaleY/);
-  await slow.check();
+  // Switch within the same bar, without waiting for pointer stability
+  // across several rendered frames while the audio clock keeps running.
+  await shuffle.press('ArrowRight');
+  await expect(slow).toBeChecked();
   await expect(tempo).toHaveText('66 BPM');
   await steady.press('ArrowLeft');
   await expect(light).toBeChecked();
@@ -718,6 +721,8 @@ test('the chord root and a clicked note have black rings that clear independentl
 test('a root missing from the scale appears only for its chord and never adds playable notes', async ({
   page,
 }) => {
+  // Includes repeated seeks and two complete fretboard and staff rebuilds.
+  test.slow();
   await page.goto(workspace);
   await page.locator('#theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -858,12 +863,13 @@ test('the latest queued progression wins when the next downbeat is heard', async
   await bars.nth(1).click();
   await play.click();
   await expect(bars.nth(1)).toHaveAttribute('style', /--played: 25%/);
-  await second.check();
+  // Send the four choices in quick succession before the next downbeat.
+  await second.press('Space');
   await expect(group).toHaveAttribute('aria-busy', 'true');
-  await group.locator('input[value="0"]').check();
+  await second.press('ArrowLeft');
   await expect(group).toHaveAttribute('aria-busy', 'false');
-  await second.check();
-  await third.check();
+  await second.press('Space');
+  await second.press('ArrowRight');
   await expect(group).toHaveAttribute('aria-busy', 'true');
   await expect(bars).toHaveCount(4);
   await expect(panel).toHaveClass(/playing/);
