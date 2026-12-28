@@ -1,5 +1,0 @@
-# Allow crawlers to read all language editions and rendering assets.
-User-agent: *
-Allow: /
-
-Sitemap: https://tukany.com/sitemap.xml

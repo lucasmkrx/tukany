@@ -125,7 +125,9 @@ export const copy = {
     lowerString: 'Lower string {string} by a semitone',
     raiseString: 'Raise string {string} by a semitone',
     selected: 'Selected scale',
-    familyScope: 'Current family',
+    transposeGuide: 'Transposition guide',
+    scaleInAllKeys: '{scale} in all 12 keys',
+    compareOnRoot: 'Compare scales and arpeggios on {root}',
     catalogScope: 'Full catalog',
     exporting: 'Building PDF',
     ready: 'Ready',
@@ -163,10 +165,10 @@ export const copy = {
     skip: 'Skip to fretboard',
     tuningOrder: 'String {string} must be higher than string {previous}.',
     exportFailed: 'The PDF could not be created. Please try again.',
-    pageTitle: 'Tukany · Free guitar and bass scale finder',
+    pageTitle: 'Tukany · Free guitar and bass scale finder with audio and PDFs',
     explorerTitle: 'Interactive scale diagrams for guitar and bass',
     metaDescription:
-      'Find guitar and bass scales and arpeggios on an interactive fretboard. Hear the notes, try custom tunings and print free PDF charts for either hand.',
+      'Find scales and arpeggios on the guitar or bass fretboard. Play along with backing tracks and print a chart in one key or a PDF guide in all 12 keys.',
     socialImageAlt:
       'Tukany’s charcoal and orange toucan logo and wordmark beside an electric guitar',
     noScript: 'Enable JavaScript to play notes and customize your fretboard.',
@@ -295,7 +297,9 @@ export const copy = {
     lowerString: 'Abaixar a corda {string} em um semitom',
     raiseString: 'Subir a corda {string} em um semitom',
     selected: 'Escala selecionada',
-    familyScope: 'Família atual',
+    transposeGuide: 'Guia de transposição',
+    scaleInAllKeys: '{scale} nas 12 tonalidades',
+    compareOnRoot: 'Compare escalas e arpejos em {root}',
     catalogScope: 'Catálogo completo',
     exporting: 'Gerando PDF',
     ready: 'Pronto',
@@ -336,7 +340,7 @@ export const copy = {
     pageTitle: 'Tukany · Escalas para guitarra e baixo com áudio e PDF',
     explorerTitle: 'Diagramas interativos de escalas para guitarra e baixo',
     metaDescription:
-      'Explore escalas e arpejos no braço da guitarra ou do baixo. Ouça as notas, personalize a afinação e baixe grátis diagramas em PDF para destros ou canhotos.',
+      'Encontre escalas e arpejos no braço da guitarra ou do baixo. Toque com acompanhamento e baixe grátis um diagrama ou um guia em PDF nas 12 tonalidades.',
     socialImageAlt:
       'Um tucano cinza-escuro e laranja e o nome Tukany ao lado de uma guitarra elétrica',
     noScript: 'Ative o JavaScript para ouvir as notas e personalizar o diagrama.',
@@ -465,7 +469,9 @@ export const copy = {
     lowerString: 'Bajar la cuerda {string} un semitono',
     raiseString: 'Subir la cuerda {string} un semitono',
     selected: 'Escala seleccionada',
-    familyScope: 'Familia actual',
+    transposeGuide: 'Guía de transposición',
+    scaleInAllKeys: '{scale} en las 12 tonalidades',
+    compareOnRoot: 'Compara escalas y arpegios en {root}',
     catalogScope: 'Catálogo completo',
     exporting: 'Generando PDF',
     ready: 'Listo',
@@ -507,7 +513,7 @@ export const copy = {
     pageTitle: 'Tukany · Escalas para guitarra y bajo con audio y PDF',
     explorerTitle: 'Diagramas interactivos de escalas para guitarra y bajo',
     metaDescription:
-      'Explora escalas y arpegios en la guitarra o el bajo. Escucha las notas, cambia la afinación y descarga gratis diagramas en PDF para zurdos o diestros.',
+      'Localiza escalas y arpegios en la guitarra o el bajo. Toca con acompañamiento y descarga gratis un diagrama o una guía PDF para las 12 tonalidades.',
     socialImageAlt:
       'Un tucán gris oscuro y naranja y el nombre Tukany junto a una guitarra eléctrica',
     noScript: 'Activa JavaScript para escuchar las notas y personalizar el diapasón.',

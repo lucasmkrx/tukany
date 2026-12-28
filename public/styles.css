@@ -3000,9 +3000,6 @@ input.backing-slider[type='range'] {
   border-color: var(--hover-border);
   background: var(--paper);
 }
-.export-card:has(+ [hidden]) {
-  grid-column: 1 / -1;
-}
 .export-card:hover:enabled {
   border-color: var(--hover-border);
   background: var(--pale);
@@ -3028,6 +3025,7 @@ input.backing-slider[type='range'] {
   color: var(--muted);
   font-size: 14px;
   font-weight: 400;
+  text-wrap: balance;
 }
 .export-card .export-estimate {
   padding-bottom: 12px;
@@ -3043,31 +3041,40 @@ input.backing-slider[type='range'] {
   border-top: 1px solid var(--control-border);
   justify-content: space-between;
 }
-.export-catalog {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 4px 12px;
-  margin-top: 10px;
-  padding: 6px 0;
+.export-comparisons h3 {
+  margin: 20px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.export-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) auto;
+  gap: 3px 14px;
+  width: 100%;
+  padding: 12px 8px;
   border: 0;
+  border-top: 1px solid var(--rule);
   border-radius: 0;
   background: transparent;
   text-align: start;
+  overflow-wrap: anywhere;
 }
-.export-catalog:hover:enabled {
-  background: transparent;
+.export-row:hover:enabled {
+  background: var(--subtle);
+  border-color: var(--rule);
 }
-.export-catalog .export-title {
+.export-row .export-title {
   margin: 0;
-  font: 600 14px/1.4 var(--type);
+  font: 550 15px/1.4 var(--type);
   letter-spacing: normal;
 }
-.export-catalog .export-action {
+.export-row .export-action {
   margin: 0;
   padding: 0;
   border: 0;
   font-size: 13px;
+}
+.export-row .export-action span {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -3248,6 +3255,16 @@ button:not(:disabled):active {
   .export-cards {
     grid-template-columns: minmax(0, 1fr);
   }
+  .export-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: 0;
+  }
+  .export-row .export-action {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  .export-row .export-estimate {
+    font-size: 13px;
+  }
   .scale-header {
     padding: 16px 20px 12px;
   }
@@ -3299,6 +3316,31 @@ button:not(:disabled):active {
   .settings-card,
   .export-panel {
     padding: 14px;
+  }
+  .export-card {
+    padding: 14px 15px 0;
+  }
+  .export-card .export-title {
+    font-size: 20px;
+    text-wrap: balance;
+  }
+  .export-comparisons h3 {
+    text-wrap: balance;
+  }
+  .export-row .export-action {
+    background: var(--subtle);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    justify-content: center;
+  }
+  .export-row .export-action span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .scale-header {
     flex-direction: column;

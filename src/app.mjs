@@ -31,7 +31,7 @@ import {
 } from './workspace.mjs';
 import { FAMILIES } from './catalog.mjs';
 import { copy } from './i18n.mjs';
-import { explorerPath, syncExplorerPage } from './site.mjs';
+import { explorerPath, openLinkedAnswer, syncExplorerPage } from './site.mjs';
 import { LANGUAGES, tuningName as localizedTuningName } from './locales.mjs';
 import { boardMarkup, escape, isAccidentalPitch, pitchColor } from './board.mjs';
 import {
@@ -62,6 +62,7 @@ try {
 let paperSize = saved.paperSize === 'letter' ? 'letter' : 'a4';
 const projectRoot = new URL('../', import.meta.url);
 const routeLanguage = document.documentElement.dataset.pageLanguage;
+window.addEventListener('hashchange', openLinkedAnswer);
 const entryParams = new URLSearchParams(location.search);
 const setupParams = new URLSearchParams(entryParams);
 if (routeLanguage !== 'en' && !setupParams.has('lang'))
@@ -522,38 +523,49 @@ function renderTuning(s) {
 }
 const exportCards = [...document.querySelectorAll('[data-export]')];
 
+// The transposition guide repeats a single selection, including a custom
+// formula. Both the page estimate and the download use the same PDF options.
+function exportOptions(card) {
+  const choice = card.dataset.export;
+  return choice === 'all-keys' ? { scope: 'selected', allKeys: true } : { scope: choice };
+}
+
 function renderExport({ resetStatus = true } = {}) {
   if (!exporting && resetStatus) $('export-status').textContent = '';
   const s = selection(exporting?.snapshot ?? state);
   const t = copy[state.lang];
   const root = rootName(s);
+  const scale = scaleName(s.scaleData, state.lang);
+  const titles = {
+    selected: `${root} ${scale}`,
+    'all-keys': t.scaleInAllKeys.replace('{scale}', scale),
+    family: FAMILIES[s.scaleData.family]?.[state.lang],
+    catalog: t.catalogScope,
+  };
+  $('compare-root').textContent = t.compareOnRoot.replace('{root}', root);
   const pattern = exporting ? exporting.pattern : currentPattern();
   const paper = $('export-paper');
   paper.disabled = Boolean(exporting);
   paper.querySelector(`input[value="${paperSize}"]`).checked = true;
+  const unit = (term) => (state.lang === 'de' ? term : term.toLowerCase());
   $('export-setup').textContent = [
-    `${t[s.instrument]} (${s.strings} ${t.strings.toLowerCase()})`,
+    `${t[s.instrument]} (${s.strings} ${unit(t.strings)})`,
     tuningSummary(s),
-    `${s.frets} ${t.frets.toLowerCase()}`,
+    `${s.frets} ${unit(t.frets)}`,
     t[s.hand],
     t[s.labels],
     LANGUAGES[s.lang].label,
   ].join(' · ');
   for (const card of exportCards) {
-    const scope = card.dataset.export;
+    const choice = card.dataset.export;
     const active = exporting?.card === card;
-    card.hidden = scope === 'family' && s.scale === 'custom';
+    card.hidden = choice === 'family' && s.scale === 'custom';
     if (card.hidden) continue;
-    const { count, pages } = exportPreview(s, { scope });
-    const collection =
-      scope === 'family' ? FAMILIES[s.scaleData.family]?.[state.lang] : t.catalogScope;
-    card.querySelector('.export-title').textContent =
-      scope === 'selected'
-        ? `${root} ${scaleName(s.scaleData, state.lang)}`
-        : t.collectionOnRoot.replace('{collection}', collection).replace('{root}', root);
+    const { count, pages } = exportPreview(s, exportOptions(card));
+    card.querySelector('.export-title').textContent = titles[choice];
     const pageCount = `${pages} ${pages === 1 ? t.page : t.pages}`;
     const detail =
-      scope === 'selected'
+      choice === 'selected'
         ? pattern && `${t.pattern} ${pattern.number}`
         : `${count} ${count === 1 ? t.scaleMap : t.scaleMaps}`;
     card.querySelector('.export-estimate').textContent = [detail, pageCount]
@@ -1002,7 +1014,7 @@ async function downloadAtlas(card) {
     return;
   }
   const snapshot = { ...state, range };
-  const scope = card.dataset.export;
+  const options = exportOptions(card);
   const exportPaper = paperSize;
   const controller = new AbortController();
   exporting = { card, controller, snapshot, pattern: currentPattern() };
@@ -1012,7 +1024,7 @@ async function downloadAtlas(card) {
     const [{ createAtlas }] = await Promise.all([import('./pdf.mjs'), ensurePdf()]);
     controller.signal.throwIfAborted();
     const bytes = await createAtlas(snapshot, {
-      scope,
+      ...options,
       paperSize: exportPaper,
       signal: controller.signal,
       progress: (n, total) => {
@@ -1023,16 +1035,16 @@ async function downloadAtlas(card) {
     controller.signal.throwIfAborted();
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     const link = document.createElement('a');
-    const edition =
-      scope === 'family'
-        ? `family-${selection(snapshot).scaleData.family}`
-        : scope === 'catalog'
-          ? 'catalog'
-          : `chart-${snapshot.scale}`;
-    const patternSuffix =
-      scope === 'selected' && snapshot.range !== 'full' ? `-${snapshot.range}` : '';
+    const root = rootName(snapshot).replaceAll('♯', 'sharp').replaceAll('♭', 'flat');
+    const pattern = snapshot.range === 'full' ? '' : `-${snapshot.range}`;
+    const edition = {
+      selected: `chart-${snapshot.scale}-${root}${pattern}`,
+      'all-keys': `${snapshot.scale}-all-keys`,
+      family: `family-${selection(snapshot).scaleData.family}-${root}`,
+      catalog: `catalog-${root}`,
+    }[card.dataset.export];
     link.href = url;
-    link.download = `tukany-${snapshot.instrument}-${snapshot.strings}-${snapshot.tuning}-${edition}-${rootName(snapshot).replaceAll('♯', 'sharp').replaceAll('♭', 'flat')}${patternSuffix}-${snapshot.hand}-${exportPaper}-${snapshot.lang}.pdf`;
+    link.download = `tukany-${snapshot.instrument}-${snapshot.strings}-${snapshot.tuning}-${edition}-${snapshot.hand}-${exportPaper}-${snapshot.lang}.pdf`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     $('export-status').textContent = copy[state.lang].ready;

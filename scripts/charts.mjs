@@ -13,7 +13,7 @@ import {
   STRING_COUNTS,
 } from '../src/music.mjs';
 import { diagramLink, scaleRow } from '../src/scale-chart.mjs';
-import { chartPath, explorerPath } from '../src/site.mjs';
+import { chartPath, explorerPath, referencesUrl } from '../src/site.mjs';
 import { languageLinks, metadata } from './homepage.mjs';
 
 function scaleGroups(lang) {
@@ -23,20 +23,12 @@ function scaleGroups(lang) {
     name: names[lang],
     headers: [t.scale, t.formula, t.notes, t.fretboard],
     rows: SCALES.filter((scale) => scale.family === family).map(
-      ({ id, name, formula }) => {
-        const data = scaleRow(id);
-        const links = ['guitar', 'bass'].map(
-          (instrument) =>
-            `<a data-instrument="${instrument}" href="${escape(data[instrument])}"
-          aria-label="${escape(t[instrument])} · ${escape(name[lang])}">${escape(t[instrument])}</a>`,
-        );
-        return `<tr id="${id}">
-        <th scope="row">${escape(name[lang])}</th>
-        <td class="chart-formula" data-label="${escape(t.formula)}">${formula.map(prettyDegree).join(' ')}</td>
-        <td class="chart-notes" data-label="${escape(t.notes)}">${data.notes}</td>
-        <td><div class="chart-links">${links.join('')}</div></td>
-      </tr>`;
-      },
+      ({ id, name, formula }) => ({
+        id,
+        name: name[lang],
+        formula: formula.map(prettyDegree).join(' '),
+        ...scaleRow(id),
+      }),
     ),
   }));
 }
@@ -55,26 +47,49 @@ function tuningGroups(lang) {
         id: instrument + '-' + strings,
         name,
         headers: [t.tuning, t.openStrings],
-        rows: tunings.map((tuning) => {
-          const href = diagramLink({ instrument, strings, tuning: tuning.id });
-          const notes = tuning.notes.map((midi) => midiName(midi, tuning.preferred));
-          const label = escape(tuningName(tuning, lang));
-          return `<tr id="${tuning.id}">
-            <th scope="row"><a href="${escape(href)}" aria-label="${label} · ${escape(name)}">${label}</a></th>
-            <td class="chart-notes">${notes.join(' ')}</td>
-          </tr>`;
-        }),
+        rows: tunings.map((tuning) => ({
+          id: tuning.id,
+          name: tuningName(tuning, lang),
+          href: diagramLink({ instrument, strings, tuning: tuning.id }),
+          notes: tuning.notes.map((midi) => midiName(midi, tuning.preferred)).join(' '),
+        })),
       };
     }),
   );
 }
 
-function table({ id, name, headers, rows }) {
+// The HTML and Markdown tables share wording, row order, pitches and practice URLs.
+export function chartGroups(lang, kind) {
+  return kind === 'scale' ? scaleGroups(lang) : tuningGroups(lang);
+}
+
+function tableRow(row, group, t) {
+  const label = escape(row.name);
+  if (row.href) {
+    return `<tr id="${row.id}">
+      <th scope="row"><a href="${escape(row.href)}" aria-label="${label} · ${escape(group)}">${label}</a></th>
+      <td class="chart-notes">${row.notes}</td>
+    </tr>`;
+  }
+  const links = ['guitar', 'bass'].map(
+    (instrument) =>
+      `<a data-instrument="${instrument}" href="${escape(row[instrument])}"
+        aria-label="${escape(t[instrument])} · ${label}">${escape(t[instrument])}</a>`,
+  );
+  return `<tr id="${row.id}">
+    <th scope="row">${label}</th>
+    <td class="chart-formula" data-label="${escape(t.formula)}">${row.formula}</td>
+    <td class="chart-notes" data-label="${escape(t.notes)}">${row.notes}</td>
+    <td><div class="chart-links">${links.join('')}</div></td>
+  </tr>`;
+}
+
+function table({ id, name, headers, rows }, t) {
   return `<section id="group-${id}" class="panel chart-group">
     <h2 id="heading-${id}">${escape(name)}</h2>
     <table aria-labelledby="heading-${id}">
       <thead><tr>${headers.map((label) => `<th scope="col">${escape(label)}</th>`).join('')}</tr></thead>
-      <tbody>${rows.join('\n')}</tbody>
+      <tbody>${rows.map((row) => tableRow(row, name, t)).join('\n')}</tbody>
     </table>
   </section>`;
 }
@@ -87,19 +102,18 @@ function rootPicker(t) {
   return `<label>${escape(t.root)} <select id="chart-root" disabled>${options.join('')}</select></label>`;
 }
 
-export function chartPage(lang, kind) {
+export function chartPage(lang, kind, groups) {
   const t = copy[lang];
   const info = discoveryCopy[lang];
   const scale = kind === 'scale';
   const other = scale ? 'tuning' : 'scale';
-  const groups = scale ? scaleGroups(lang) : tuningGroups(lang);
   const jumpLinks = groups.map(
     ({ id, name }) => `<a href="#group-${id}">${escape(name)}</a>`,
   );
   return `<!doctype html>
 <html lang="${LANGUAGES[lang].tag}">
   <head>
-    ${metadata(lang, kind)}
+    ${metadata(lang, kind, groups)}
     <link rel="stylesheet" href="./charts.css" />
   </head>
   <body id="top" class="chart-page ${kind}-chart">
@@ -121,10 +135,11 @@ export function chartPage(lang, kind) {
         ${scale ? rootPicker(t) : `<span>${escape(t.openStrings)}</span>`}
         <a href="#top">${escape(t.backToTop)} <i class="icon fa-solid fa-arrow-up" aria-hidden="true"></i></a>
       </div>
-      ${groups.map(table).join('\n')}
+      ${groups.map((group) => table(group, t)).join('\n')}
       <div class="chart-links">
         <a href="${explorerPath(lang)}">${escape(t.explorerTitle)}</a>
         <a href="${chartPath(lang, other)}">${escape(info[other + 'Link'])}</a>
+        <a href="${referencesUrl}" hreflang="en">${escape(info.references)}</a>
       </div>
     </main>
     <footer class="site-footer">

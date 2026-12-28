@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { explorerPage } from './homepage.mjs';
-import { chartPage } from './charts.mjs';
-import { textCatalog } from './llms.mjs';
-import { sitemap } from './sitemap.mjs';
+import { chartGroups, chartPage } from './charts.mjs';
+import { assistantDirectory, markdownPage, textCatalog } from './llms.mjs';
+import { robots, sitemap } from './sitemap.mjs';
 import { chartKinds, chartPath, explorerPath } from '../src/site.mjs';
 import { LANGUAGES } from '../src/locales.mjs';
 import { cp, mkdir, rm, writeFile, readFile, readdir } from 'node:fs/promises';
@@ -98,7 +98,7 @@ for (const [name, source] of modules) {
     );
   await writeFile(new URL(`src/${name}`, dist), versioned);
 }
-async function writePage(path, source) {
+async function writePage(path, source, markdown) {
   const directory = new URL(path, dist);
   await mkdir(directory, { recursive: true });
   const depth = path.split('/').length - 2;
@@ -110,15 +110,24 @@ async function writePage(path, source) {
     )
     .replace(/\b(href|src|data-flag)="\.\//g, `$1="${prefix}`);
   await writeFile(new URL('index.html', directory), html);
+  await writeFile(new URL('index.md', directory), markdown);
 }
 const template = await readFile(new URL('public/index.html', root), 'utf8');
 for (const lang of Object.keys(LANGUAGES)) {
-  await writePage(explorerPath(lang), explorerPage(template, lang));
-  for (const kind of chartKinds)
-    await writePage(chartPath(lang, kind), chartPage(lang, kind));
+  await writePage(explorerPath(lang), explorerPage(template, lang), markdownPage(lang));
+  for (const kind of chartKinds) {
+    const groups = chartGroups(lang, kind);
+    await writePage(
+      chartPath(lang, kind),
+      chartPage(lang, kind, groups),
+      markdownPage(lang, kind, groups),
+    );
+  }
 }
 await writeFile(new URL('site.webmanifest', dist), versionVisualAssets(manifest));
+await writeFile(new URL('robots.txt', dist), robots());
 await writeFile(new URL('sitemap.xml', dist), sitemap());
+await writeFile(new URL('llms.txt', dist), assistantDirectory());
 await writeFile(new URL('llms-full.txt', dist), textCatalog());
 await writeFile(new URL('styles.css', dist), versionVisualAssets(css));
 await writeFile(new URL('.nojekyll', dist), '');

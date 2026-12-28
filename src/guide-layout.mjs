@@ -5,81 +5,49 @@ import { fretRuler, selection, mod } from './music.mjs';
 const stringLabelWidth = 19;
 const patternEndInset = 3;
 
-// Lay out the overview and all of its fingering diagrams at a single print scale.
-export function guidePatternLayout(patterns, { strings, width, height, neck }) {
-  if (!patterns.length) return { boxes: [], neckWidth: neck.width };
-  const spans = patterns.map(({ lo, hi }) =>
-    Math.abs(neck.edges(hi)[1] - neck.edges(lo)[0]),
-  );
-  const sideInsets = stringLabelWidth + patternEndInset;
-  const columnGap = 15;
-
-  const slots = spans.map((span) => Math.max(4 * neck.rowGap, span));
-  function fittingScale(start, end) {
-    const count = end - start;
-    const available = width - count * sideInsets - (count - 1) * columnGap;
-    const total = slots.slice(start, end).reduce((sum, span) => sum + span, 0);
-    return available / total;
-  }
-  let rowEnds = [spans.length];
-  let scale = fittingScale(0, spans.length);
-  function consider(ends) {
-    const candidate = Math.min(
-      ...ends.map((end, i) => fittingScale(i === 0 ? 0 : ends[i - 1], end)),
-    );
-    if (candidate > scale) {
-      scale = candidate;
-      rowEnds = ends;
-    }
-  }
-  if (scale < 1) {
-    for (let i = 1; i < spans.length; i++) consider([i, spans.length]);
-  }
-  // A third row can enlarge the frets on dense sheets. Reserve enough vertical
-  // space for each string, a caption and the fret numbers before using it.
-  const compactCaption = 15,
-    fretLabels = 15,
-    compactGap = 5;
-  if (
-    scale < 1 &&
-    height >= 3 * (compactCaption + fretLabels + 5.5 * strings) + 2 * compactGap
-  ) {
-    for (let i = 1; i < spans.length - 1; i++)
-      for (let j = i + 1; j < spans.length; j++) consider([i, j, spans.length]);
-  }
-  scale = Math.min(1, scale);
-  const rows = rowEnds.length,
-    caption = rows === 3 ? compactCaption : 17,
-    rowGap = rows === 3 ? compactGap : 7;
-  const availableHeight = (height - (rows - 1) * rowGap) / rows - caption - fretLabels;
-  const gridHeight = Math.min(strings * neck.rowGap, availableHeight);
-  const widths = slots.map((span) => sideInsets + span * scale);
-  const boxes = [];
-  for (let row = 0; row < rows; row++) {
-    const start = row === 0 ? 0 : rowEnds[row - 1];
-    const end = rowEnds[row];
-    const rowWidth =
-      widths.slice(start, end).reduce((sum, w) => sum + w, 0) +
-      (end - start - 1) * columnGap;
-    let x = (width - rowWidth) / 2;
-    for (let i = start; i < end; i++) {
-      boxes.push({
-        x,
-        top: caption + row * (caption + gridHeight + fretLabels + rowGap),
-        width: sideInsets + spans[i] * scale,
-        height: gridHeight,
-        captionWidth: widths[i],
-      });
-      x += widths[i] + columnGap;
-    }
-  }
-  return { boxes, neckWidth: neck.width * scale };
+// Give each position the same column, including the centered last row.
+// A single octave route or an open chord needs less than a page of width.
+export function guidePatternLayout(patterns, { strings, width, height }) {
+  if (!patterns.length) return [];
+  const rows = patterns.length <= 3 ? 1 : 2;
+  const columns = Math.ceil(patterns.length / rows);
+  const gap = columns < 4 ? 24 : 14;
+  const columnWidth = Math.min(300, (width - (columns - 1) * gap) / columns);
+  const caption = 18,
+    labels = 13,
+    rowGap = 6;
+  const rowHeight = (height - (rows - 1) * rowGap) / rows;
+  const gridHeight = Math.min(strings * 30, rowHeight - caption - labels);
+  return patterns.map(({ lo, hi }, i) => {
+    const row = Math.floor(i / columns);
+    const count = Math.min(columns, patterns.length - row * columns);
+    const inset = (width - count * columnWidth - (count - 1) * gap) / 2;
+    return {
+      x: inset + (i % columns) * (columnWidth + gap),
+      top: (rowHeight - gridHeight - labels + caption) / 2 + row * (rowHeight + rowGap),
+      width: Math.min(
+        columnWidth,
+        stringLabelWidth + patternEndInset + (hi - lo + 1) * 76,
+      ),
+      height: gridHeight,
+      captionWidth: columnWidth,
+    };
+  });
 }
 
 // The books use a continuous tapered neck; the open-string lane stays rectangular.
 export function guideBoardLayout(
   input,
-  { x = 44, top = 128, width = 754, height = 190, lo = 0, hi, small = false } = {},
+  {
+    x = 44,
+    top = 128,
+    width = 754,
+    height = 190,
+    lo = 0,
+    hi,
+    small = false,
+    excerpt = false,
+  } = {},
 ) {
   const state = selection(input),
     rows = state.strings;
@@ -87,14 +55,20 @@ export function guideBoardLayout(
   const mirror = (v) => (state.hand === 'left' ? 2 * x + width - v : v);
   const scale = width / 754,
     vertical = Math.min(1, height / 156);
-  const label = x + (small ? 7 : 17 * scale),
-    left = x + (small ? stringLabelWidth : 44 * scale),
+  const label = x + (small || excerpt ? 7 : 17 * scale),
+    left = x + (small || excerpt ? stringLabelWidth : 44 * scale),
     end = x + width - (small ? patternEndInset : 0);
   const ruler = fretRuler(0, state.frets);
-  const origin = ruler(lo - 1);
-  const fretScale = (end - left) / (ruler(hi) - origin);
-  const bound = (fret) => left + (ruler(fret) - origin) * fretScale;
-  const nut = lo === 0 ? bound(0) : left;
+  // The open lane is not a physical fret. Reserve space for its markers,
+  // then scale all fretted intervals together.
+  const origin = ruler(Math.max(0, lo - 1));
+  const lane =
+    lo > 0
+      ? 0
+      : Math.max(excerpt ? 21 : small ? 10 : 0, ((end - left) * ruler(0)) / ruler(hi));
+  const nut = left + lane;
+  const fretScale = hi === 0 ? 0 : (end - nut) / (ruler(hi) - origin);
+  const bound = (fret) => (fret < 0 ? left : nut + (ruler(fret) - origin) * fretScale);
   const rawEdges = (f) => [bound(f - 1), bound(f)];
   const edges = (f) => rawEdges(f).map(mirror);
   const rawCenter = (f) => {
@@ -192,6 +166,21 @@ export function bassRoute(input, startRow) {
     lo: Math.max(0, route.lo - 1),
     hi: Math.min(s.frets, Math.max(route.hi, route.lo + 3)),
   };
+}
+
+// The model lists strings high to low, with frets ascending on each string.
+// Where no full octave fits, locate the first root on each string instead.
+export function singleStringPractice({ rows, points }) {
+  const roots = [];
+  for (let row = rows.length - 1; row >= 0; row--) {
+    const notes = points.filter((point) => point.row === row && point.inScale);
+    const start = notes.findIndex((point) => point.root);
+    if (start < 0) continue;
+    const end = notes.findIndex((point) => point.fret === notes[start].fret + 12);
+    if (end >= 0) return notes.slice(start, end + 1);
+    roots.push(notes[start]);
+  }
+  return roots;
 }
 
 export const catalogIndexColumns = 3;

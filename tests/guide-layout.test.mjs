@@ -6,6 +6,7 @@ import {
   guideBoardLayout,
   guidePatternLayout,
   bassRoute,
+  singleStringPractice,
   guidePlan,
 } from '../src/guide-layout.mjs';
 import {
@@ -80,10 +81,12 @@ test('printed full necks preserve the main fretboard taper from nut to last fret
     }
   }
 });
-test('every printed fingering uses the exact widths of its page’s main neck', () => {
+test('printed fingerings share centered columns and retain fret taper within two rows', () => {
   for (const { single, ...params } of [
     { instrument: 'guitar', strings: 6, scale: 'major', root: 0 },
     { instrument: 'guitar', strings: 7, scale: 'diminished-hw', root: 9 },
+    { instrument: 'guitar', strings: 7, scale: 'diminished-wh', root: 2 },
+    { instrument: 'guitar', strings: 7, scale: 'diminished-wh', root: 0 },
     { instrument: 'bass', strings: 4, scale: 'minor-blues', root: 9 },
     { instrument: 'bass', strings: 5, scale: 'minor-pentatonic', root: 7, single: true },
     // The first octave route for this open tuning uses only the four open strings.
@@ -103,41 +106,31 @@ test('every printed fingering uses the exact widths of its page’s main neck', 
     const patterns = single ? available.slice(0, 1) : available;
     assert.ok(patterns.length > 0);
     for (const [width, height] of [
-      [753.89, 166],
-      [704, 180],
-      [753.89, 217.28],
-      [704, 234],
+      // A4 and Letter with and without the selection bracket.
+      [777.89, 189.28],
+      [728, 206],
+      [777.89, 200.28],
+      [728, 217],
     ]) {
-      const { boxes, neckWidth } = guidePatternLayout(patterns, {
-        strings,
-        width,
-        height,
-        neck: guideBoardLayout(state, { width, height: 120 }),
-      });
-      const leftLayout = guidePatternLayout(patterns, {
-        strings,
-        width,
-        height,
-        neck: guideBoardLayout({ ...state, hand: 'left' }, { width, height: 120 }),
-      });
-      assert.ok(neckWidth > 0 && neckWidth <= width + 1e-8);
-      if (single) close(neckWidth, width);
-      if (strings === 7 && height >= 217)
-        assert.equal(new Set(boxes.map((box) => box.top)).size, 3);
-      close(leftLayout.neckWidth, neckWidth);
-      const neck = guideBoardLayout(state, { width: neckWidth, height: 120 });
+      const boxes = guidePatternLayout(patterns, { strings, width, height });
+      const rows = Map.groupBy(boxes, (box) => box.top);
+      assert.equal(rows.size, patterns.length > 3 ? 2 : 1);
+      assert.equal(new Set(boxes.map((box) => box.captionWidth)).size, 1);
+      for (const row of rows.values()) {
+        close(row[0].x + row.at(-1).x + row.at(-1).captionWidth, width);
+      }
+      if (state.instrument === 'guitar')
+        assert.ok(boxes.every((box) => box.width === box.captionWidth));
       assert.equal(boxes.length, patterns.length);
-      let printScale, stringSpacing;
+      let stringSpacing;
       const occupied = [];
       for (const [i, box] of boxes.entries()) {
         const { lo, hi } = patterns[i];
-        close(box.x, leftLayout.boxes[i].x);
-        close(box.width, leftLayout.boxes[i].width);
         // Include vertical room for the caption above and fret labels below each grid.
         const bounds = {
           left: box.x,
           right: box.x + Math.max(box.width, box.captionWidth),
-          top: box.top - 15,
+          top: box.top - 18,
           bottom: box.top + box.height + 12,
         };
         assert.ok(bounds.left >= -1e-8 && bounds.right <= width + 1e-8);
@@ -152,7 +145,13 @@ test('every printed fingering uses the exact widths of its page’s main neck', 
           );
         occupied.push(bounds);
 
-        const options = { ...box, x: 44 + box.x, small: true, lo, hi };
+        const options = {
+          ...box,
+          x: 32 + box.x + (box.captionWidth - box.width) / 2,
+          small: true,
+          lo,
+          hi,
+        };
         const right = guideBoardLayout(state, options);
         const left = guideBoardLayout({ ...state, hand: 'left' }, options);
         const stringGap = right.y(1, lo) - right.y(0, lo);
@@ -161,19 +160,21 @@ test('every printed fingering uses the exact widths of its page’s main neck', 
         close(stringGap, stringSpacing);
         if (lo === 0) {
           close(right.edges(0)[1], right.nut);
+          assert.ok(fretWidth(right, 0) >= 10 - 1e-8);
           assert.ok(right.center(0) > right.edges(0)[0] && right.center(0) < right.nut);
           if (hi > 0) {
             close(right.edges(1)[0], right.nut);
             assert.ok(fretWidth(right, 0) < fretWidth(right, 1));
           }
         } else assert.equal(right.nut, null);
+        const firstFret = Math.max(lo, 1);
+        const printScale = fretWidth(right, firstFret) / fretWidth(screen, firstFret);
         for (let fret = lo; fret <= hi; fret++) {
           close(left.center(fret) + right.center(fret), 2 * options.x + box.width);
           close(left.y(strings - 1, fret), right.y(strings - 1, fret));
-          printScale ??= fretWidth(right, fret) / fretWidth(screen, fret);
-          assert.ok(printScale > 0);
-          close(fretWidth(right, fret), fretWidth(screen, fret) * printScale);
-          close(fretWidth(right, fret), fretWidth(neck, fret));
+          if (fret > 0)
+            close(fretWidth(right, fret), fretWidth(screen, fret) * printScale);
+          assert.ok(fretWidth(right, fret) >= 7.5 - 1e-8);
           close(fretWidth(left, fret), fretWidth(right, fret));
         }
       }
@@ -230,6 +231,50 @@ test('a custom tuning with no reachable octave returns a position-map fallback',
     ),
     null,
   );
+});
+test('single-string practice finds the lowest complete octave and keeps the original scale points', () => {
+  const model = boardModel({
+    tuning: 'guitar-drop-d',
+    frets: 20,
+    root: 0,
+    scale: 'custom',
+    formula: '1 b3 5 b7',
+    allNotes: true,
+    hand: 'left',
+  });
+  const run = singleStringPractice(model);
+  // String 6 reaches C at fret 10 but cannot reach C again at fret 22.
+  assert.deepEqual(
+    run.map((point) => point.fret),
+    [3, 6, 10, 13, 15],
+  );
+  assert.ok(run.every((point) => point.string === 5 && model.points.includes(point)));
+  const open = singleStringPractice(boardModel({ root: 4, frets: 24 }));
+  assert.deepEqual(
+    open.map((point) => point.fret),
+    [0, 2, 4, 5, 7, 9, 11, 12],
+  );
+  assert.ok(open.every((point) => point.string === 6));
+});
+test('single-string practice falls back to one root per string, lowest string first', () => {
+  const model = boardModel({
+    instrument: 'bass',
+    tuning: 'custom',
+    customTuning: 'C1 C♯2 D3 C4',
+    frets: 20,
+    root: 11,
+  });
+  const roots = singleStringPractice(model);
+  assert.deepEqual(
+    roots.map(({ string, fret }) => [string, fret]),
+    [
+      [4, 11],
+      [3, 10],
+      [2, 9],
+      [1, 11],
+    ],
+  );
+  assert.ok(roots.every((point) => point.root && model.points.includes(point)));
 });
 test('contents planning paginates a full catalog without losing titles or destinations', () => {
   const titles = { coverTitle: 'Cover', readTitle: 'Read', contentsTitle: 'Contents' };

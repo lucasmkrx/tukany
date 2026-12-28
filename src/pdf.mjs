@@ -17,6 +17,7 @@ import {
 import { FAMILIES } from './catalog.mjs';
 import {
   guideBoardLayout,
+  singleStringPractice,
   guidePatternLayout,
   guidePlan,
   catalogIndexCapacity,
@@ -24,12 +25,13 @@ import {
 } from './guide-layout.mjs';
 import { copy } from './i18n.mjs';
 import { practicePatterns } from './patterns.mjs';
+import { practiceParams } from './practice-link.mjs';
+import { pageUrl } from './site.mjs';
 import { scaleName } from './workspace.mjs';
 import {
   accidentalPaths,
   keySignaturePositions,
   lineGap,
-  practiceStaffPoints,
   staffLayout,
   staffTop,
   staffY,
@@ -51,7 +53,7 @@ export async function createAtlas(
   if (!Object.hasOwn(paperSizes, paperSize))
     throw new Error('Paper size must be a4 or letter');
   const [W, H] = paperSizes[paperSize],
-    M = 44,
+    M = 32,
     R = W - M;
   const pdf = globalThis.PDFLib ?? {};
   const { PDFDocument, rgb, PDFName, PDFString, PDFHexString } = pdf;
@@ -72,14 +74,16 @@ export async function createAtlas(
   const tr = (en, pt, es, it, fr, de) => ({ en, pt, es, it, fr, de })[initial.lang],
     doc = await PDFDocument.create();
   doc.registerFontkit(globalThis.fontkit);
-  const [bodyBytes, boldBytes, wordmarkBytes, birdBytes] = await Promise.all([
+  const [bodyBytes, boldBytes, titleBytes, wordmarkBytes, birdBytes] = await Promise.all([
     get('assets/fonts/DejaVuSans.ttf'),
     get('assets/fonts/DejaVuSans-Bold.ttf'),
+    get('assets/fonts/Literata-Bold.ttf'),
     get('assets/tukany-wordmark.svg'),
     get('assets/tukany-logo.svg'),
   ]);
   const body = await doc.embedFont(bodyBytes, { subset: true }),
-    bold = await doc.embedFont(boldBytes, { subset: true });
+    bold = await doc.embedFont(boldBytes, { subset: true }),
+    display = await doc.embedFont(titleBytes, { subset: true });
   const color = (hex) =>
     rgb(
       ...hex
@@ -87,19 +91,20 @@ export async function createAtlas(
         .match(/../g)
         .map((v) => parseInt(v, 16) / 255),
     );
-  const ink = color('#1b2925'),
-    muted = color('#53655e'),
-    accent = color('#176448'),
-    rule = color('#dce5e1'),
-    grid = color('#b4c2bb'),
+  const ink = color('#12171b'),
+    muted = color('#57524d'),
+    accent = color('#9d390c'),
+    orange = color('#d85a16'),
+    rule = color('#d4cfc5'),
+    grid = color('#aeaaa1'),
     paper = rgb(1, 1, 1),
-    pale = color('#f5f8f6');
+    pale = color('#faf8f2');
   const fretColors = {
-    open: '#e2ebe6',
-    octave: '#d8e5de',
-    marker: '#e8efeb',
-    upper: '#eff4f1',
-    lower: '#fbfcfb',
+    open: '#efebe5',
+    octave: '#e9e3da',
+    marker: '#f2eee8',
+    upper: '#f8f5f0',
+    lower: '#ffffff',
   };
   // Use the original vector artwork and its light-mode fills for print.
   function readMark(bytes) {
@@ -124,12 +129,15 @@ export async function createAtlas(
         color: fill,
       });
   }
-  function brand(page, x, top, height) {
+  function brand(page, top = 17, height = 44) {
     const birdHeight = height * 0.75;
     const birdWidth = birdHeight * (bird.width / bird.height);
+    const wordmarkX = R - height * (wordmark.width / wordmark.height);
+    const x = wordmarkX - birdWidth - height * 0.12;
     // Match the spacing and capital T alignment of the website lockup.
     drawMark(page, bird, x, top, birdHeight);
-    drawMark(page, wordmark, x + birdWidth + height * 0.12, top + height * 0.02, height);
+    drawMark(page, wordmark, wordmarkX, top + height * 0.02, height);
+    return x;
   }
   const selected =
     scope === 'catalog'
@@ -144,7 +152,13 @@ export async function createAtlas(
         ? Array.from({ length: 12 }, (_, root) => root)
         : [initial.root]
       ).map((root) =>
-        selection({ ...initial, root, scale: scale.id, formula: initial.formula }),
+        selection({
+          ...initial,
+          root,
+          // Keep the spelling on the cover throughout a single-key book.
+          tonic: scope === 'selected' ? initial.tonic : rootName(initial),
+          scale: scale.id,
+        }),
       ),
     )
     .map((s) => ({ ...s, title: `${rootName(s)} ${s.scaleData.name[s.lang]}` }));
@@ -160,7 +174,7 @@ export async function createAtlas(
           .replace('{collection}', collection)
           .replace('{root}', rootName(initial))
       : allKeys
-        ? `${collection} · ${tr('All 12 keys', 'As 12 tonalidades', 'Las 12 tonalidades', 'Tutte le 12 tonalità', 'Les 12 tonalités', 'Alle 12 Tonarten')}`
+        ? t.scaleInAllKeys.replace('{scale}', collection)
         : variants[0].title;
   const plan = guidePlan(variants, {
     scope,
@@ -306,64 +320,97 @@ export async function createAtlas(
     const xx = x - (align === 'right' ? actual : align === 'center' ? actual / 2 : 0);
     page.drawText(str, { x: xx, y: H - top, size, font, color: fill });
   }
-  function para(
-    page,
-    x,
-    top,
-    str,
-    width,
-    size = 9.3,
-    leading = 14,
-    fill = ink,
-    font = body,
-  ) {
-    let value = '';
-    for (const word of str.split(/\s+/)) {
-      const next = (value + ' ' + word).trim();
-      if (value && font.widthOfTextAtSize(next, size) > width) {
-        text(page, x, top, value, size, font, fill);
-        top += leading;
-        value = word;
-      } else value = next;
+  // Literata covers all six languages. Use the music-capable face for accidentals.
+  function heading(page, x, top, value, size, width, fill = ink) {
+    const runs = value
+      .split(/([♯♭♮]+)/)
+      .filter(Boolean)
+      .map((str) => ({
+        str,
+        font: /[♯♭♮]/.test(str) ? bold : display,
+      }));
+    const length = runs.reduce(
+      (sum, { str, font }) => sum + font.widthOfTextAtSize(str, size),
+      0,
+    );
+    size *= Math.min(1, width / length);
+    for (const { str, font } of runs) {
+      text(page, x, top, str, size, font, fill);
+      x += font.widthOfTextAtSize(str, size);
     }
-    if (value) {
-      text(page, x, top, value, size, font, fill);
-      top += leading;
-    }
-    return top;
   }
-  function note(page, x, y, pc, root, r, label = '', small = false, dim = false) {
-    const fill = dim ? '#e2eae5' : (PALETTE[pc] ?? '#ffffff');
-    if (root) {
-      const ring = small ? Math.min(1.7, r * 0.34) : 1.7;
-      circle(page, x, y, r + ring, dim ? '#97a69e' : '#111111');
-      circle(page, x, y, r + ring * 0.35, '#ffffff');
+  function kicker(page, x, top, value, width) {
+    rect(page, x, top - 6, 15, 2.6, orange);
+    text(
+      page,
+      x + 22,
+      top - 1,
+      value.toLocaleUpperCase(LANGUAGES[initial.lang].tag),
+      8.5,
+      bold,
+      accent,
+      width - 22,
+    );
+  }
+  function wrapParagraph(str, width, size) {
+    const lines = [''];
+    for (const word of str.split(/\s+/)) {
+      const next = (lines.at(-1) + ' ' + word).trim();
+      if (lines.at(-1) && body.widthOfTextAtSize(next, size) > width) lines.push(word);
+      else lines[lines.length - 1] = next;
     }
-    circle(page, x, y, r, fill, fill === '#ffffff' ? '#28372e' : undefined);
-    if (label) {
-      const size = Math.min(
-          small ? 7.2 : 11.2,
-          r * 1.05,
-          label.includes('/') ? r : label.length > 2 ? r * 0.78 : 20,
-        ),
-        fill = dim ? muted : needsLightLabel(pc) ? rgb(1, 1, 1) : ink;
-      if (label.includes('/'))
-        label
-          .split('/')
-          .forEach((name, i) =>
-            text(
-              page,
-              x,
-              y + (i ? size * 0.58 : -size * 0.24),
-              name,
-              size * 0.76,
-              bold,
-              fill,
-              r * 1.8,
-              'center',
-            ),
-          );
-      else text(page, x, y + size * 0.34, label, size, bold, fill, r * 1.8, 'center');
+    return lines;
+  }
+  const ringWidth = (r, small) => (small ? Math.min(1.25, r * 0.22) : 1.65);
+  function note(page, x, y, pc, root, r, label = '', small = false, dim = false) {
+    const fill = dim ? '#e4e1da' : (PALETTE[pc] ?? '#ffffff');
+    if (root) {
+      const ring = ringWidth(r, small);
+      circle(page, x, y, r + ring, dim ? '#868078' : '#111111');
+      // On white accidentals use the whole rim for contrast.
+      if (fill !== '#ffffff') circle(page, x, y, r + ring * 0.42, paper);
+    }
+    // A fine edge keeps light notes visible on a monochrome print.
+    const edge =
+      fill === '#ffffff' && !root
+        ? ink
+        : !dim && [2, 4].includes(pc)
+          ? '#90732d'
+          : undefined;
+    circle(page, x, y, r, fill, edge, fill === '#ffffff' ? (small ? 0.5 : 0.65) : 0.3);
+    if (!label) return;
+    const size = Math.min(small ? 10 : 12, r * (small ? 1.55 : 1.34)),
+      labelInk = dim ? muted : needsLightLabel(pc) ? paper : ink;
+    if (label.includes('/')) {
+      const splitSize = Math.min(size * 0.8, r * 0.95);
+      label
+        .split('/')
+        .forEach((name, i) =>
+          text(
+            page,
+            x,
+            y + (i ? 0.76 : -0.13) * splitSize,
+            name,
+            splitSize,
+            bold,
+            labelInk,
+            r * 1.63,
+            'center',
+          ),
+        );
+    } else {
+      const fitted = Math.min(size, (r * 1.78) / bold.widthOfTextAtSize(label, 1));
+      text(
+        page,
+        x,
+        y + fitted * 0.35,
+        label,
+        fitted,
+        bold,
+        labelInk,
+        undefined,
+        'center',
+      );
     }
   }
   const instrument = (s) => t[s.instrument],
@@ -375,43 +422,107 @@ export async function createAtlas(
       : tr('Tonic', 'Tônica', 'Tónica', 'Tonica', 'Tonique', 'Grundton');
   const rootMarker = (s) =>
     s.scaleData.family === 'arpeggio' ? t.chordRootMarker : t.rootMarker;
+  // The tuning uses one unambiguous name per string. Dual spellings
+  // remain available on the map itself and in the note/degree key.
+  const tuningSpelling = (s) =>
+    s.spelling === 'both' ? s.tuningData.preferred : pitchPreference(s);
   const pitchNames = (s, octaves = false) =>
     s.tuningData.notes.map((m) =>
-      octaves ? midiName(m, pitchPreference(s)) : noteName(m, pitchPreference(s)),
+      octaves ? midiName(m, tuningSpelling(s)) : noteName(m, tuningSpelling(s)),
     );
-  const pitches = (s, octaves = false) => pitchNames(s, octaves).join(' - ');
-  function footer(page, n, caption = '') {
-    const baseline = H - 23;
+  const contentsTitle = tr(
+    'Contents',
+    'Sumário',
+    'Índice',
+    'Indice',
+    'Sommaire',
+    'Inhalt',
+  );
+  function footer(page, n, chart, focused) {
+    const baseline = H - 20;
     line(page, M, baseline - 13, R, baseline - 13);
-    text(page, M, baseline, 'tukany.com  ·  Lucas Marques  ·  CC BY 4.0', 7, body, muted);
-    if (caption)
-      text(page, W / 2, baseline, caption, 7.1, body, muted, (R - M) * 0.42, 'center');
+    text(page, M, baseline, 'Tukany  ·  Lucas Marques  ·  CC BY 4.0', 8, body, muted);
+    const links = [];
+    if (chart) {
+      const label = tr(
+        'Play on',
+        'Tocar em',
+        'Tocar en',
+        'Suona su',
+        'Jouer sur',
+        'Spielen auf',
+      );
+      links.push([
+        label + ' tukany.com ↗',
+        pageUrl(chart.lang) + '?' + practiceParams(chart, focused?.id),
+      ]);
+      if (scope === 'catalog') links.push([plan.entries[1].title, 2]);
+    }
+    if (n > 1) links.push([contentsTitle, 1]);
+    const gap = 18;
+    const end = pages.length === 1 ? R : R - 60;
+    const sizes = links.map(([label]) => bold.widthOfTextAtSize(label, 8.5));
+    let x = end - sizes.reduce((sum, w) => sum + w, 0) - (links.length - 1) * gap;
+    links.forEach(([label, target], i) => {
+      text(page, x, baseline, label, 8.5, bold, accent);
+      line(page, x, baseline + 2, x + sizes[i], baseline + 2, orange, 0.45);
+      addLink(page, [x, baseline - 10, x + sizes[i], baseline + 5], target);
+      x += sizes[i] + gap;
+    });
     if (pages.length > 1)
-      text(page, R, baseline, `${n} / ${pages.length}`, 7.6, bold, muted, 43, 'right');
+      text(page, R, baseline, `${n} / ${pages.length}`, 8.5, bold, ink, 50, 'right');
   }
-  function masthead(page, s) {
-    brand(page, M, 16, 17);
+  function setup(page, s, x, top, width, cover = false) {
     const unit = (term) =>
       s.lang === 'de' ? term : term.toLocaleLowerCase(LANGUAGES[s.lang].tag);
-    const setup = `${instrument(s)} · ${s.strings} ${unit(t.strings)} · ${tuningName(s)} · ${s.frets} ${unit(t.frets)} · ${hand(s)}`;
-    text(page, R, 27, setup, 9.2, bold, ink, R - M - 100, 'right');
+    const details = `${instrument(s)} · ${s.strings} ${unit(t.strings)} · ${s.frets} ${unit(t.frets)} · ${hand(s)}`;
+    if (cover) {
+      const half = width / 2 - 12;
+      text(page, x, top, details, 10.5, bold, ink, half);
+      text(page, x, top + 16, tuningName(s), 10, body, muted, half);
+      text(page, R, top, t.openStrings, 9.5, body, muted, half, 'right');
+      text(
+        page,
+        R,
+        top + 16,
+        pitchNames(s, true).join('    '),
+        10.5,
+        bold,
+        ink,
+        half,
+        'right',
+      );
+      return;
+    }
+    text(page, x, top, details, 9.5, bold, ink, width, 'right');
     text(
       page,
-      R,
-      40,
-      `${t.openStringsShort}  ${pitches(s, true)}`,
-      8,
+      x,
+      top + 13,
+      `${tuningName(s)} · ${t.openStrings}`,
+      8.5,
       body,
       muted,
-      R - M - 100,
+      width,
       'right',
     );
-    line(page, M, 48, R, 48);
+    text(
+      page,
+      x,
+      top + 26,
+      pitchNames(s, true).join('    '),
+      9,
+      bold,
+      ink,
+      width,
+      'right',
+    );
   }
-  function head(page, s, title, subtitle = '') {
-    masthead(page, s);
-    text(page, M, 80, title, 25, bold, ink, R - M);
-    if (subtitle) text(page, M, 99, subtitle, 9, body, muted, R - M);
+  function head(page, title, subtitle) {
+    const titleWidth = brand(page) - M - 24;
+    kicker(page, M, 29, editionTitle, titleWidth);
+    heading(page, M, 59, title, 27, titleWidth);
+    if (subtitle) text(page, M, 82, subtitle, 10, body, muted, R - M);
   }
   function drawBoard(
     page,
@@ -425,14 +536,13 @@ export async function createAtlas(
       hi = state.frets,
       small = false,
       route,
-      miniature = false,
+      excerpt = false,
       focus,
       focusPattern,
-      pattern = false,
     } = {},
   ) {
     const model = boardModel(state, { lo, hi }),
-      l = guideBoardLayout(state, { x, top, width, height, lo, hi, small });
+      l = guideBoardLayout(state, { x, top, width, height, lo, hi, small, excerpt });
     if (small) {
       for (let f = lo; f <= hi; f++) {
         const [a, b] = l.edges(f);
@@ -469,8 +579,8 @@ export async function createAtlas(
       }
     }
     model.rows.forEach((m, row) => {
-      const stroke = color('#899c92'),
-        thickness = miniature ? 0.3 : small ? 0.45 + row * 0.05 : 0.5 + row * 0.07;
+      const stroke = color('#847f77'),
+        thickness = small ? 0.45 + row * 0.05 : 0.5 + row * 0.07;
       if (!small)
         line(
           page,
@@ -490,28 +600,26 @@ export async function createAtlas(
         stroke,
         thickness,
       );
-      const name = noteName(m, pitchPreference(state));
-      if (!miniature) {
-        const size = small ? 5.8 : 6.7,
-          baseline = l.y(row, lo) + 2;
-        if (name.includes('/'))
-          name
-            .split('/')
-            .forEach((part, i) =>
-              text(
-                page,
-                l.labelX,
-                baseline + (i ? size * 0.5 : -size * 0.4),
-                part,
-                size * 0.76,
-                body,
-                ink,
-                30,
-                'center',
-              ),
-            );
-        else text(page, l.labelX, baseline, name, size, body, ink, 30, 'center');
-      }
+      const compact = small || excerpt;
+      const name = compact
+        ? noteName(m, tuningSpelling(state))
+        : midiName(m, tuningSpelling(state));
+      const size = compact ? Math.min(7.5, l.rowGap * 0.78) : 9;
+      const baseline = l.y(row, lo) + size * 0.34;
+      const labelX = compact ? l.labelX : (l.labelX + l.left) / 2;
+      if (!compact)
+        text(
+          page,
+          l.labelX + (state.hand === 'left' ? 10 : -10),
+          baseline,
+          row + 1,
+          8,
+          body,
+          muted,
+          8,
+          'center',
+        );
+      text(page, labelX, baseline, name, size, bold, ink, compact ? 13 : 22, 'center');
     });
     if (l.nut !== null)
       line(
@@ -523,96 +631,87 @@ export async function createAtlas(
         ink,
         small ? 1.8 : 3,
       );
-    const points = route
-      ? route.points.map((p) => ({
-          ...p,
-          pc: p.midi % 12,
-          root: p.midi % 12 === state.root,
-          name: '',
-          degree: prettyDegree(p.degree),
-        }))
-      : model.points;
+    const points = route?.points ?? model.points;
     for (const n of points) {
-      const [a, b] = l.edges(n.fret),
-        radius = Math.max(
-          0.5,
-          Math.min(
-            miniature ? 2.4 : small ? Math.min(9.2, l.rowGap * 0.34) : 12.1,
-            Math.abs(a - b) / 2 - 2,
-            l.rowGap / 2 - (small ? 0.75 : 1.5),
-          ),
-        );
-      const label = miniature
-        ? ''
-        : small
-          ? route
-            ? n.root
-              ? rootMarker(state)
-              : pattern
-                ? ''
-                : n.degree
-            : n.root
-              ? rootMarker(state)
-              : ''
-          : state.labels === 'degrees'
-            ? n.degree
-            : n.name;
+      const [a, b] = l.edges(n.fret);
+      const gap = l.y(1, n.fret) - l.y(0, n.fret);
+      const dotSize = Math.min(
+        Math.abs(a - b) / 2,
+        gap / 2,
+        l.y(0, n.fret) - l.edgeY(l.center(n.fret)),
+      );
+      // Keep an unbroken gap between the outer ring and adjacent strings.
+      const space = dotSize - (small ? 0.6 : 1.05);
+      const radius = Math.min(
+        excerpt ? 8.5 : small ? 10.5 : 11,
+        space - (n.root ? ringWidth(space, small) : 0),
+      );
+      const label = small
+        ? n.root
+          ? rootMarker(state)
+          : n.degree
+        : state.labels === 'degrees'
+          ? n.degree
+          : n.name;
       note(
         page,
         l.center(n.fret),
         l.y(n.row, n.fret),
         n.pc,
-        !miniature && n.root,
+        n.root,
         radius,
         label,
         small,
         n.inScale === false || Boolean(focus && !focus.has(`${n.row}:${n.fret}`)),
       );
     }
-    if (!miniature) {
-      if (focusPattern) {
-        const edges = [...l.edges(focusPattern.lo), ...l.edges(focusPattern.hi)];
-        const left = Math.min(...edges),
-          right = Math.max(...edges);
-        const y = top - 3;
-        line(page, left, y, right, y, accent, 0.8);
-        line(page, left, y, left, top + 2, accent, 0.8);
-        line(page, right, y, right, top + 2, accent, 0.8);
-        text(
-          page,
-          (left + right) / 2,
-          y - 3,
-          `${t.pattern} ${focusPattern.number}`,
-          7.5,
-          bold,
-          accent,
-          right - left + 12,
-          'center',
-        );
-      }
-      let previousLabel = lo;
-      const labelSize = small ? 6.6 : 8.2;
-      const fretLabel = (fret) => (fret === 0 && !small ? t.open : String(fret));
-      const labelWidth = (fret) => body.widthOfTextAtSize(fretLabel(fret), labelSize);
-      const labelsFit = (a, b) =>
-        Math.abs(l.center(a) - l.center(b)) >= (labelWidth(a) + labelWidth(b)) / 2 + 2;
-      for (let f = lo; f <= hi; f++) {
-        const yy = small ? top + height + 12 : l.edgeY(l.center(f), true) + 18;
-        if (f !== lo && f !== hi && (!labelsFit(previousLabel, f) || !labelsFit(f, hi)))
-          continue;
-        previousLabel = f;
-        text(
-          page,
-          l.center(f),
-          yy,
-          fretLabel(f),
-          labelSize,
-          body,
-          muted,
-          undefined,
-          'center',
-        );
-      }
+    if (focusPattern) {
+      const edges = [...l.edges(focusPattern.lo), ...l.edges(focusPattern.hi)];
+      const left = Math.min(...edges),
+        right = Math.max(...edges);
+      const y = top - 3;
+      line(page, left, y, right, y, accent, 0.8);
+      line(page, left, y, left, top + 2, accent, 0.8);
+      line(page, right, y, right, top + 2, accent, 0.8);
+      text(
+        page,
+        (left + right) / 2,
+        y - 3,
+        `${t.pattern} ${focusPattern.number}`,
+        7.5,
+        bold,
+        accent,
+        right - left + 12,
+        'center',
+      );
+    }
+    let previousLabel = lo;
+    const labelSize = small || excerpt ? 7.5 : 8.5;
+    const fretLabel = (fret) =>
+      fret === 0 && !small && !excerpt ? t.open : String(fret);
+    const labelWidth = (fret) =>
+      (fret % 12 === 0 ? bold : body).widthOfTextAtSize(fretLabel(fret), labelSize);
+    const labelsFit = (a, b) =>
+      Math.abs(l.center(a) - l.center(b)) >= (labelWidth(a) + labelWidth(b)) / 2 + 2;
+    // Use a predictable interval when every fret number won't fit.
+    const sparse = (small || excerpt) && hi > lo && !labelsFit(hi - 1, hi);
+    for (let f = lo; f <= hi; f++) {
+      if (sparse && f !== lo && f !== hi && f % 2 !== 0) continue;
+      const yy = top + height + (small ? 10 : 13);
+      if (f !== lo && f !== hi && (!labelsFit(previousLabel, f) || !labelsFit(f, hi)))
+        continue;
+      previousLabel = f;
+      text(
+        page,
+        l.center(f),
+        yy,
+        fretLabel(f),
+        labelSize,
+        f % 12 === 0 ? bold : body,
+        f % 12 === 0 ? ink : muted,
+        undefined,
+        'center',
+      );
     }
   }
   function addLink(page, box, target) {
@@ -621,139 +720,312 @@ export async function createAtlas(
       Subtype: 'Link',
       Rect: [box[0], H - box[3], box[2], H - box[1]],
       Border: [0, 0, 0],
-      Dest: [pages[target - 1].ref, 'Fit'],
+      ...(typeof target === 'string'
+        ? { A: { S: 'URI', URI: PDFString.of(target) } }
+        : { Dest: [pages[target - 1].ref, 'Fit'] }),
     });
     page.node.addAnnot(doc.context.register(annot));
   }
   function contents(
     page,
     entries,
-    { x = M, top = 180, width = R - M, step = 22, columns = 2 } = {},
+    { x = M, top, width = R - M, step, columns, index = false },
   ) {
     const rows = Math.ceil(entries.length / columns);
-    const columnWidth = (width - (columns - 1) * 16) / columns;
+    const columnWidth = (width - (columns - 1) * 22) / columns;
+    const size = index ? 9.2 : 10.5;
     entries.forEach((entry, i) => {
-      const xx = x + Math.floor(i / rows) * (columnWidth + 16);
+      const xx = x + Math.floor(i / rows) * (columnWidth + 22);
       const yy = top + (i % rows) * step;
-      line(page, xx, yy + 7, xx + columnWidth, yy + 7);
-      text(page, xx, yy, entry.title, 9, body, ink, columnWidth - 23);
-      text(page, xx + columnWidth, yy, entry.number, 9, bold, accent, 20, 'right');
-      addLink(page, [xx, yy - 11, xx + columnWidth, yy + 7], entry.number);
+      const inset = index ? 19 : 0;
+      if (index) {
+        const letter = (item) =>
+          item.state.scaleData.name[initial.lang][0].toLocaleUpperCase(
+            LANGUAGES[initial.lang].tag,
+          );
+        if (i % rows === 0 || letter(entries[i - 1]) !== letter(entry))
+          text(page, xx, yy, letter(entry), 10, bold, accent);
+      }
+      const bottom = yy + step * 0.33;
+      line(page, xx + inset, bottom, xx + columnWidth, bottom);
+      const title = index ? entry.state.scaleData.name[initial.lang] : entry.title;
+      const titleWidth = columnWidth - inset - 25;
+      if (scope === 'selected' && allKeys && entry.state) {
+        // The edition title already names the scale. Show what changes by key.
+        const names = spellScale(entry.state).slice(1);
+        const cell = Math.min(44, (titleWidth - 30) / Math.max(1, names.length));
+        text(page, xx, yy, rootName(entry.state), 11, bold, ink, 30);
+        names.forEach((name, j) =>
+          text(
+            page,
+            xx + 30 + cell * (j + 0.5),
+            yy,
+            name,
+            9.5,
+            body,
+            muted,
+            cell - 3,
+            'center',
+          ),
+        );
+      } else if (index && body.widthOfTextAtSize(title, 7.5) > titleWidth) {
+        // Leave parenthetical descriptions legible on two lines.
+        const split = title.indexOf(' (');
+        const cut =
+          split > 0 ? split : title.lastIndexOf(' ', Math.ceil(title.length * 0.65));
+        text(page, xx + inset, yy - 4, title.slice(0, cut), 7.7, body, ink, titleWidth);
+        text(
+          page,
+          xx + inset,
+          yy + 3.8,
+          title.slice(cut + 1),
+          7.7,
+          body,
+          ink,
+          titleWidth,
+        );
+      } else text(page, xx + inset, yy, title, size, body, ink, titleWidth);
+      text(page, xx + columnWidth, yy, entry.number, size, bold, accent, 22, 'right');
+      addLink(page, [xx, bottom - step, xx + columnWidth, bottom], entry.number);
     });
   }
-  function callout(page, x, top, width, title, description) {
-    rect(page, x, top, width, 36, pale);
-    rect(page, x, top, 2, 36, accent);
-    text(page, x + 12, top + 14, title, 8.5, bold, accent, width - 24);
-    text(page, x + 12, top + 28, description, 8, body, ink, width - 24);
-  }
+  const example =
+    chartEntries.find(
+      ({ state }) => state.scale === initial.scale && state.root === initial.root,
+    ) ?? chartEntries[0];
   function cover() {
     const page = pages[0];
-    masthead(page, initial);
-    text(
-      page,
-      M,
-      80,
-      scope === 'catalog' ? t.catalogScope : scope === 'family' ? t.scaleFamily : t.scale,
-      9,
-      bold,
-      accent,
-    );
-    text(page, M, 116, editionTitle, 31, bold, ink, R - M);
-    text(
-      page,
-      M,
-      138,
-      `${variants.length} ${t.scaleMaps}  ·  ${pages.length} ${t.pages}`,
-      10,
-      body,
-      muted,
-    );
-    const previewWidth = (R - M) * 0.34;
-    const indexX = M + previewWidth + 28;
-    const indexWidth = R - indexX;
-    const first = variants[0];
-    rect(page, M, 162, previewWidth, 186, pale, rule);
-    text(
-      page,
-      M + 13,
-      184,
-      `${t.fretboard}  ·  ${t.page} ${plan.firstScalePage}`,
-      8.4,
-      bold,
-      accent,
-      previewWidth - 26,
-    );
-    text(page, M + 13, 209, first.title, 13, bold, ink, previewWidth - 26);
-    drawBoard(page, first, {
-      x: M + 6,
-      top: 227,
-      width: previewWidth - 19,
-      height: 66,
-      miniature: true,
-    });
-    text(
-      page,
-      M + 13,
-      321,
-      spellScale(first).join('  '),
-      9,
-      bold,
-      ink,
-      previewWidth - 26,
-    );
-    addLink(page, [M, 162, M + previewWidth, 348], plan.firstScalePage);
-    text(
-      page,
-      indexX,
-      181,
-      tr('Contents', 'Sumário', 'Índice', 'Indice', 'Sommaire', 'Inhalt'),
-      16,
-      bold,
-      ink,
-    );
-    const entries =
+    const width = R - M;
+    const titleWidth = brand(page, 22, 68) - M - 24;
+    const scopeName =
       scope === 'catalog'
-        ? [
-            ...plan.entries.filter((e) => e.type === 'contents' || e.type === 'reading'),
-            ...catalogFamilies,
-          ]
-        : plan.entries.slice(1, 32);
-    const columns = entries.length > 14 ? 2 : 1;
-    contents(page, entries, {
-      x: indexX,
-      width: indexWidth,
-      top: 210,
-      columns,
-      step: Math.min(
-        27,
-        (H - 276) / Math.max(1, Math.ceil(entries.length / columns) - 1),
-      ),
-    });
+        ? t.catalogScope
+        : scope === 'family'
+          ? t.scaleFamily
+          : t.transposeGuide;
+    kicker(
+      page,
+      M,
+      34,
+      `${scopeName}    ·    ${variants.length} ${t.scaleMaps}    ·    ${pages.length} ${t.pages}`,
+      titleWidth,
+    );
+    const qualifier = editionTitle.match(/ \([^)]*\)/)?.[0];
+    if (qualifier && display.widthOfTextAtSize(editionTitle, 25) > titleWidth) {
+      heading(page, M, 67, editionTitle.replace(qualifier, ''), 30, titleWidth);
+      text(page, M, 87, qualifier.trim(), 13, body, muted, titleWidth);
+    } else heading(page, M, 78, editionTitle, 36, titleWidth);
+    line(page, M, 102, R, 102, orange, 1.2);
+    setup(page, initial, M, 122, width, true);
+    line(page, M, 151, R, 151);
+
+    const start = 174;
+    const end = H - 55;
+    const pageLabel = (n) => `${t.page} ${n}  →`;
+    if (scope === 'family' && chartEntries.length === 2) {
+      // A small book has room to compare the same twelve frets for each scale.
+      heading(page, M, start + 15, contentsTitle, 21, width * 0.4);
+      const guide = plan.entries[1];
+      text(
+        page,
+        R,
+        start + 13,
+        `${guide.title}     ·     ${pageLabel(guide.number)}`,
+        10.5,
+        bold,
+        accent,
+        width * 0.58,
+        'right',
+      );
+      addLink(page, [R - width * 0.58, start - 4, R, start + 22], guide.number);
+      const top = start + 32;
+      const step = (end - top) / chartEntries.length;
+      const boardWidth = width * 0.51;
+      chartEntries.forEach(({ state, title, number }, i) => {
+        const y = top + i * step;
+        const center = y + step / 2;
+        const height = Math.min(step - 39, state.strings * 29);
+        line(page, M, y, R, y);
+        text(page, M, center - 37, pageLabel(number), 9.5, bold, accent);
+        heading(page, M, center - 12, title, 19, width - boardWidth - 22);
+        formula(page, state, M, R - boardWidth - 22, center + 16);
+        drawBoard(page, state, {
+          x: R - boardWidth,
+          top: center - height / 2 - 5,
+          width: boardWidth,
+          height,
+          hi: 12,
+          excerpt: true,
+        });
+        addLink(page, [M, y, R, y + step], number);
+      });
+    } else {
+      const leftWidth = width * 0.48;
+      const indexX = M + leftWidth + 32;
+      const s = example.state;
+      const x = M + 16;
+      const right = M + leftWidth - 16;
+      rect(page, M, start, leftWidth, end - start, pale);
+      text(page, x, start + 27, t.fretboard, 10, bold, muted);
+      text(
+        page,
+        right,
+        start + 27,
+        pageLabel(example.number),
+        10,
+        bold,
+        accent,
+        leftWidth / 2,
+        'right',
+      );
+      const split = example.title.indexOf(' (');
+      const long = split > 0 && display.widthOfTextAtSize(example.title, 16) > right - x;
+      heading(
+        page,
+        x,
+        start + 58,
+        long ? example.title.slice(0, split) : example.title,
+        21,
+        right - x,
+      );
+      if (long)
+        text(
+          page,
+          x,
+          start + 76,
+          example.title.slice(split + 1),
+          11,
+          body,
+          muted,
+          right - x,
+        );
+      formula(page, s, x, right, start + 104);
+      const height = Math.min(end - start - 205, s.strings * 30);
+      const boardTop = (start + 148 + end - 57 - height) / 2;
+      drawBoard(page, s, {
+        x,
+        top: boardTop,
+        width: right - x,
+        height,
+        hi: 12,
+        excerpt: true,
+      });
+      text(
+        page,
+        x,
+        end - 21,
+        s.hand === 'left' ? t.nutRight : t.nutLeft,
+        9.5,
+        body,
+        muted,
+        right - x,
+      );
+      addLink(page, [M, start, M + leftWidth, end], example.number);
+      heading(page, indexX, start + 18, contentsTitle, 21, R - indexX);
+      const entries =
+        scope === 'catalog'
+          ? [
+              ...plan.entries.filter(
+                (e) => e.type === 'contents' || e.type === 'reading',
+              ),
+              ...catalogFamilies,
+            ]
+          : plan.entries.slice(1, 32);
+      const top = start + 30;
+      if (scope === 'family' && chartEntries.length <= 9) {
+        contents(page, [entries[0]], {
+          x: indexX,
+          width: R - indexX,
+          top: top + 18,
+          columns: 1,
+          step: 27,
+        });
+        const first = top + 27;
+        const step = (end - first) / chartEntries.length;
+        chartEntries.forEach(({ title, number, state }, i) => {
+          const y = first + i * step;
+          const mid = y + step / 2;
+          const compare = chartEntries.length === 3;
+          const baseline = mid - (compare ? 24 : 4);
+          text(
+            page,
+            indexX,
+            baseline,
+            title,
+            compare ? 12 : 10.5,
+            bold,
+            ink,
+            R - indexX - 25,
+          );
+          text(page, R, baseline, number, 10.5, bold, accent, 22, 'right');
+          if (compare) formula(page, state, indexX, R, mid + 5);
+          else
+            state.scaleData.formula.forEach((degree, j) =>
+              text(
+                page,
+                indexX + 5 + 25 * j,
+                mid + 10,
+                prettyDegree(degree),
+                9.5,
+                body,
+                muted,
+                23,
+                'center',
+              ),
+            );
+          line(page, indexX, y + step, R, y + step);
+          addLink(page, [indexX, y, R, y + step], number);
+        });
+      } else {
+        const columns = entries.length > 14 ? 2 : 1;
+        const step = (end - top) / Math.ceil(entries.length / columns);
+        contents(page, entries, {
+          x: indexX,
+          width: R - indexX,
+          top: top + step * 0.67,
+          columns,
+          step,
+        });
+      }
+    }
     footer(page, 1);
   }
+  const chartTypes = new Set();
   function readingGuide() {
     const page = pages[plan.readingPage - 1];
-    head(
+    head(page, plan.entries[plan.readingPage - 1].title);
+    const s = example.state;
+    const bandY = 82;
+    const boardWidth = (R - M) * 0.34;
+    const left = M + 18;
+    const right = R - boardWidth - 38;
+    rect(page, M, bandY, R - M, 138, pale);
+    const exampleTitle = `${rootName(s)} ${scaleName(s.scaleData, s.lang)}`;
+    heading(page, left, bandY + 34, exampleTitle, 18, right - left);
+    note(page, left + 8, bandY + 54, s.root, true, 7, rootMarker(s), true);
+    text(page, left + 23, bandY + 57, `${rootTerm(s)} · ${rootName(s)}`, 9.5, bold, ink);
+    text(
       page,
-      initial,
-      tr(
-        'How to use this guide',
-        'Como usar este guia',
-        'Cómo usar esta guía',
-        'Come usare questa guida',
-        'Mode d’emploi',
-        'So nutzt du diesen Leitfaden',
-      ),
-      tr(
-        'Connect what you already play with the notes, degrees, and harmony.',
-        'Conecte o que você já toca com as notas, os graus e a harmonia.',
-        'Relaciona lo que ya tocas con las notas, los grados y la armonía.',
-        'Collega ciò che già suoni alle note, ai gradi e all’armonia.',
-        'Reliez ce que vous jouez déjà aux notes, aux degrés et à l’harmonie.',
-        'Entdecke Noten, Stufen und Harmonien in dem, was du schon spielst.',
-      ),
+      right,
+      bandY + 57,
+      `${t.page} ${example.number}  →`,
+      10,
+      bold,
+      accent,
+      95,
+      'right',
     );
+    formula(page, s, left, right, bandY + 92);
+    const height = Math.min(100, 22 * s.strings);
+    drawBoard(page, s, {
+      x: R - boardWidth - 16,
+      top: bandY + 63 - height / 2,
+      width: boardWidth,
+      height,
+      hi: 6,
+      excerpt: true,
+    });
+    addLink(page, [M, bandY, R, bandY + 138], example.number);
     const columns = [
       [
         tr(
@@ -791,7 +1063,7 @@ export async function createAtlas(
             `Von oben nach unten: ${pitchNames(initial).reverse().join(', ')}. Saite 1 klingt am höchsten. Die unterste Linie zeigt die tiefste Saite.`,
           ),
           tr(
-            'One fret raises the pitch a half step. Fret numbers identify positions; fret 12 is an octave above the open string.',
+            'One fret raises the pitch by a half step. Fret 12 sounds an octave above the open string.',
             'Uma casa eleva a nota em um semitom. Os números indicam posições; a casa 12 fica uma oitava acima da corda solta.',
             'Cada traste eleva la nota un semitono. Los números indican posiciones; el traste 12 está una octava por encima de la cuerda al aire.',
             'Un tasto vale un semitono. I numeri indicano le posizioni. Al dodicesimo tasto la nota è un’ottava sopra la corda a vuoto.',
@@ -819,12 +1091,12 @@ export async function createAtlas(
             'Die sieben Stammtöne haben eigene Farben. Die fünf dazwischenliegenden Tonhöhen erscheinen weiß. Die Farbe bleibt gleich, wenn sich der Name ändert. Der schwarze Ring markiert den Grundton der Skala oder des Akkords.',
           ),
           tr(
-            'R marks the scale tonic or chord root on small maps. Degrees express intervals from that note. The signs ♯ and ♭ mean sharp and flat.',
-            'Nos mapas pequenos, T indica tônica e F indica fundamental. Os graus expressam intervalos a partir dessa nota. Os sinais ♯ e ♭ indicam sustenido e bemol.',
-            'En los mapas pequeños, T indica tónica y F indica fundamental. Los grados expresan intervalos desde esa nota. Los signos ♯ y ♭ indican sostenido y bemol.',
-            'Nei piccoli diagrammi T indica la tonica e F la fondamentale. I gradi misurano gli intervalli da questa nota. ♯ indica il diesis, ♭ il bemolle.',
-            'Dans les petits diagrammes, T désigne la tonique et F la fondamentale. Les degrés indiquent les intervalles depuis cette note. ♯ signifie dièse et ♭ bémol.',
-            'G kennzeichnet in kleinen Diagrammen den Grundton der Skala oder des Akkords. Die Stufen geben die Intervalle zum Grundton an. ♯ steht für ein Kreuz, ♭ für ein Be.',
+            'R marks the scale tonic or chord root. Degrees express intervals from that note. The signs ♯ and ♭ mean sharp and flat.',
+            'T indica tônica e F indica fundamental. Os graus expressam intervalos a partir dessa nota. Os sinais ♯ e ♭ indicam sustenido e bemol.',
+            'T indica tónica y F indica fundamental. Los grados expresan intervalos desde esa nota. Los signos ♯ y ♭ indican sostenido y bemol.',
+            'T indica la tonica e F la fondamentale. I gradi misurano gli intervalli da questa nota. ♯ indica il diesis, ♭ il bemolle.',
+            'T désigne la tonique et F la fondamentale. Les degrés indiquent les intervalles depuis cette note. ♯ signifie dièse et ♭ bémol.',
+            'G kennzeichnet den Grundton der Skala oder des Akkords. Die Stufen geben die Intervalle zum Grundton an. ♯ steht für ein Kreuz, ♭ für ein Be.',
           ),
           tr(
             'C♯ and D♭ name the same pitch. The scale degree determines which letter to use. For example, the seventh of F♯ major is E♯.',
@@ -846,30 +1118,40 @@ export async function createAtlas(
           'Mit Diagrammen üben',
         ),
         [
-          initial.instrument === 'bass'
-            ? tr(
-                'Each small map shows a playable octave. Start at its marked root and follow the degrees up and back. The heading identifies the starting string. The full map shows every scale or chord tone.',
-                'Cada mapa pequeno mostra uma oitava. Comece na tônica marcada e siga os graus na subida e na volta. O título indica a corda inicial. O mapa completo mostra as notas da escala ou do acorde.',
-                'Cada diagrama pequeño muestra una octava. Empieza en la tónica marcada y sigue los grados al subir y bajar. El título indica la cuerda inicial. El diapasón completo muestra las notas de la escala o el acorde.',
-                'Ogni piccolo diagramma mostra un’ottava. Parti dalla tonica indicata e segui i gradi in salita e in discesa. Il titolo indica la corda iniziale. La tastiera completa mostra le note della scala o dell’accordo.',
-                'Chaque petit diagramme montre une octave. Partez de la tonique indiquée et suivez les degrés en montant et en descendant. Le titre indique la corde de départ. Le manche entier montre toutes les notes de la gamme ou de l’accord.',
-                'Jedes kleine Diagramm zeigt eine Oktave. Beginne am markierten Grundton und folge den Stufen aufwärts und zurück. Der Titel nennt die Startsaite. Das ganze Griffbrett zeigt alle Skalen- oder Akkordtöne.',
-              )
-            : tr(
-                'Small maps show the labeled fingering system: compact CAGED, two, three, or four notes per string, or pentatonic shapes with blue notes. Some patterns shift along the neck. Black rings mark tonics. Unsupported setups keep the full note map.',
-                'Os mapas pequenos indicam o sistema: CAGED compacto, duas, três ou quatro notas por corda, ou pentatônicas com blue notes. Alguns desenhos se deslocam pelo braço. Anéis pretos marcam tônicas. Os demais casos usam o mapa completo.',
-                'Los mapas pequeños indican el sistema: CAGED compacto, dos, tres o cuatro notas por cuerda, o pentatónicas con notas de blues. Algunos patrones se desplazan por el diapasón. Los círculos negros marcan las tónicas. Los demás casos usan el mapa completo.',
-                'I piccoli diagrammi mostrano il sistema indicato: posizioni CAGED, due, tre o quattro note per corda, o pentatoniche con blue note. Alcune forme richiedono uno spostamento. Gli anelli neri indicano le toniche. In assenza di diteggiature rimane la tastiera completa.',
-                'Les petits diagrammes indiquent les doigtés : CAGED, deux à quatre notes par corde ou pentatoniques avec blue notes. Certaines positions demandent un démanché. Les anneaux noirs indiquent les toniques. À défaut de doigté, le manche entier est affiché.',
-                'Die kleinen Diagramme zeigen CAGED-Lagen, zwei, drei oder vier Töne pro Saite oder Pentatonik mit Blue Notes. Manche erfordern Lagenwechsel. Schwarze Ringe markieren Grundtöne. Gibt es keinen Fingersatz, siehst du das ganze Griffbrett.',
-              ),
+          chartTypes.has('patterns') &&
+            (initial.instrument === 'bass'
+              ? tr(
+                  'Each small diagram gives a starting string and fret. Play from the lower ring to the octave and back.',
+                  'Cada diagrama indica a corda e a casa iniciais. Toque do anel mais grave até a oitava e volte.',
+                  'Cada diagrama indica la cuerda y el traste iniciales. Toca desde la nota rodeada más grave hasta la octava y vuelve.',
+                  'Ogni diagramma indica la corda e il tasto iniziali. Parti dalla nota cerchiata più grave, sali all’ottava e torna indietro.',
+                  'Chaque diagramme indique la corde et la case de départ. Partez de la note entourée la plus grave, montez à l’octave et revenez.',
+                  'Jedes kleine Diagramm nennt Startsaite und Bund. Spiele vom tieferen eingekreisten Ton zur Oktave und zurück.',
+                )
+              : tr(
+                  'Choose one pattern. Find each ring, then play the degrees in order. The pattern number identifies the position. The dots show scale degrees.',
+                  'Escolha um desenho. Localize os anéis e toque os graus em ordem. O número do desenho indica a posição. Os pontos mostram os graus.',
+                  'Elige un patrón. Busca los círculos y toca los grados en orden. El número del patrón indica la posición. Los puntos muestran los grados.',
+                  'Scegli una posizione. Trova le note cerchiate e suona i gradi in ordine. Il numero indica la posizione. I punti mostrano i gradi.',
+                  'Choisissez une position. Repérez les notes entourées et jouez les degrés dans l’ordre. Le numéro indique la position. Les points indiquent les degrés.',
+                  'Wähle ein Griffmuster. Suche die Kreise und spiele die Stufen der Reihe nach. Die Nummer bezeichnet das Muster. Die Punkte zeigen die Stufen.',
+                )),
+          chartTypes.has('tab') &&
+            tr(
+              'Read TAB from left to right. Each line is a string. Play the numbered fret directly below each staff note.',
+              'Leia a tablatura da esquerda para a direita. Cada linha é uma corda. Toque a casa indicada sob cada nota da pauta.',
+              'Lee la tablatura de izquierda a derecha. Cada línea es una cuerda. Toca el traste indicado debajo de cada nota del pentagrama.',
+              'Leggi la tablatura da sinistra a destra. Ogni linea è una corda. Suona il tasto indicato sotto ogni nota del pentagramma.',
+              'Lisez la tablature de gauche à droite. Chaque ligne représente une corde. Jouez la case indiquée sous chaque note de la portée.',
+              'Lies die Tabulatur von links nach rechts. Jede Linie ist eine Saite. Spiele den Bund, der unter der jeweiligen Note steht.',
+            ),
           tr(
-            'The staff shows the pitches used by the patterns. Without a pattern, it shows a playable range of the scale. Guitar and bass notation is written one octave above the sounding pitch.',
-            'A pauta mostra as alturas usadas nos desenhos. Sem um desenho, mostra uma região tocável da escala. A notação da guitarra e do baixo fica uma oitava acima do som real.',
-            'El pentagrama muestra las alturas de los patrones. Si no hay un patrón, muestra un registro tocable de la escala. La guitarra y el bajo se escriben una octava por encima del sonido real.',
-            'Il pentagramma mostra le altezze delle diteggiature. Se non sono disponibili, mostra un registro suonabile della scala. Chitarra e basso si scrivono un’ottava sopra il suono reale.',
-            'La portée indique les hauteurs des doigtés disponibles. Sans doigté, elle présente une partie jouable de la gamme. La guitare et la basse s’écrivent une octave au-dessus de leur son réel.',
-            'Die Noten zeigen die Tonhöhen der Griffmuster. Ohne Griffmuster siehst du einen spielbaren Bereich der Skala. Gitarre und Bass werden eine Oktave höher notiert als sie klingen.',
+            'The staff shows written pitches. Each note sounds one octave lower. The tuning at the top gives the actual pitches of the open strings.',
+            'A pauta mostra as notas escritas. Cada nota soa uma oitava abaixo. A afinação no topo indica o som real das cordas soltas.',
+            'El pentagrama muestra las notas escritas. Cada nota suena una octava más grave. La afinación de arriba indica el sonido real de las cuerdas al aire.',
+            'Le note sul pentagramma suonano un’ottava sotto l’altezza scritta. L’accordatura in alto indica le altezze reali delle corde a vuoto.',
+            'Les notes de la portée sonnent une octave plus bas que les notes écrites. L’accordage en haut indique les hauteurs réelles des cordes à vide.',
+            'Jeder Ton klingt eine Oktave tiefer als notiert. Die Stimmung oben zeigt die tatsächlichen Tonhöhen der leeren Saiten.',
           ),
           tr(
             'Start with three notes. Repeat a rhythm, leave a rest, and vary the ending. Listen before adding more notes.',
@@ -882,58 +1164,40 @@ export async function createAtlas(
         ],
       ],
     ];
-    columns.forEach(([title, paragraphs], i) => {
-      const gap = 22,
-        width = (R - M - 2 * gap) / 3;
+    const tipTop = H - 88;
+    const gap = 24;
+    const width = (R - M - 2 * gap) / 3;
+    // Fit the longest translated column and use the same type in all three.
+    let size = 10.5,
+      blocks;
+    for (; size >= 8; size -= 0.25) {
+      blocks = columns.map(([, paragraphs]) =>
+        paragraphs.filter(Boolean).map((value) => wrapParagraph(value, width, size)),
+      );
+      const tallest = Math.max(
+        ...blocks.map((paragraphs) =>
+          paragraphs.reduce((total, lines) => total + lines.length * size * 1.38 + 9, 0),
+        ),
+      );
+      if (tallest <= tipTop - 260) break;
+    }
+    columns.forEach(([title], i) => {
       const x = M + i * (width + gap);
-      line(page, x, 126, x + width, 126, rule, 1);
-      text(page, x, 149, title, 14, bold, accent, width);
-      let y = 174;
-      for (const value of paragraphs) y = para(page, x, y, value, width, 9.1, 13.3) + 10;
+      heading(page, x, 251, title, 15.5, width);
+      let y = 273;
+      for (const lines of blocks[i]) {
+        for (const value of lines) {
+          text(page, x, y, value, size, body, ink, width);
+          y += size * 1.38;
+        }
+        y += 9;
+      }
     });
-    line(page, M, 408, R, 408);
-    text(
+    line(page, M, tipTop, R, tipTop);
+    kicker(
       page,
       M,
-      430,
-      tr(
-        'THE SAME NOTE COLORS THROUGHOUT THE GUIDE',
-        'AS MESMAS CORES EM TODO O GUIA',
-        'LOS MISMOS COLORES EN TODA LA GUÍA',
-        'GLI STESSI COLORI PER LE NOTE IN TUTTA LA GUIDA',
-        'LES MÊMES COULEURS DE NOTES DANS TOUT LE GUIDE',
-        'GLEICHE FARBEN FÜR GLEICHE TÖNE',
-      ),
-      7.4,
-      bold,
-      muted,
-    );
-    [0, 2, 4, 5, 7, 9, 11].forEach((pc, i) => {
-      const x = M + 11 + i * 47;
-      note(page, x, 454, pc, false, 10.5, midiName(pc + 60).replace(/\d+$/, ''));
-    });
-    text(
-      page,
-      423,
-      449,
-      tr(
-        'Sounding open-string pitches',
-        'Som real das cordas soltas',
-        'Alturas reales de las cuerdas al aire',
-        'Altezze reali delle corde a vuoto',
-        'Hauteurs réelles des cordes à vide',
-        'Klingende Tonhöhen der leeren Saiten',
-      ),
-      7.6,
-      bold,
-      muted,
-    );
-    text(page, 423, 468, pitches(initial, true), 9, body, ink, R - 423);
-    callout(
-      page,
-      M,
-      495,
-      R - M,
+      tipTop + 20,
       tr(
         'BEFORE PLAYING OVER A BACKING TRACK',
         'ANTES DE TOCAR COM UMA BACKING TRACK',
@@ -942,6 +1206,12 @@ export async function createAtlas(
         'AVANT DE JOUER SUR UN ACCOMPAGNEMENT',
         'VOR DEM SPIELEN MIT BEGLEITUNG',
       ),
+      R - M,
+    );
+    text(
+      page,
+      M,
+      tipTop + 38,
       tr(
         'Confirm the key and chord symbols. A scale offers a collection of notes. Listen and target the current chord’s tones.',
         'Confira a tonalidade e as cifras. A escala oferece um conjunto de notas. Ouça e busque as notas do acorde atual.',
@@ -950,95 +1220,134 @@ export async function createAtlas(
         'Vérifiez la tonalité et les symboles d’accords. La gamme fournit une palette de notes. Écoutez l’harmonie et visez les notes de l’accord en cours.',
         'Prüfe Tonart und Akkordsymbole. Die Skala gibt dir einen Tonvorrat. Höre auf die Harmonie und steuere Töne des gerade klingenden Akkords an.',
       ),
+      9.5,
+      body,
+      ink,
+      R - M,
     );
-    footer(
-      page,
-      plan.readingPage,
-      tr(
-        'Middle C = C4.',
-        'Dó central = C4.',
-        'Do central = C4.',
-        'Do centrale = C4.',
-        'Do central = C4.',
-        'Mittleres C = C4.',
-      ),
-    );
+    footer(page, plan.readingPage);
   }
-  function formulaRow(page, s) {
-    const top = 89,
-      end = M + (R - M) * 0.69;
-    const rowX = M + Math.min(64, bold.widthOfTextAtSize(t.formula, 9) + 10);
+  function formula(page, s, x, end, top) {
     const names = spellScale(s);
-    const cell = Math.min(36, (end - rowX) / names.length);
-    text(page, M, top + 16, t.formula, 9, bold, muted);
+    const start =
+      x +
+      Math.max(bold.widthOfTextAtSize(t.notes, 9), bold.widthOfTextAtSize(t.degrees, 9)) +
+      15;
+    const cell = Math.min(60, (end - start) / names.length);
+    text(page, x, top + 3, t.notes, 9, bold, muted);
+    text(page, x, top + 21, t.degrees, 9, bold, muted);
     names.forEach((name, i) => {
-      const x = rowX + i * cell,
-        center = x + (cell - 3) / 2;
-      rect(page, x, top, cell - 3, 25, pale, rule);
+      const x = start + (i + 0.5) * cell;
+      const pc = (s.root + s.scaleData.intervals[i]) % 12;
+      note(page, x, top, pc, i === 0, Math.min(9.2, cell / 2 - 2), name);
       text(
         page,
-        center,
-        top + 10,
+        x,
+        top + 21,
         prettyDegree(s.scaleData.formula[i]),
-        8.1,
+        9,
         bold,
         ink,
-        cell - 7,
+        cell - 3,
         'center',
       );
-      const pc = (s.root + s.scaleData.intervals[i]) % 12;
-      const nameWidth = Math.min(cell - 14, bold.widthOfTextAtSize(name, 8.2));
-      circle(
-        page,
-        center - nameWidth / 2 - 2.8,
-        top + 18,
-        2.4,
-        PALETTE[pc] ?? '#ffffff',
-        PALETTE[pc] ? undefined : ink,
-      );
-      text(page, center + 2.8, top + 21, name, 8.2, bold, ink, cell - 14, 'center');
     });
-    const legendX = end + 14;
-    note(page, legendX, top + 9, s.root, true, 5.5, rootMarker(s), true);
-    text(page, legendX + 12, top + 12, rootTerm(s), 8.5, bold, ink, R - legendX - 12);
+  }
+  function chartHeader(page, s, focused) {
+    const width = R - M;
+    const title = `${rootName(s)} ${scaleName(s.scaleData, s.lang)}`;
+    const setupRight = brand(page) - 26;
+    const setupWidth = 245;
+    const titleWidth = setupRight - setupWidth - M - 16;
+    setup(page, s, setupRight, 28, setupWidth);
+    kicker(page, M, 26, FAMILIES[s.scaleData.family]?.[s.lang] ?? t.custom, titleWidth);
+    const sub = title.search(/ [(·/]/);
+    if (sub > 0 && display.widthOfTextAtSize(title, 19) > titleWidth) {
+      heading(page, M, 46, title.slice(0, sub), 20, titleWidth);
+      text(
+        page,
+        M,
+        60,
+        title.slice(sub + 1).replace(/^[·/] /, ''),
+        10,
+        body,
+        muted,
+        titleWidth,
+      );
+    } else heading(page, M, 56, title, 28, titleWidth);
+
+    rect(page, M, 69, width, 44, pale);
+    formula(page, s, M + 11, M + 0.62 * width, 84);
+    const legend = M + width * 0.66;
+    line(page, legend - 21, 77, legend - 21, 105);
+    note(page, legend, 84, s.root, true, 7, rootMarker(s), true);
+    const label = `${rootTerm(s)} · ${rootName(s)}`;
+    text(page, legend + 14, 87, label, 9.5, bold, ink);
+    if (focused || s.allNotes) {
+      const x = legend + 32 + bold.widthOfTextAtSize(label, 9.5);
+      note(page, x, 84, 0, false, 6, '', true, true);
+      text(
+        page,
+        x + 11,
+        87,
+        focused
+          ? tr(
+              'Outside pattern',
+              'Fora do desenho',
+              'Fuera del patrón',
+              'Fuori posizione',
+              'Hors position',
+              'Außerhalb des Griffmusters',
+            )
+          : s.scaleData.family === 'arpeggio'
+            ? t.outsideChord
+            : t.outsideScale,
+        8.5,
+        body,
+        muted,
+        R - x - 21,
+      );
+    }
     text(
       page,
-      legendX - 6,
-      top + 24,
+      legend - 8,
+      104,
       s.hand === 'left' ? t.nutRight : t.nutLeft,
-      7.8,
+      8.5,
       body,
       muted,
-      R - legendX + 6,
+      R - legend - 4,
     );
   }
-  function drawStaff(page, layout, top, height, focus) {
-    const x = M + 118;
-    const scale = Math.min(1.05, (R - x) / layout.width, height / layout.height);
-    const left = x + (R - x - layout.width * scale) / 2;
+  function drawStaff(page, layout, top, height, right) {
+    const x = M + 114;
+    const scale = Math.min(1.2, (right - x) / layout.width, height / layout.height);
+    // Spread the exercise evenly without stretching any music glyphs.
+    // TAB aligns each fret with its notehead using these same positions.
+    const spare = (right - x) / scale - layout.width;
+    const extra = spare / (layout.notes.length + 1);
     const margin = (height - layout.height * scale) / 2;
-    const sx = (v) => left + scale * v;
+    const sx = (v) => x + scale * v;
     const sy = (v) => top + margin + scale * (v - layout.top);
-    text(page, M, top + height / 2 - 3, t[layout.clef.label], 10, bold, ink, 107);
+    const mid = top + height / 2;
+    const label = t[layout.clef.label];
+    const split = label.indexOf(' ');
+    const wrap = split > 0 && bold.widthOfTextAtSize(label, 8.5) > 108;
+    if (wrap) {
+      text(page, M, mid - 17, label.slice(0, split), 9.5, bold, ink, 108);
+      text(page, M, mid - 6, label.slice(split + 1), 9.5, bold, ink, 108);
+    } else text(page, M, mid - 11, label, 10.5, bold, ink, 108);
+    text(page, M, mid + (wrap ? 7 : 3), t.writtenPitch, 8.5, body, muted, 108);
     const range = [layout.notes[0]?.name, layout.notes.at(-1)?.name]
       .filter(Boolean)
-      .join(' – ');
-    text(
-      page,
-      M,
-      top + height / 2 + 11,
-      `${t.writtenPitch}  ${range}`,
-      7.5,
-      body,
-      muted,
-      107,
-    );
+      .join(' - ');
+    text(page, M, mid + (wrap ? 19 : 16), range, 9, bold, accent, 108);
     for (let i = 0; i < 5; i++)
       line(
         page,
         sx(6),
         sy(staffTop + i * lineGap),
-        sx(layout.width - 5),
+        sx(layout.width + spare - 5),
         sy(staffTop + i * lineGap),
         ink,
         0.7 * scale,
@@ -1067,33 +1376,132 @@ export async function createAtlas(
     keySignaturePositions(layout.signature, layout.clef).forEach(({ sign, x, y }) =>
       accidental(sign, x, y),
     );
-    for (const n of layout.notes) {
+    return layout.notes.map((n, i) => {
+      const column = n.x + extra * (i + 1);
       for (const delta of n.ledger)
         line(
           page,
-          sx(n.x - 9),
+          sx(column - 9),
           sy(n.y + delta),
-          sx(n.x + 9),
+          sx(column + 9),
           sy(n.y + delta),
           ink,
           scale,
         );
       n.glyphs.forEach((sign, i) =>
-        accidental(sign, n.x - 12 - (n.glyphs.length - 1 - i) * 8, n.y),
+        accidental(sign, column - 12 - (n.glyphs.length - 1 - i) * 8, n.y),
       );
-      const stemX = sx(n.x + (n.stemEnd < 0 ? 4.5 : -4.5));
+      const stemX = sx(column + (n.stemEnd < 0 ? 4.5 : -4.5));
       line(page, stemX, sy(n.y), stemX, sy(n.y + n.stemEnd), ink, scale);
       page.drawEllipse({
-        x: sx(n.x),
+        x: sx(column),
         y: H - sy(n.y),
         xScale: 5.1 * scale,
         yScale: 3.55 * scale,
         rotate: pdf.degrees(23),
-        color: focus ? color(n.fill) : ink,
-        borderColor: ink,
-        borderWidth: focus ? 0.65 * scale : 0,
+        color: ink,
       });
-    }
+      return sx(column);
+    });
+  }
+  function exerciseCue(s, rootsOnly) {
+    return rootsOnly
+      ? tr(
+          'Play the ringed note on each string, from the lowest string to the highest.',
+          'Toque a nota marcada com um anel em cada corda, da mais grave à mais aguda.',
+          'Toca la nota rodeada en cada cuerda, de la más grave a la más aguda.',
+          'Suona la nota cerchiata su ogni corda, dalla più grave alla più acuta.',
+          'Jouez la note entourée sur chaque corde, de la plus grave à la plus aiguë.',
+          'Spiele den markierten Ton auf jeder Saite, von der tiefsten bis zur höchsten.',
+        )
+      : s.scaleData.family === 'arpeggio'
+        ? tr(
+            'Play the chord tones one at a time. Reverse the order and finish on the root.',
+            'Toque uma nota do acorde por vez. Inverta a ordem e termine na fundamental.',
+            'Toca las notas del acorde una a una. Vuelve en orden inverso hasta la fundamental.',
+            'Suona le note dell’accordo una alla volta. Torna indietro fino alla fondamentale.',
+            'Jouez les notes de l’accord une à une. Revenez en sens inverse à la fondamentale.',
+            'Spiele die Akkordtöne einzeln. Kehre die Reihenfolge um und ende auf dem Grundton.',
+          )
+        : tr(
+            'Follow the fret numbers from left to right. Play up and back, one note per beat.',
+            'Leia as casas da esquerda para a direita. Suba e desça devagar, uma nota por pulso.',
+            'Lee los trastes de izquierda a derecha. Sube y baja despacio, una nota por pulso.',
+            'Leggi i tasti da sinistra a destra. Sali e scendi lentamente, una nota per battito.',
+            'Lisez les cases de gauche à droite. Montez et redescendez lentement, une note par temps.',
+            'Lies die Bundnummern von links nach rechts. Spiele langsam auf und ab, einen Ton pro Schlag.',
+          );
+  }
+  function exerciseTab(page, s, exercise, staff, top) {
+    const oneString = exercise[0].row === exercise.at(-1).row;
+    line(page, M, top, R, top, rule, 1);
+    const title = oneString
+      ? tr(
+          'One octave on one string',
+          'Uma oitava em uma corda',
+          'Una octava en una cuerda',
+          'Un’ottava su una corda',
+          'Une octave sur une corde',
+          'Eine Oktave auf einer Saite',
+        )
+      : tr(
+          'One root on each string',
+          'Uma tônica em cada corda',
+          'Una tónica por cuerda',
+          'Una tonica per corda',
+          'Une tonique par corde',
+          'Ein Grundton pro Saite',
+        );
+    text(page, M, top + 16, title, 11.5, bold, accent, (R - M) * 0.62);
+    if (oneString)
+      text(
+        page,
+        R,
+        top + 16,
+        `${t.string} ${exercise[0].string} · ${midiName(s.tuningData.notes[s.strings - exercise[0].string], tuningSpelling(s))}`,
+        10,
+        bold,
+        ink,
+        (R - M) * 0.35,
+        'right',
+      );
+    text(page, M, top + 34, exerciseCue(s, !oneString), 10, body, ink, R - M);
+    const start = M + 120,
+      end = R - 5;
+    const firstY = H - 132,
+      lastY = H - 54;
+    const positions = drawStaff(page, staff, top + 43, firstY - top - 74, R);
+    const y = (row) => firstY + ((lastY - firstY) * row) / (s.strings - 1);
+    text(page, M, firstY + 35, 'TAB', 11, bold, ink);
+    text(page, M, firstY + 50, t.frets, 9, body, muted, 78);
+    pitchNames(s)
+      .reverse()
+      .forEach((name, row) => {
+        text(page, start - 17, y(row) + 3, name, 8.5, bold, muted, 32, 'center');
+        line(page, start, y(row), end, y(row), grid, 0.8);
+      });
+    [start, end].forEach((x) => line(page, x, firstY, x, lastY, ink, 1));
+    // TAB always reads in time order, including on left-handed sheets.
+    exercise.forEach((point, i) => {
+      const x = positions[i];
+      text(page, x, firstY - 14, point.name, 10.5, bold, ink, 34, 'center');
+      rect(page, x - 10, y(point.row) - 6, 20, 12, paper);
+      text(
+        page,
+        x,
+        y(point.row) + 3.8,
+        point.fret,
+        11,
+        bold,
+        point.root ? accent : ink,
+        20,
+        'center',
+      );
+    });
+  }
+  function startLocation(point) {
+    const fret = point.fret === 0 ? t.open : `${t.fret} ${point.fret}`;
+    return `${t.string} ${point.string} · ${fret}`;
   }
   function scalePage(entry) {
     const s = entry.state,
@@ -1104,49 +1512,74 @@ export async function createAtlas(
       : patterns.find((p) => p.id === input.range);
     const points = focused && new Set(focused.points.map((p) => `${p.row}:${p.fret}`));
     const model = boardModel(s);
-    const staff = staffLayout(
-      {
-        state: s,
-        points: focused ? focused.points : practiceStaffPoints(model, patterns),
-      },
-      focused,
-    );
-    masthead(page, s);
-    const title = `${rootName(s)} ${scaleName(s.scaleData, s.lang)}`;
-    text(page, M, 77, title, 24, bold, ink, (R - M) * 0.68);
-    const family = FAMILIES[s.scaleData.family]?.[s.lang] ?? t.custom;
-    text(page, R, 74, family, 9, bold, accent, (R - M) * 0.3, 'right');
-    formulaRow(page, s);
-    const boardTop = 137;
-    const manyPositions = patterns.length > 4;
-    const dense = patterns.length > 6;
-    const boardHeight = dense ? 94 : manyPositions ? 104 : patterns.length ? 120 : 184;
-    const boardEnd = boardTop + boardHeight + 25;
-    const staffHeight = dense ? 48 : manyPositions ? 54 : patterns.length ? 66 : 80;
-    const sectionTop = boardEnd + staffHeight + 16;
-    const top = sectionTop + 17;
-    const width = R - M;
-    const { boxes, neckWidth } = guidePatternLayout(patterns, {
-      neck: guideBoardLayout(s, { width, height: boardHeight }),
-      strings: s.strings,
-      width,
-      height: H - 41 - top,
+    const exercise = patterns.length ? null : singleStringPractice(model);
+    chartTypes.add(exercise ? 'tab' : 'patterns');
+    const pattern = focused ?? patterns[0];
+    const start = pattern?.points.find((point) => point.root);
+    // Begin the notation at the exact pitch in the cue. Only include notes
+    // actually present in the position, even for an extended blues shape.
+    const passage =
+      exercise ??
+      pattern.points.filter(({ midi }) => midi >= start.midi && midi <= start.midi + 12);
+    const staff = staffLayout({
+      state: s,
+      points: passage,
+      keepUnisons: Boolean(exercise),
     });
-    const neckX = M + (width - neckWidth) / 2;
-    rect(page, neckX - 5, boardTop - 17, neckWidth + 10, boardEnd - boardTop + 17, pale);
+    chartHeader(page, s, focused);
+    const width = R - M;
+    const boardTop = focused ? 134 : 123;
+    const boardHeight = exercise ? 155 : patterns.length > 3 ? 120 : 141;
     drawBoard(page, s, {
-      x: neckX,
-      width: neckWidth,
       top: boardTop,
       height: boardHeight,
       focus: points,
       focusPattern: focused,
     });
-    drawStaff(page, staff, boardEnd + 3, staffHeight, focused);
-    line(page, M, sectionTop - 5, R, sectionTop - 5);
-    if (patterns.length) {
-      const caption = `${t.patterns} · ${t.patternSystems[system]}`;
-      text(page, M, sectionTop + 9, caption, 9.5, bold, accent, R - M);
+    const afterBoard = boardTop + boardHeight + 21;
+    if (exercise) {
+      exerciseTab(page, s, exercise, staff, afterBoard + 10);
+    } else {
+      const staffHeight = patterns.length > 3 ? 62 : 82;
+      const cueX = R - width * 0.27;
+      drawStaff(page, staff, afterBoard, staffHeight, cueX - 27);
+      const mid = afterBoard + staffHeight / 2;
+      const begin = tr('Start', 'Início', 'Inicio', 'Inizio', 'Départ', 'Start');
+      const title = `${begin} · ${t.pattern} ${pattern.number}`;
+      const cue = tr(
+        'Play up and back, one note per beat.',
+        'Suba e desça, uma nota por pulso.',
+        'Sube y baja, una nota por pulso.',
+        'Sali e scendi, una nota per battito.',
+        'Montez et redescendez, une note par temps.',
+        'Spiele auf und ab, einen Ton pro Schlag.',
+      );
+      line(page, cueX - 14, mid - 23, cueX - 14, mid + 23, rule, 1);
+      text(page, cueX, mid - 14, title, 10, bold, accent, R - cueX);
+      text(
+        page,
+        cueX,
+        mid,
+        `${start.name} · ${startLocation(start)}`,
+        9.5,
+        bold,
+        ink,
+        R - cueX,
+      );
+      text(page, cueX, mid + 15, cue, 9, body, ink, R - cueX);
+      const sectionTop = afterBoard + staffHeight + 4;
+      line(page, M, sectionTop, R, sectionTop, rule, 1);
+      const top = sectionTop + 22;
+      const boxes = guidePatternLayout(patterns, {
+        strings: s.strings,
+        width,
+        height: H - 38 - top,
+      });
+      const caption =
+        s.scaleData.family === 'arpeggio'
+          ? t.patternSystems[system]
+          : `${t.patterns} · ${t.patternSystems[system]}`;
+      text(page, M, sectionTop + 15, caption, 11, bold, ink, width);
       patterns.forEach((pattern, i) => {
         const box = boxes[i],
           x = M + box.x,
@@ -1154,26 +1587,27 @@ export async function createAtlas(
         const label = `${t.pattern} ${pattern.number}`;
         const detail =
           s.instrument === 'bass'
-            ? `${t.string} ${pattern.startRow + 1}`
+            ? startLocation(pattern.points[0])
             : pattern.shape
               ? t.patternShape.replace('{shape}', pattern.shape)
               : `${t.degree} ${pattern.startDegree}`;
         if (pattern === focused) {
-          rect(page, x, y - 17, box.captionWidth, 15, color('#e6f2eb'));
-          rect(page, x, y - 17, 2, 15, accent);
+          rect(page, x, y - 18, box.captionWidth, 15, pale);
+          rect(page, x, y - 18, 2, 15, accent);
         }
         text(
           page,
-          x + 4,
-          y - 7,
+          x + box.captionWidth / 2,
+          y - 6,
           `${label} · ${detail}`,
-          8.2,
+          9,
           bold,
           pattern === focused ? accent : ink,
           box.captionWidth - 8,
+          'center',
         );
         drawBoard(page, s, {
-          x,
+          x: x + (box.captionWidth - box.width) / 2,
           top: y,
           width: box.width,
           height: box.height,
@@ -1181,14 +1615,10 @@ export async function createAtlas(
           hi: pattern.hi,
           small: true,
           route: pattern,
-          pattern: s.instrument !== 'bass',
         });
       });
-    } else {
-      text(page, M, sectionTop + 13, t.patterns, 10, bold, accent);
-      para(page, M, sectionTop + 34, t.patternUnavailable, R - M, 10, 15);
     }
-    footer(page, entry.number);
+    footer(page, entry.number, s, focused);
   }
   if (plan.readingPage) cover();
   const chartIndex =
@@ -1204,7 +1634,6 @@ export async function createAtlas(
     const page = pages[i + 1];
     head(
       page,
-      initial,
       plan.entries[i + 1].title,
       tr(
         'Click a title to go directly to its scale map.',
@@ -1220,27 +1649,21 @@ export async function createAtlas(
         i * catalogIndexCapacity,
         (i + 1) * catalogIndexCapacity,
       );
-      contents(page, entries, { top: 128, step: 17.5, columns: catalogIndexColumns });
+      contents(page, entries, {
+        top: 109,
+        step: (H - 164) / 23,
+        columns: catalogIndexColumns,
+        index: true,
+      });
     } else {
       contents(page, plan.entries.slice(32 + i * 48, 32 + (i + 1) * 48), {
-        top: 128,
-        step: 17.5,
+        top: 109,
+        step: (H - 164) / 23,
+        columns: 2,
       });
     }
-    footer(
-      page,
-      i + 2,
-      tr(
-        'Clickable contents / one scale per reference page.',
-        'Sumário clicável / uma escala por página de referência.',
-        'Índice con enlaces / una escala por página de referencia.',
-        'Indice interattivo / una scala per pagina.',
-        'Sommaire interactif / une gamme par page.',
-        'Anklickbares Inhaltsverzeichnis / eine Skala pro Seite.',
-      ),
-    );
+    footer(page, i + 2);
   }
-  if (plan.readingPage) readingGuide();
   let rendered = 0;
   for (const entry of chartEntries) {
     checkAbort();
@@ -1248,6 +1671,8 @@ export async function createAtlas(
     progress(++rendered, variants.length);
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
+  // Only explain the diagram types actually present in this edition.
+  if (plan.readingPage) readingGuide();
   function addBookmarks(parent, parentRef, entries) {
     const refs = entries.map(() => doc.context.nextRef());
     entries.forEach((entry, i) => {

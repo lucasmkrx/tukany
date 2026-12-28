@@ -666,6 +666,7 @@ test('PDF downloads share a saved paper size and support cancellation', async ({
   const heading = page.getByRole('heading', { name: 'Descargas en PDF' });
   await expect(heading.locator('.fa-file-pdf[aria-hidden="true"]')).toBeVisible();
   const sheet = page.locator('[data-export="selected"]');
+  const keys = page.locator('[data-export="all-keys"]');
   const family = page.locator('[data-export="family"]');
   const catalog = page.locator('[data-export="catalog"]');
   const paper = page.getByRole('group', { name: 'Tamaño del papel' });
@@ -673,14 +674,20 @@ test('PDF downloads share a saved paper size and support cancellation', async ({
   await paper.getByText('Carta (EE. UU.)').click();
   await page.reload();
   await expect(paper.getByRole('radio', { name: 'Carta (EE. UU.)' })).toBeChecked();
-  await expect(page.locator('#pdf-export button:visible')).toHaveCount(3);
+  await expect(page.locator('#pdf-export button:visible')).toHaveCount(4);
   await expect(sheet).toContainText('1 página');
   await expect(sheet).toContainText('A Menor armónica');
+  await expect(keys).toContainText('Menor armónica en las 12 tonalidades');
+  await expect(keys).toContainText('12 mapas de escala · 14 páginas');
+  await expect(page.locator('#compare-root')).toHaveText(
+    'Compara escalas y arpegios en A',
+  );
   await expect(family).toContainText('9 páginas');
   await expect(catalog).toContainText('70 páginas');
   expect(generatorRequests).toHaveLength(0);
   await family.click();
   await expect(family).toContainText('Cancelar');
+  await expect(keys).toBeDisabled();
   await expect(catalog).toBeDisabled();
   await expect(paper.getByRole('radio', { name: 'A4' })).toBeDisabled();
   await family.click();
@@ -704,6 +711,14 @@ test('PDF downloads share a saved paper size and support cancellation', async ({
   await paper.getByText('A4', { exact: true }).click();
   await marker(page, 'three-per-string-1').click();
   await expect(sheet).toContainText('Patrón 1');
+  await expect(keys).not.toContainText('Patrón 1');
+  const [guide] = await Promise.all([page.waitForEvent('download'), keys.press('Enter')]);
+  expect(guide.suggestedFilename()).toMatch(/harmonic-minor-all-keys-right-a4-es\.pdf$/);
+  expect(await inspect(await readFile(await guide.path()))).toEqual({
+    pages: 14,
+    width: 841.89,
+    height: 595.28,
+  });
   const [chart] = await Promise.all([page.waitForEvent('download'), sheet.click()]);
   expect(chart.suggestedFilename()).toMatch(
     /chart-harmonic-minor-A-three-per-string-1-right-a4-es\.pdf$/,
@@ -716,5 +731,7 @@ test('PDF downloads share a saved paper size and support cancellation', async ({
   await page.goto(url({ scale: 'custom', formula: '1 b3 5' }));
   await expect(family).toBeHidden();
   await expect(sheet).toBeEnabled();
+  await expect(keys).toContainText('Custom scale in all 12 keys');
+  await expect(keys).toBeEnabled();
   await expect(catalog).toBeEnabled();
 });

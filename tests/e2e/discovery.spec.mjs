@@ -19,6 +19,7 @@ test('a crawler can fetch every sitemap entry and the assistant directory', asyn
   request,
 }) => {
   const robots = await request.get('/robots.txt');
+  expect(robots.headers()['content-type']).toContain('text/plain');
   expect(await robots.text()).toContain(`Sitemap: ${siteOrigin}/sitemap.xml`);
   const directory = await request.get('/llms.txt');
   expect(directory.ok()).toBe(true);
@@ -29,6 +30,7 @@ test('a crawler can fetch every sitemap entry and the assistant directory', asyn
   expect(await catalog.text()).toContain('D2 A2 D3 G3 B3 E4');
   const index = await request.get('/sitemap.xml');
   expect(index.ok()).toBe(true);
+  expect(index.headers()['content-type']).toContain('application/xml');
   const entries = [...(await index.text()).matchAll(/<loc>([^<]+)<\/loc>/g)];
   expect(entries.length).toBeGreaterThan(0);
   for (const [, location] of entries) {
@@ -38,7 +40,40 @@ test('a crawler can fetch every sitemap entry and the assistant directory', asyn
     expect(response.status(), location).toBe(200);
     expect(response.headers()['content-type']).toContain('text/html');
     expect(await response.text()).toContain(`rel="canonical" href="${url.href}"`);
+    const markdown = await request.get(url.pathname + 'index.md', { maxRedirects: 0 });
+    expect(markdown.status(), location).toBe(200);
+    expect(markdown.headers()['content-type']).toContain('text/markdown');
+    expect((await markdown.text()).split('\n')[0]).toContain(`](${url.href})`);
   }
+});
+
+test('linked practice answers stay open and metadata follows the selected edition', async ({
+  page,
+}) => {
+  await page.goto('/fr/#answer-downloads');
+  const answer = page.locator('#answer-downloads p');
+  await expect(answer).toBeVisible();
+  await expect(answer).toContainText(copy.fr.transposeGuide);
+  await page.locator('#language').selectOption('de');
+  await expect(answer).toContainText(copy.de.transposeGuide);
+  await expect(answer).toBeVisible();
+  await expect(page.locator('link[type="text/markdown"]')).toHaveAttribute(
+    'href',
+    siteOrigin + '/de/index.md',
+  );
+  const alternates = page.locator('meta[property="og:locale:alternate"]');
+  await expect(alternates).toHaveCount(Object.keys(LANGUAGES).length - 1);
+  expect(
+    await alternates.evaluateAll((nodes) => nodes.map((node) => node.content)),
+  ).not.toContain('de_DE');
+  const schema = JSON.parse(await page.locator('#page-schema').textContent());
+  const webPage = schema['@graph'].find((node) => node['@type'] === 'WebPage');
+  expect(webPage.url).toBe(siteOrigin + '/de/');
+  expect(webPage.inLanguage).toBe('de-DE');
+  await page.evaluate(() => {
+    location.hash = 'answer-backing';
+  });
+  await expect(page.locator('#answer-backing p')).toBeVisible();
 });
 
 test.describe('static explorer', () => {

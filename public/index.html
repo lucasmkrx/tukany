@@ -693,10 +693,10 @@
                 ><i class="icon fa-solid fa-download" aria-hidden="true"></i
               ></span>
             </button>
-            <button type="button" class="export-card" data-export="family">
+            <button type="button" class="export-card" data-export="all-keys">
               <span class="export-scope"
                 ><i class="icon fa-solid fa-book-open" aria-hidden="true"></i
-                ><span data-i18n="familyScope">Current family</span></span
+                ><span data-i18n="transposeGuide">Transposition guide</span></span
               >
               <strong class="export-title"></strong>
               <span class="export-estimate"></span>
@@ -706,14 +706,25 @@
               ></span>
             </button>
           </div>
-          <button type="button" class="export-catalog" data-export="catalog">
-            <strong class="export-title"></strong>
-            <span class="export-estimate"></span>
-            <span class="export-action"
-              ><span data-i18n="pdf">Download PDF</span
-              ><i class="icon fa-solid fa-download" aria-hidden="true"></i
-            ></span>
-          </button>
+          <div class="export-comparisons" role="group" aria-labelledby="compare-root">
+            <h3 id="compare-root"></h3>
+            <button type="button" class="export-row" data-export="family">
+              <strong class="export-title"></strong>
+              <span class="export-estimate"></span>
+              <span class="export-action"
+                ><span data-i18n="pdf">Download PDF</span
+                ><i class="icon fa-solid fa-download" aria-hidden="true"></i
+              ></span>
+            </button>
+            <button type="button" class="export-row" data-export="catalog">
+              <strong class="export-title"></strong>
+              <span class="export-estimate"></span>
+              <span class="export-action"
+                ><span data-i18n="pdf">Download PDF</span
+                ><i class="icon fa-solid fa-download" aria-hidden="true"></i
+              ></span>
+            </button>
+          </div>
           <p id="export-status" class="hint" role="status" aria-live="polite"></p>
         </section>
       </div>

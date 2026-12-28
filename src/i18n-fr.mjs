@@ -120,7 +120,9 @@ export default {
   lowerString: 'Baisser la corde {string} d’un demi-ton',
   raiseString: 'Monter la corde {string} d’un demi-ton',
   selected: 'Gamme sélectionnée',
-  familyScope: 'Famille sélectionnée',
+  transposeGuide: 'Guide de transposition',
+  scaleInAllKeys: '{scale} dans les 12 tonalités',
+  compareOnRoot: 'Comparer les gammes et les arpèges en {root}',
   catalogScope: 'Catalogue complet',
   exporting: 'Création du PDF',
   ready: 'Prêt',
@@ -158,10 +160,10 @@ export default {
   skip: 'Aller au manche',
   tuningOrder: 'La corde {string} doit être plus aiguë que la corde {previous}.',
   exportFailed: 'La création du PDF a échoué. Réessayez.',
-  pageTitle: 'Tukany · Gammes pour guitare et basse',
+  pageTitle: 'Tukany · Gammes pour guitare et basse avec audio et PDF',
   explorerTitle: 'Diagrammes de gammes interactifs pour guitare et basse',
   metaDescription:
-    'Repérez les gammes et les arpèges sur le manche de votre guitare ou basse. Changez d’accordage, écoutez les notes et imprimez gratuitement les diagrammes PDF.',
+    'Explorez les gammes et arpèges à la guitare ou à la basse. Jouez avec un accompagnement et imprimez un diagramme ou un guide PDF gratuit dans les 12 tonalités.',
   socialImageAlt:
     'Le toucan gris foncé et orange et le nom Tukany à côté d’une guitare électrique',
   noScript: 'Activez JavaScript pour écouter les notes et personnaliser le manche.',

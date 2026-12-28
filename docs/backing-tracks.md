@@ -1,8 +1,10 @@
 # Playing with the backing band
 
-Open [C Dorian on guitar](https://tukany.com/?key=C&scale=dorian). Look for
-**Backing track** directly below the fretboard, above the staff. Choose **Funk**
-as the style, select the **Pocket** groove and press **Play**.
+Open [C Dorian on guitar](https://tukany.com/?key=C&scale=dorian#backing-tracks).
+The **Backing track** panel sits between the fretboard and staff. Start with
+**Funk**, choose **Pocket** at 96 BPM and press **Play**. The first two bars
+use Cm7 and the next two use F9. Play C on beat one of each Cm7 bar and F on
+beat one of each F9 bar.
 
 The player and its menus follow the page theme. Use the sun or moon
 button at the top of the page to switch themes during playback.
@@ -23,23 +25,34 @@ The band returns to the first bar after the last one.
   a thin oval follows the notehead and matches the color of the stems.
   The **Chord root** label names it. The ring stays put while the bass
   moves through other notes.
-- Try **A major pentatonic** with **Blues** and **Quick change**. In bar
+- Try [A major pentatonic](https://tukany.com/?key=A&scale=major-pentatonic#backing-tracks)
+  with **Blues** and **Quick change**. In bar
   two, D7 takes you to D, a note outside this scale. Look for the dashed
   outline around D on the neck and beside the staff’s key signature. The
   player shows **Outside the scale**. The markers clear when A7 returns.
 - Hover over a chord symbol to see its notes. Click a fretboard note to
   hear it. Its ring fades on both the fretboard and staff as the note
   rings out. The chord root stays lit until the chord changes or you stop.
-- With C Dorian and Funk, the chart shows **Cm7** for two bars and **F9** for
-  two bars. Play C on beat one of each Cm7 bar and F on beat one of each F9 bar.
-- Next time through, try landing on A natural as F9 begins. Keep **Funk**
-  selected and change the scale to **Natural minor (Aeolian)**. The third bar
-  is now Fm9. Listen to how A♭ changes its sound.
+
+## Compare two scales on the same root
+
+1. Return to **C Dorian** with **Funk** and the first progression. Try
+   landing on A natural as F9 begins in bar three.
+2. Keep **Funk** selected and change the scale to **Natural minor (Aeolian)**.
+   The third bar is now Fm9. Play A♭ and listen to the difference.
+3. Under **PDF downloads**, choose **Major & modes** to keep both scales on C.
+   If you want to move the Dorian exercise into other keys, reselect Dorian
+   and choose **Transposition guide**.
+
+The [scale chart](https://tukany.com/scale-chart/#dorian) lists both formulas.
+The PDF and its practice links preserve the musical setup. To repeat a specific
+accompaniment, also write down the style, groove, progression, intensity and
+tempo. Those choices last only while the page stays open.
 
 ## Choose a progression
 
 Tap a position on **Progression**, drag the switch or use the arrow keys.
-Try [A minor blues](https://tukany.com/?key=A&scale=minor-blues) with Blues.
+Try [A minor blues](https://tukany.com/?key=A&scale=minor-blues#backing-tracks) with Blues.
 Each position plays twelve bars.
 
 - **Quick change** moves from Am7 to Dm7 in bar two and back to Am7 in bar three.
@@ -104,10 +117,11 @@ point. Press **Escape** or tap outside a popup to close it.
 The band keeps its place in the progression when you change groove, tempo
 or intensity. While the page stays open, each style remembers its progression,
 groove and intensity. Each groove remembers its own tempo.
-Try opening C bebop major on a fresh page to start with Jazz swing at
-160 BPM. A major seventh arpeggio starts with Soft Bossa nova at 96 BPM
-and Light intensity. See the [full list of starting tempos and listening
-examples](backing-research.md).
+Open [C major bebop](https://tukany.com/?key=C&scale=bebop-major#backing-tracks)
+on a fresh page to start with Jazz swing at 160 BPM. A
+[C major seventh arpeggio](https://tukany.com/?key=C&scale=major-7#backing-tracks)
+starts with Soft Bossa nova at 96 BPM and Light intensity. See the
+[full list of starting tempos and listening examples](backing-research.md).
 
 ## Which notes fit?
 

@@ -120,7 +120,9 @@ export default {
   lowerString: 'Abbassa la corda {string} di un semitono',
   raiseString: 'Alza la corda {string} di un semitono',
   selected: 'Scala selezionata',
-  familyScope: 'Famiglia attuale',
+  transposeGuide: 'Guida alla trasposizione',
+  scaleInAllKeys: '{scale} in tutte le 12 tonalità',
+  compareOnRoot: 'Confronta scale e arpeggi in {root}',
   catalogScope: 'Catalogo completo',
   exporting: 'Creazione del PDF in corso',
   ready: 'Pronto',
@@ -160,10 +162,10 @@ export default {
   skip: 'Vai alla tastiera',
   tuningOrder: 'La corda {string} deve suonare più acuta della corda {previous}.',
   exportFailed: 'Impossibile creare il PDF. Riprova.',
-  pageTitle: 'Tukany · Scale per chitarra e basso',
+  pageTitle: 'Tukany · Scale per chitarra e basso con audio e PDF',
   explorerTitle: 'Diagrammi interattivi delle scale per chitarra e basso',
   metaDescription:
-    'Trova scale e arpeggi sulla tastiera di chitarra e basso. Ascolta le note, cambia accordatura e scarica gratis i diagrammi in PDF per mancini e destrimani.',
+    'Trova scale e arpeggi sulla tastiera di chitarra e basso. Suona su una base e scarica gratis un diagramma o una guida PDF per tutte le 12 tonalità.',
   socialImageAlt:
     'Il tucano grigio scuro e arancione e la scritta Tukany accanto a una chitarra elettrica',
   noScript:

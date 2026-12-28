@@ -3,12 +3,16 @@
 The goal is a clear beat, a recognizable home chord and room to improvise.
 The [presets](../src/backing-styles.mjs) are starting points for practice.
 The tempos, recommended scales, variations and voicings are musical choices.
-The references below explain the techniques that informed them.
+The references below explain the techniques that informed them. For a
+short listening exercise, [compare C Dorian and C natural minor](backing-tracks.md#compare-two-scales-on-the-same-root)
+over the first Funk progression.
 
 ## Starting tempos
 
-Each cell gives the groove name and beats per minute. Start with the first
-groove at **Steady** intensity unless one of the following applies.
+Each cell gives the groove name and beats per minute. When a style opens
+for the first time, the usual starting point is the first groove at **Steady**
+intensity. The [preset tests](../tests/backing-styles.test.mjs) cover the
+exceptions below.
 
 | Style      | First groove | Second groove | Third groove    |
 | ---------- | ------------ | ------------- | --------------- |
@@ -20,12 +24,16 @@ groove at **Steady** intensity unless one of the following applies.
 | Rock       | Classic 112  | Half-time 92  | Driving 142     |
 | Soul       | Classic 76   | Half-time 68  | Uptown 112      |
 
-- A bebop scale opens Jazz swing with **Bebop at 160 BPM**. The extra passing
-  note is easier to place at this speed. The tempo control goes down to 40.
+- A [bebop scale](https://tukany.com/?key=C&scale=bebop-major#backing-tracks)
+  opens Jazz swing with **Bebop at 160 BPM**. The slower start gives players
+  time to place the extra passing note. The tempo control goes down to 40.
 - Symmetric scales and scales lacking a perfect fifth open with the second
   groove. A slower pulse gives the ear more time to locate the tonic.
 - Arpeggios and unmatched custom formulas open with the second groove at
-  **Light**. A custom spelling of a catalog scale shares its opening settings.
+  **Light**. A custom formula with the same intervals as a catalog entry
+  shares its opening settings. The [chord planner](../src/backing-chart.mjs)
+  keeps a custom formula's harmony within its selected pitches, even when
+  a named pentatonic or blues scale would use extra chord tones.
 - The band chooses these defaults on the first visit to a style. The player
   remembers changes per style and tempo per groove until the page reloads.
   Volume starts at 100%. Intensity changes the playing, leaving BPM alone.
@@ -87,7 +95,7 @@ and [Sound On Sound on kick and bass](https://www.soundonsound.com/techniques/mi
 - The [chart tests](../tests/backing-chart.test.mjs) cover all 12 roots,
   seven styles and 67 catalog entries. Each of the 55 scales offers three
   progressions. The 12 arpeggios hold one harmony each.
-- In a 48 kHz stereo browser render, the opening two bars of each of the
+- In a previous 48 kHz stereo browser render, the opening two bars of each of the
   469 style and scale combinations in C produced audio. The highest sample
   peak was −4.1 dBFS at the starting settings.
 - For a separate matched comparison, the band played the first four bars

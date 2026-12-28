@@ -7,7 +7,7 @@ import {
   aboutMarkup,
   chartPath,
   explorerPath,
-  pageUrl,
+  pageAlternates,
   pageDetails,
   siteOrigin,
   socialImageUrl,
@@ -22,8 +22,12 @@ export function languageLinks(lang, kind) {
   return `<nav class="chart-links" aria-label="${escape(copy[lang].language)}">${links.join('')}</nav>`;
 }
 
-export function metadata(lang, kind) {
-  const { title, description, url, jsonLd, social } = pageDetails(lang, kind);
+export function metadata(lang, kind, groups) {
+  const { title, description, url, jsonLd, social, otherLocales } = pageDetails(
+    lang,
+    kind,
+    groups,
+  );
   const tags = {
     'og:type': 'website',
     'og:site_name': 'Tukany',
@@ -43,11 +47,14 @@ export function metadata(lang, kind) {
     `<meta name="description" content="${escape(description)}" />`,
     '<meta name="robots" content="max-image-preview:large" />',
     `<link rel="canonical" href="${url}" />`,
-    ...Object.keys(LANGUAGES).map(
-      (key) => `<link rel="alternate" hreflang="${key}" href="${pageUrl(key, kind)}" />`,
+    ...pageAlternates(kind).map(
+      ([key, href]) => `<link rel="alternate" hreflang="${key}" href="${href}" />`,
     ),
-    `<link rel="alternate" hreflang="x-default" href="${pageUrl('en', kind)}" />`,
+    `<link rel="alternate" type="text/markdown" href="${url}index.md" />`,
     `<link rel="describedby" type="text/plain" href="${siteOrigin}/llms.txt" />`,
+    ...otherLocales.map(
+      (locale) => `<meta property="og:locale:alternate" content="${locale}" />`,
+    ),
     ...Object.entries(tags).map(
       ([name, value]) =>
         `<meta ${name.startsWith('og:') ? 'property' : 'name'}="${name}" content="${escape(value)}" />`,

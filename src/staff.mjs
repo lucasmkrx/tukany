@@ -76,9 +76,13 @@ export function practiceStaffPoints({ state, points }, patterns) {
   return scalePoints.filter((point) => point.midi >= low && point.midi <= high);
 }
 
-export function staffLayout({ state, points }, pattern) {
+export function staffLayout({ state, points, keepUnisons = false }, pattern) {
   const clef = clefs[state.instrument];
-  const pitches = new Map(points.map((point) => [point.midi, point]));
+  // A printed TAB exercise needs a column for every string played, even
+  // when two strings produce exactly the same pitch.
+  const pitches = keepUnisons
+    ? [...points]
+    : [...new Map(points.map((point) => [point.midi, point])).values()];
   const focused = pattern && new Set(pattern.points.map((point) => point.midi));
   const notation = staffSpellingState(state);
   const signature = staffKeySignature(notation);
@@ -86,7 +90,7 @@ export function staffLayout({ state, points }, pattern) {
   const alterations = new Map();
   const headerWidth = clefWidth + signature.length * signatureSpacing;
   let nextX = headerWidth + 17;
-  const notes = [...pitches.values()]
+  const notes = pitches
     .sort((a, b) => a.midi - b.midi)
     .map(({ midi, fill, lightText, inScale }) => {
       const name = staffPitchName(midi, state, notation);

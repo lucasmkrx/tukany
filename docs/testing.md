@@ -4,14 +4,15 @@ Tukany separates automated model checks from browser interaction and visual revi
 
 ## Run the checks
 
-With Node.js 22 or newer:
+Use Node.js 22 or newer. The Node suite includes a build test that replaces
+`dist/`. The standalone build command prepares a fresh local preview.
 
 ```sh
 node --test tests/*.test.mjs
 node scripts/build.mjs
 ```
 
-For formatting and browser checks, install the pinned development dependencies:
+Install the pinned development dependencies for formatting and browser checks.
 
 ```sh
 npm ci
@@ -20,10 +21,12 @@ npx playwright install chromium firefox webkit
 npm run test:browser
 ```
 
-GitHub Actions runs formatting, unit tests, the build, and Playwright checks on
-pull requests and pushes. All browser checks must pass before a push to `main`
-can deploy to GitHub Pages. Browser failures retain traces, screenshots, and an
-HTML report.
+Playwright builds and serves `dist/` on port 4187. Run it after the Node
+suite finishes so the two builds do not replace each other’s files.
+The [GitHub Pages workflow](../.github/workflows/pages.yml) runs checks on
+pull requests, pushes to `main` and manual runs. It deploys passing builds
+from pushes and manual runs. Browser failures in CI retain traces,
+screenshots and an HTML report.
 
 On macOS 27, if Playwright's Firefox exits with `Could not find profile folder`
 before opening the page, give the test run a temporary application data
@@ -33,40 +36,62 @@ directory. [Playwright issue 42768](https://github.com/microsoft/playwright/issu
 CFFIXED_USER_HOME="$(mktemp -d)" npm run test:browser
 ```
 
+### Focused checks
+
+For localized copy, routes, SEO, Markdown or crawler changes, run
+
+```sh
+node --test tests/locales.test.mjs tests/practice-link.test.mjs tests/discovery-files.test.mjs tests/build.test.mjs
+npm run test:browser -- tests/e2e/discovery.spec.mjs
+```
+
+For print layout, page counts, downloads and cancellation, run
+
+```sh
+node --test tests/guide-layout.test.mjs tests/workspace.test.mjs tests/pdf.test.mjs
+npm run test:browser -- tests/e2e/workspace.spec.mjs --grep "PDF downloads"
+```
+
+The [practice fixture](../tests/e2e/practice-test.mjs) sets the browser’s
+Data Saver flag to limit background sound downloads. The dedicated loading
+tests exercise the normal download path. For manual checks, use a fresh
+browser profile and inspect the network panel.
+
 ## What the automated tests establish
 
-| Area                          | Evidence                                                                                                                                                      | Test source                                                                                              |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Catalog and formulas          | Unique, ascending pitch collections agree with their degree formulas; mode rotation is checked against expected intervals                                     | [music.test.mjs](../tests/music.test.mjs)                                                                |
-| Pitch calculation             | 44 tunings × 67 catalog entries × 12 roots = 35,376 configurations; each point agrees with string pitch plus fret                                             | [music.test.mjs](../tests/music.test.mjs)                                                                |
-| Handedness                    | Coordinates reverse horizontally while row order and sounding pitches remain consistent                                                                       | [music.test.mjs](../tests/music.test.mjs), [guide-layout.test.mjs](../tests/guide-layout.test.mjs)       |
-| Custom input and URLs         | Reject invalid notes, ordering, and formulas; round-trip custom states and normalize malformed values                                                         | [music.test.mjs](../tests/music.test.mjs)                                                                |
-| Enharmonic labels             | Both names refer to the same pitch, and label choices preserve pitch, colors, and geometry                                                                    | [music.test.mjs](../tests/music.test.mjs), [scale-picker.test.mjs](../tests/scale-picker.test.mjs)       |
-| Key spelling                  | Written-degree spellings, explicit enharmonic tonics, double accidentals, and correct notated octaves across the catalog                                      | [spelling.test.mjs](../tests/spelling.test.mjs)                                                          |
-| Pattern explanations          | Compact captions identify the lowest note and follow key spelling and language settings                                                                       | [pattern-summary.test.mjs](../tests/pattern-summary.test.mjs)                                            |
-| Scale selector                | Common scales open on a fresh visit and every named scale and arpeggio is reachable through its family                                                        | [scale-picker.test.mjs](../tests/scale-picker.test.mjs)                                                  |
-| Regional localization         | Matching translation keys, catalog coverage, regional tags, saved preferences, and custom shared URLs                                                         | [locales.test.mjs](../tests/locales.test.mjs)                                                            |
-| Handedness interaction        | Radio selection by pointer and keyboard, mirrored geometry, unchanged fingering points, and saved preferences                                                 | [handedness.spec.mjs](../tests/e2e/handedness.spec.mjs)                                                  |
-| Fretboard keyboard navigation | One tab stop, directional movement for both hands, and localized note labels                                                                                  | [board-navigation.test.mjs](../tests/board-navigation.test.mjs)                                          |
-| Scale patterns                | Exact string/fret membership, reference fixtures, main-scale coverage, complete routes, tuning restrictions, and honest map fallback                          | [patterns.test.mjs](../tests/patterns.test.mjs)                                                          |
-| Pattern range markers         | Shared bracket rows, overlap handling, mirrored fret alignment, localized labels, and bounded hit areas                                                       | [pattern-ranges.test.mjs](../tests/pattern-ranges.test.mjs)                                              |
-| Interval names                | Written intervals have localized names in all six languages                                                                                                   | [intervals.test.mjs](../tests/intervals.test.mjs)                                                        |
-| Workspace preferences         | Recall instrument/string setups and custom tunings; explicit URL fields override saved preferences                                                            | [workspace.test.mjs](../tests/workspace.test.mjs)                                                        |
-| PDF geometry and navigation   | Check neck bounds, octave routes, contents pagination, page sizes, fonts, and real internal destinations                                                      | [guide-layout.test.mjs](../tests/guide-layout.test.mjs), [pdf.test.mjs](../tests/pdf.test.mjs)           |
-| Audio                         | Tune seven pitches at 44.1 and 48 kHz within 3 cents and check harmonic balance, decay, caching, and pluck stopping                                           | [string-audio.test.mjs](../tests/string-audio.test.mjs)                                                  |
-| Backing tracks                | Verify chord spelling and voicings for every root, scale and style, plus bar timing, rhythmic variation and sample paths                                      | [Charts](../tests/backing-chart.test.mjs), [Grooves](../tests/backing-grooves.test.mjs)                  |
-| Drums, bass and piano         | Check stereo drum hits, alternate takes, response to strike strength, pitch mapping and bass articulation                                                     | [Drums](../tests/backing-drums.test.mjs), [Sampler](../tests/backing-sampler.test.mjs)                   |
-| Guitar and sample loading     | Check picking, palm muting, cabinet files, reuse of decoded samples and retry after a failed fetch                                                            | [Guitar](../tests/backing-guitar.test.mjs), [Band](../tests/backing-band.test.mjs)                       |
-| Acoustic instruments          | Check stereo grand piano tuning, microphone balance and archtop pick layers                                                                                   | [Grand](../tests/backing-grand.test.mjs), [Archtop](../tests/backing-archtop.test.mjs)                   |
-| Browser audio                 | Render each part and all seven styles at 48 kHz, check stereo output and peaks, and verify silent bass releases during bass practice                          | [Audio renders](../tests/e2e/backing-audio.spec.mjs)                                                     |
-| Backing playback              | Check beat scheduling and the inline player controls                                                                                                          | [Clock](../tests/backing-transport.test.mjs), [Player](../tests/e2e/backing-tracks.spec.mjs)             |
-| Browser flows                 | Chromium, Firefox, and WebKit checks cover exact patterns, mobile layouts, jump focus, drafts/preferences, key spelling, audio, and PDF cancellation/download | [workspace.spec.mjs](../tests/e2e/workspace.spec.mjs)                                                    |
-| Appearance preferences        | Light on first visit, saved themes, independence from OS appearance, unavailable storage, keyboard switching, dark mobile layouts, and reduced motion         | [appearance.spec.mjs](../tests/e2e/appearance.spec.mjs)                                                  |
-| Published assets              | Check that the entry point, appearance bootstrap, icon font, stylesheet, and module imports use one revision                                                  | [build.test.mjs](../tests/build.test.mjs)                                                                |
-| Search discovery              | Check localized HTML, chart links, canonical URLs, crawler access, sitemap and plain-text catalog                                                             | [discovery-files.test.mjs](../tests/discovery-files.test.mjs), [build.test.mjs](../tests/build.test.mjs) |
-| Reference charts              | Check transposition, preset spellings, language switching, practice links and content without JavaScript                                                      | [discovery.spec.mjs](../tests/e2e/discovery.spec.mjs)                                                    |
+| Area                          | Evidence                                                                                                                                              | Test source                                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Catalog and formulas          | Unique ascending pitch collections agree with their degree formulas. Mode rotation matches expected intervals.                                        | [music.test.mjs](../tests/music.test.mjs)                                                          |
+| Pitch calculation             | Across every tuning, catalog entry and root, each point agrees with the open-string pitch plus fret.                                                  | [music.test.mjs](../tests/music.test.mjs)                                                          |
+| Handedness                    | Coordinates reverse horizontally while row order and sounding pitches remain consistent                                                               | [music.test.mjs](../tests/music.test.mjs), [guide-layout.test.mjs](../tests/guide-layout.test.mjs) |
+| Custom input and URLs         | Validate notes, pitch order and formulas. Reopen compact links, custom states and older links with saved preferences.                                 | [Music](../tests/music.test.mjs), [practice links](../tests/practice-link.test.mjs)                |
+| Enharmonic labels             | Both names refer to the same pitch, and label choices preserve pitch, colors, and geometry                                                            | [music.test.mjs](../tests/music.test.mjs), [scale-picker.test.mjs](../tests/scale-picker.test.mjs) |
+| Key spelling                  | Written-degree spellings, explicit enharmonic tonics, double accidentals, and correct notated octaves across the catalog                              | [spelling.test.mjs](../tests/spelling.test.mjs)                                                    |
+| Pattern explanations          | Compact captions identify the lowest note and follow key spelling and language settings                                                               | [pattern-summary.test.mjs](../tests/pattern-summary.test.mjs)                                      |
+| Scale selector                | Common scales open on a fresh visit and every named scale and arpeggio is reachable through its family                                                | [scale-picker.test.mjs](../tests/scale-picker.test.mjs)                                            |
+| Regional localization         | Matching translation keys, catalog coverage, regional tags, saved preferences, and custom shared URLs                                                 | [locales.test.mjs](../tests/locales.test.mjs)                                                      |
+| Handedness interaction        | Radio selection by pointer and keyboard, mirrored geometry, unchanged fingering points, and saved preferences                                         | [handedness.spec.mjs](../tests/e2e/handedness.spec.mjs)                                            |
+| Fretboard keyboard navigation | One tab stop, directional movement for both hands, and localized note labels                                                                          | [board-navigation.test.mjs](../tests/board-navigation.test.mjs)                                    |
+| Scale patterns                | Exact string/fret membership, reference fixtures, main-scale coverage, complete routes, tuning restrictions, and honest map fallback                  | [patterns.test.mjs](../tests/patterns.test.mjs)                                                    |
+| Pattern range markers         | Shared bracket rows, overlap handling, mirrored fret alignment, localized labels, and bounded hit areas                                               | [pattern-ranges.test.mjs](../tests/pattern-ranges.test.mjs)                                        |
+| Interval names                | Written intervals have localized names in all six languages                                                                                           | [intervals.test.mjs](../tests/intervals.test.mjs)                                                  |
+| Workspace preferences         | Recall instrument setups and custom tunings, check URL precedence and estimate PDF page counts.                                                       | [workspace.test.mjs](../tests/workspace.test.mjs)                                                  |
+| PDF layout                    | Check mirrored fretboards, octave routes, position grids, staff and TAB alignment, artwork, fonts and paper sizes.                                    | [Layout](../tests/guide-layout.test.mjs), [PDFs](../tests/pdf.test.mjs)                            |
+| PDF navigation                | Verify internal destinations, a selected pattern link, all 12 keys for a custom formula and a fixed tonic across family charts.                       | [pdf.test.mjs](../tests/pdf.test.mjs)                                                              |
+| Audio                         | Tune seven pitches at 44.1 and 48 kHz within 3 cents and check harmonic balance, decay, caching, and pluck stopping                                   | [string-audio.test.mjs](../tests/string-audio.test.mjs)                                            |
+| Backing tracks                | Verify chord spelling and voicings for every root, scale and style, plus bar timing, rhythmic variation and sample paths                              | [Charts](../tests/backing-chart.test.mjs), [Grooves](../tests/backing-grooves.test.mjs)            |
+| Drums, bass and piano         | Check stereo drum hits, alternate takes, response to strike strength, pitch mapping and bass articulation                                             | [Drums](../tests/backing-drums.test.mjs), [Sampler](../tests/backing-sampler.test.mjs)             |
+| Guitar and sample loading     | Check picking, palm muting, cabinet files, reuse of decoded samples and retry after a failed fetch                                                    | [Guitar](../tests/backing-guitar.test.mjs), [Band](../tests/backing-band.test.mjs)                 |
+| Acoustic instruments          | Check stereo grand piano tuning, microphone balance and archtop pick layers                                                                           | [Grand](../tests/backing-grand.test.mjs), [Archtop](../tests/backing-archtop.test.mjs)             |
+| Browser audio                 | Render each part and all seven styles at 48 kHz, check stereo output and peaks, and verify silent bass releases during bass practice                  | [Audio renders](../tests/e2e/backing-audio.spec.mjs)                                               |
+| Backing playback              | Check beat scheduling and the inline player controls                                                                                                  | [Clock](../tests/backing-transport.test.mjs), [Player](../tests/e2e/backing-tracks.spec.mjs)       |
+| Browser flows                 | Check exact patterns, mobile layouts, keyboard focus, drafts and saved preferences, spelling, audio and PDF cancellation and download.                | [workspace.spec.mjs](../tests/e2e/workspace.spec.mjs)                                              |
+| Appearance preferences        | Light on first visit, saved themes, independence from OS appearance, unavailable storage, keyboard switching, dark mobile layouts, and reduced motion | [appearance.spec.mjs](../tests/e2e/appearance.spec.mjs)                                            |
+| Published assets              | Check that the entry point, appearance bootstrap, icon font, stylesheet, and module imports use one revision                                          | [build.test.mjs](../tests/build.test.mjs)                                                          |
+| Search discovery              | Compare localized HTML and Markdown, practice links, canonical URLs, language alternates, JSON-LD, robots rules, sitemap and assistant references.    | [Discovery](../tests/discovery-files.test.mjs), [build](../tests/build.test.mjs)                   |
+| Reference charts              | Check transposition, preset spellings, language switching, practice links and content without JavaScript                                              | [discovery.spec.mjs](../tests/e2e/discovery.spec.mjs)                                              |
 
-Some checks enumerate the full finite catalog; others use representative cases.
+Some checks enumerate the full catalog. Others use representative cases.
 The bracket tests cover every named scale and arpeggio on all five supported guitar
 and bass string counts. They check the fret endpoints, minimum row count, and matching
 row assignments in both orientations for first-octave and full-neck pattern placements.
@@ -76,13 +101,16 @@ and backing band sound still requires listening.
 
 ## Manual release checklist
 
-Serve a fresh build with `node scripts/serve.mjs` and check the following:
+Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
+[the preview](http://127.0.0.1:4173/) and run the checks for the affected areas.
+
+### Setup, navigation and appearance
 
 - Open and dismiss the instrument dropdown at desktop and phone widths. Check that
   the button shows the active instrument and tuning, and that opening the dropdown
   keeps the fretboard in position. Verify the display controls sit inside the diagram
   and the PDF downloads sit below the playing surface.
-- Switch guitar/bass and every supported string count; confirm available tunings
+- Switch between guitar and bass and every supported string count. Confirm available tunings
   and fret defaults, then confirm a previous setup can be recalled.
 - Open the tuning picker by pointer and keyboard. Check that long pitch names
   wrap within the list on phones. Choose a preset and
@@ -127,6 +155,9 @@ Serve a fresh build with `node scripts/serve.mjs` and check the following:
   focus. Icons should reinforce action labels. Emulate reduced motion and confirm
   motion stops while selection and sounding notes remain visible. Downloaded
   PDFs should retain their light reference palette.
+
+### Notes and backing tracks
+
 - Play formula buttons and fretboard notes by pointer and keyboard. Check the
   inspected string and fret. Check for a black ring on the fretboard and
   a tilted oval in the staff ink around each sounding notehead. Check
@@ -211,36 +242,75 @@ Serve a fresh build with `node scripts/serve.mjs` and check the following:
   ringing and palm-muted guitar notes in Metal. Try Light and Full in Funk
   and listen for changes in drum strikes, bass plucks and piano accents.
   Check for clicks, abrupt changes in volume and audible gaps at the repeat.
-- Open a translated edition with JavaScript disabled. Check its heading,
-  language links, and canonical URL in the HTML source. After deployment,
-  fetch the production sitemap and open the edition from it. [Release verification and submission](discovery.md#verify-a-release)
+
+### Public pages, practice links and crawler access
+
+- Disable JavaScript and open [the Portuguese explorer](http://127.0.0.1:4173/pt/).
+  Read the download instructions and follow both chart links. Check that
+  the scale chart opens on C and the six-string guitar Drop D row shows
+  D2 A2 D3 G3 B3 E4. Enable JavaScript, transpose the scale chart to A
+  and open minor pentatonic on bass. Confirm A, C, D, E and G.
+- Compare the explorer and each chart with its `index.md` version. Check a
+  practice example and a row with an accidental. Each HTML source should
+  identify its language, canonical URL, translated equivalents, social
+  preview, structured data and corresponding Markdown file.
+- Enable JavaScript and open [the French download question](http://127.0.0.1:4173/fr/#answer-downloads).
+  Check that the matching answer opens. Switch languages and check the
+  title, canonical URL, social preview and Markdown link for the new edition.
+- Follow the sitemap address in `robots.txt`. During local checks, open
+  [the built sitemap](http://127.0.0.1:4173/sitemap.xml) and resolve its
+  paths against the local server. Confirm that each page points back to
+  the others in its language group. Verify the [directory](http://127.0.0.1:4173/llms.txt)
+  and [catalog](http://127.0.0.1:4173/llms-full.txt) match the published
+  feature names, scales and tuning pitches.
+- After deployment, check the HTTPS responses on the production host.
+  Use the [discovery guide](discovery.md) to verify coverage and review
+  sitemap submissions. Local tests cannot confirm indexing or citations.
 - On a narrow screen, start at the nut in both orientations and scroll to the
   last fret. Save a bass setup and a selected pattern. Reopen the bare URL,
   then `/fr/` and the older `/?lang=fr`, and confirm all three resume that setup.
-  Open
-  `?key=F&scale=minor-blues&hand=left` and check for a left-handed six-string
+  Open `?key=F&scale=minor-blues&hand=left` and check for a left-handed six-string
   guitar in standard tuning, English labels, and the full fretboard. Open a
   legacy link with numeric `root` and `neck=octave`, then copy its link and
   check that the compact URL reopens the same selection on a second device.
-- Download the individual chart, current family and full catalog. Compare the
-  displayed counts with the files. Switch from A4 to US Letter and verify the
-  page dimensions and remembered choice. Try a custom formula, then open its
-  single-page chart. Follow a family bookmark and an alphabetical index link
-  in the catalog. Cancel an export, then
-  change the musical setup during another and check that its PDF reflects the
-  configuration captured at the start.
+
+### Printable charts and guides
+
+- Open [C major with Pattern 1 selected](http://127.0.0.1:4173/?key=C&pattern=caged-major-1#pdf-export).
+  Enable **Show other notes**. Download the practice chart, transposition
+  guide, family and full catalog. Compare each page count with its estimate.
+  Only the one-page chart should preserve the selected pattern and outside notes.
+- Follow the one-page chart’s practice link. Check that the original setup
+  reopens. Open two different keys in the 14-page transposition guide.
+  Compare the linked diagrams with their printed roots. The family and
+  catalog should keep C throughout. Check a family bookmark, an alphabetical
+  index link and the return links in the catalog.
+- Open a [custom formula on bass](http://127.0.0.1:4173/?key=A&formula=1+b3+5&instrument=bass#pdf-export).
+  Check that a chart, transposition guide and built-in catalog are available.
+  The family option should be hidden.
+- Switch from A4 to US Letter and verify landscape dimensions and the
+  remembered choice. Inspect a long translated title and both handedness
+  settings at print size. Check the logo, headings, string numbers, starting
+  fret, staff, pattern captions and footer for overlap or clipping. On
+  [C major triad on guitar](http://127.0.0.1:4173/?key=C&scale=major-triad#pdf-export),
+  check that each TAB fret lines up with the corresponding staff note.
+- Cancel an export. Start another, then change the musical setup while it
+  runs. Confirm that the file name and chart reflect the initial setup.
+
+### Fingering patterns and layout
+
 - Compare all five major and natural-minor CAGED positions and the pentatonic
   shapes with the original teaching diagrams. Confirm C major Position 1 contains
   exactly 17 points at frets 7–10, including high-E fret 8 and no fret 12.
-  Choose every offered pattern;
-  notes at the same fret on different strings must be emphasized independently.
+  Choose every offered pattern. Notes at the same fret on different strings
+  must be emphasized independently.
   Change root and tuning and confirm the shape is recalculated or an explicit
   unsupported-pattern explanation appears. Test six- and seven-string guitar,
   uniform detuning, altered tuning intervals, uncommon scales, and generated bass
   routes. Seven-string major/minor should use the labeled three-notes-per-string
   system. Check all major-scale modes, harmonic and melodic minor with their
   modes, both blues scales, whole tone, and both diminished scales. Three- and
-  four-note routes can shift along the neck; they should not be labeled CAGED.
+  four-note routes can shift along the neck. Check the fingering system label.
   Unsupported collections and altered tuning intervals should explain their
   note-map fallback.
 - Confirm each offered fingering fits within the instrument’s fret count.
@@ -255,7 +325,7 @@ Serve a fresh build with `node scripts/serve.mjs` and check the following:
   ones sit at different heights. Each bracket must show a localized label such as
   “Pattern 1”, align with its frets in either handedness, and scroll with the diagram.
   Both ends must have vertical guides continuing through
-  the neck behind notes; the selected guides should be stronger. Test Enter and
+  the neck behind notes. The selected guides should be stronger. Test Enter and
   Space and confirm focus stays on the activated range after the board updates.
   The neck should keep its dimensions across pattern selections. Navigate
   muted and highlighted notes by keyboard and confirm pattern brackets retain access.
@@ -271,35 +341,33 @@ and generated PDFs. The layout measurement approach is recorded in
 
 ## Known limits
 
-- **Browser coverage:** CI covers Chromium, Firefox, and WebKit. WebKit coverage
+- **Browser coverage** — CI covers Chromium, Firefox, and WebKit. WebKit coverage
   does not replace physical Safari/iPhone, Android, mobile-keyboard, and screen-reader
   testing. Native modules, Web Audio, and modern CSS are required.
-- **Accessibility:** keyboard controls, labels, selection focus, and reduced-motion
-  styling are implemented. A formal accessibility audit has not been completed;
-  there is no WCAG conformance claim.
-- **Music scope:** the catalog contains 67 named 12-tone collections, not every
-  possible scale or tuning tradition. Pelog is explicitly a 12-tone approximation.
+- **Accessibility** — The app implements keyboard controls, labels, focus
+  management and reduced motion. A formal accessibility audit is pending.
+- **Music scope** — The catalog uses 12-tone collections.
+  Pelog is explicitly a 12-tone approximation.
   Melodic minor uses its ascending/jazz form in both directions.
-- **Spelling:** Note names follow the written degree formula. An explicit tonic
+- **Spelling** — Note names follow the written degree formula. An explicit tonic
   spelling takes priority over the automatic enharmonic choice.
 - **Practice guidance** — Each backing progression is a practice example.
   Some scales and custom formulas use a simpler repeating vamp. The same
   scale can fit other chord sequences.
-- **Patterns:** compact major/minor positions match the chosen CAGED reference;
-  numbering conventions can differ between teaching systems. These note sets do
+- **Patterns** — Compact major/minor positions match the chosen CAGED reference.
+  Numbering conventions can differ between teaching systems. These note sets do
   not prescribe which finger every player must use. Unsupported scale/tuning
-  combinations and unreachable bass routes keep an explicit note-map fallback;
-  the catalog can display more scales than it can offer verified fingerings for.
+  combinations and unreachable bass routes keep an explicit note-map fallback.
 - **Audio** — The browser synthesizes individual fretboard notes. The explorer
   can download backing samples in advance. Playback needs a user gesture.
   Browser restrictions, device sleep and background tabs can interrupt it.
-- **PDFs:** large catalogs use more time and memory; cancellation is available.
-  Automated checks cover selected structures and examples, not all combinations
-  of export settings.
+- **PDFs** — Large catalogs use more time and memory. Players can cancel
+  generation. Automated checks cover selected structures and examples.
+  Inspect actual printed pages for layout and legibility.
 - **State and privacy** — Preferences stay on the device when storage is
   available. Shared URLs include the musical configuration. The app has no
   application backend or analytics. Backing tracks play in the browser using
   sound files from the same site. Hosting and repository services have their
   own policies.
-- **Outcomes:** there are no published adoption, usability-study, learning-gain,
+- **Outcomes** — There are no published adoption, usability-study, learning-gain,
   or performance benchmark results.

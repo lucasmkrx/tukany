@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Interactive guitar and bass scale explorer with fretboard diagrams, alternate tunings, and printable scale atlases.",
+  "description": "Free guitar and bass scale explorer with interactive fretboards, backing tracks, alternate tunings and printable PDF guides in six languages.",
   "homepage": "https://tukany.com/",
   "repository": {
     "type": "git",

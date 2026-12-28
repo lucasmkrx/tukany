@@ -1,20 +1,21 @@
-# Homepage design decisions
+# Design decisions for the explorer, charts and PDFs
 
-The homepage should help a player choose a scale, see its notes on the fretboard,
-and hear or practice a nearby position. The refactor prioritizes that sequence
-while keeping instrument settings, display controls, playable scale degrees, and PDF downloads on the homepage.
+Players can start with a scale, a tuning or a sound they want to practice.
+The [explorer](https://tukany.com/) keeps the scale, instrument settings,
+playable fretboard, backing band, staff and downloads on one page. The
+[screenshots](assets/README.md) show how the same setup works on a phone,
+on a desktop and in print.
 
 ## Evidence
 
 ### Design principles
 
 - Nielsen Norman Group describes visual hierarchy through scale, contrast, and
-  grouping. Proximity and whitespace communicate relationships; adding a boundary
-  around every group can introduce clutter.
+  grouping. Proximity and whitespace communicate relationships. Adding a
+  boundary around every group can introduce clutter.
   [Visual hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)
 - Its minimalist-design heuristic emphasizes necessary information and useful
-  controls. Redundant or decorative content competes with task-relevant content;
-  removing necessary functionality is not the objective.
+  controls. Redundant or decorative content competes with the player's task.
   [Aesthetic and minimalist design](https://www.nngroup.com/articles/aesthetic-minimalist-design/)
 - WCAG's target-size guidance specifies 24 × 24 CSS-pixel targets or qualifying
   spacing/exceptions and explains why larger targets can improve activation.
@@ -24,7 +25,8 @@ while keeping instrument settings, display controls, playable scale degrees, and
 
 ### Comparable tools
 
-These are observations of published tools, not evidence of their usability.
+These observations describe the interfaces of published tools. Assessing
+usability would require watching players use them.
 
 - [All Guitar Chords](https://www.all-guitar-chords.com/scales) explains scale
   selection as root, category, scale, then shape.
@@ -32,20 +34,24 @@ These are observations of published tools, not evidence of their usability.
   constituent notes alongside playback.
 - [FretMap](https://fretmap.app/) centers fretboard exploration and associates
   position selection, tuning, note information, and playback with that surface.
-  Its menus are not a pattern to adopt here.
 
 ## Design interpretation
 
-Our inference is that the current problem is competing visual priorities and a
-long path to the diagram. A quieter hierarchy can retain functionality while
-making the main task easier to identify.
+### Finding a diagram
+
+Each language edition includes short practice answers and two reference
+tables. The [scale chart](https://tukany.com/scale-chart/) groups formulas
+by family. The [tuning chart](https://tukany.com/tuning-chart/) groups
+open pitches by instrument and string count. A player can read the tables
+and follow their links without waiting for the interactive controls. Each
+diagram link specifies a key so a previous practice session on the same
+device cannot change the example. See [public discovery](discovery.md).
+
+### Working with the fretboard
 
 The scale browser leads into the fretboard. A prominent button in the fretboard
 header shows the current instrument and tuning. It opens a settings dropdown
 over the diagram so the neck stays in position.
-The single download section below the playing surface offers a practice chart,
-a related-family guide, and a smaller full-catalog action. Its paper selector
-applies to every download.
 
 The Scale card has a music note icon. The PDF downloads card uses the same
 heading style with a PDF icon. The larger fretboard heading shows the selected
@@ -54,9 +60,10 @@ in a circle of fifths. The center shows the current root and scale. Accidentals
 show both names on one button, such as F♯ and G♭. Common scales are
 available on a fresh visit. A family menu brings related choices such as blues
 scales or arpeggios into view. Each name has its degree formula underneath.
-Selecting a name applies it to the fretboard. A solid green background and a
-checkmark identify the selected scale. Names occupy two columns on wide
-screens and one on phones.
+Selecting a name applies it to the fretboard. A solid fill and a checkmark
+identify the selection in both themes. A star marks suggestions for the current
+[backing style](backing-tracks.md#which-notes-fit). Names occupy two columns on
+wide screens and one on phones.
 Below the fretboard title, each formula button pairs a degree with its spelled
 note. The buttons play in ascending pitch order from the root and highlight the
 corresponding pitch on the fretboard.
@@ -111,6 +118,25 @@ Motion is brief feedback for selection, button activation, and sounding notes.
 It does not stretch or move the neck. Reduced-motion preferences disable those
 animations and transitions while retaining the same visible states.
 
+### Choosing a download
+
+The two main choices keep the player's scale. **Practice chart** fits one
+setup on a single page, including any selected pattern and the **Show other
+notes** setting. **Transposition guide** takes the same formula through all
+12 keys, starting on C. Each chart in a book starts with the full scale so
+the reader can choose a new fingering for that key.
+
+Two smaller rows group comparisons by root. For example, **Major & modes**
+compares C major, C Dorian and five other modes on C. **Full catalog**
+includes all built-in scales, modes and arpeggios on C. The family comes from
+the selected scale, even if the player found it through a style suggestion.
+A custom formula works with both main choices and has no family row.
+
+The setup summary and shared paper selector apply to every choice. Page totals
+include the cover, reading guide and index where applicable. On narrow screens
+the main choices stack. Comparison rows keep their titles and counts beside a
+download icon, with the action name available to screen readers.
+
 ### Printed charts
 
 One landscape page keeps the neck, staff, and available fingerings together.
@@ -119,17 +145,35 @@ The guitar layout follows the whole-neck and position views used in
 The bass layout pairs the instrument diagram with staff notation, as in
 [Better Bass Lessons’ printable chart](https://blog.betterbasslessons.com/bass-scale-chart/).
 
-The generator uses the physical dimensions of the chosen paper. Fingering
-diagrams use the main fretboard’s equal-tempered spacing. Frets near the nut
-are wider, and the open strings have their own lane. The diagrams wrap into
-rows as space permits. On a crowded sheet the overview and all its patterns
-use the same reduced scale, so a given fret has exactly the same printed width
-everywhere on that page.
-[W3C page-size definitions](https://www.w3.org/TR/css-page-3/#page-size)
+The [A4 and Letter page sizes](https://www.w3.org/TR/css-page-3/#page-size)
+keep the main neck at full width. The string number and open pitch sit
+beside each string. Fingering diagrams share equal columns in up to two
+rows, with the last row centered. Each diagram scales its fretted intervals
+together to preserve their equal-tempered proportions. The open lane has
+enough room for a labeled note even on a seven-string diminished pattern.
+
+The upper right of every page carries the original [Tukany artwork](../BRANDING.md).
+The wordmark is 44 points high on charts and interior pages and 68 points on
+covers. The charcoal type, cream paper accents and orange rules echo the
+logo and leave the pitch colors for the notes. Long title qualifiers can
+move to a separate line so the scale name stays prominent.
+
+The legend pairs each note with its degree. The main neck uses the chosen
+labels, and smaller positions use degrees. Rings identify the tonic or chord root
+in grayscale. The practice prompt gives the string and fret of the first
+root in the selected pattern, or in the first pattern if none is selected.
+Its staff starts at that pitch and shows the notes available in the
+pattern up to the octave.
+When no complete fingering fits, the page offers an exercise with staff and TAB.
+When no string can play a complete octave from the root, the exercise locates
+the root on each string. The diagrams mirror for left-handed players, while
+staff and TAB always read from left to right.
 
 Longer books offer linked contents. The catalog adds an alphabetical index and
 bookmarks grouped by family so readers can look up a chart by name or browse
-related sounds. [W3C bookmark guidance](https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF2)
+related sounds. Chart footers link back to the contents, the catalog index
+when available, and the interactive setup. See the
+[printable chart references](references.md#printable-practice-charts).
 
 ## Constraints
 
@@ -139,93 +183,91 @@ related sounds. [W3C bookmark guidance](https://www.w3.org/WAI/WCAG22/Techniques
   screens start at the nut and scroll horizontally. Pattern selection grays out
   notes outside the chosen string/fret point set.
 - Thin pattern brackets sit above the frets they describe, each with a centered label such as “Pattern 1”. The brackets mirror for
-  handedness. Click once to select and again to clear; selection must also work
+  handedness. Click once to select and again to clear. Selection must also work
   by keyboard and expose its pressed state.
-- Use the musical terminology of each language in labels, scale names, and generated atlases.
+- Use the musical terminology of each language in labels, scale names and PDF guides.
 - Preserve custom-input validation, draft values, keyboard operation, note audio,
-  remembered setup, shared links, and PDF snapshot behavior.
+  remembered setup and shared links. A PDF in progress must keep the setup
+  selected when the player started the download.
 
 ## Verification
 
-Compare the board's page position before and after at desktop and phone sizes.
+Compare the board's position before and after opening the instrument settings.
 Check 320, 390, 720, and 1280 CSS-pixel layouts in all six languages, including
 long names and custom tuning. Verify choosing A minor pentatonic, selecting a
 pattern, playing notes, changing handedness, and downloading each PDF by keyboard
 and pointer. Check focus continuity, touch spacing, validation, fixed board size,
-and horizontal page containment. These checks establish functional and layout
-behavior; they do not establish improved usability without observing players.
+and horizontal page containment. For the printed charts, compare the selected
+pattern, labels and instrument with the practice link in the footer. See the
+[test plan](testing.md) and [usability tasks](roadmap.md).
 
 ## Musical pattern decisions
 
-Fret windows are useful map regions, but they are not fingering patterns. The
-implementation now stores membership as exact string/fret coordinates and uses
-those same points for highlighting.
+The [pattern model](../src/patterns.mjs) stores each fingering as a set of
+string and fret coordinates. The explorer and the PDF highlight those same
+points. Two notes between the same pair of fret markers can belong to
+different patterns.
 
 ### Accuracy audit and chosen system
 
-For six-string major and natural minor, the earlier diagonal three-notes-per-string patterns agree with
+For six-string major and natural minor, the earlier diagonal three-notes-per-string
+patterns agree with
 [Fret Science's 3NPS diagrams](https://fretscience.com/2022/10/09/3nps-one-pattern-to-rule-them-all).
-They are a valid fingering system, but they did not match the compact major/minor
-positions intended for this tool. Pattern numbers alone do not identify a universal
-fingering: the system and reference convention must also be stated.
+Tukany also needs compact major and minor positions. Since pattern numbers
+depend on the fingering system, both the explorer and the printed chart name
+the system in use.
 
-The six-string guitar now uses the five compact CAGED positions from
+Six-string guitar in standard tuning uses the five compact CAGED positions from
 [Applied Guitar Theory's major-scale diagrams](https://appliedguitartheory.com/lessons/major-scale/)
 and its [natural-minor diagrams](https://appliedguitartheory.com/lessons/natural-minor-scale/).
-Major positions follow E, D, C, A, G shape order; the corresponding minor shapes
-are Em, Dm, Cm, Am, Gm. Numbers identify those position templates, not scale degrees
-or modes. Templates are checked against the original diagrams, including their
-lower and upper extension notes, and transposed as whole coordinate sets.
+Major positions follow E, D, C, A, G shape order. The corresponding minor shapes
+are Em, Dm, Cm, Am, Gm. Numbers identify those position templates. Tukany
+transposes each template as a unit, including its lower and upper extensions.
 
-A concrete regression reference is
-[C major Position 1](https://appliedguitartheory.com/lessons/c-major-scale-on-guitar/):
-its 17 notes occupy frets 7–10, include C at fret 8 of the high E string, and do
-not include fret 12. From low E to high E, the frets are
+[C major Position 1](https://appliedguitartheory.com/lessons/c-major-scale-on-guitar/)
+has 17 notes on frets 7–10, including C at fret 8 of the high E string.
+From low E to high E, the frets are
 `7 8 10 / 7 8 10 / 7 9 10 / 7 9 10 / 8 10 / 7 8 10`.
-This fixture distinguishes the intended E-shape position from a 3NPS route.
+[Open this E-shape position](https://tukany.com/?key=C&pattern=caged-major-1#fretboard)
+to compare it with a printed practice chart.
 
-Major/minor pentatonic shapes retain the verified two-notes-per-string system;
-see the [major pentatonic reference](https://appliedguitartheory.com/scale/a-major-pentatonic-scale/)
+Major and minor pentatonic shapes use two notes per string, as in the
+[major pentatonic reference](https://appliedguitartheory.com/scale/a-major-pentatonic-scale/)
 and [minor pentatonic reference](https://appliedguitartheory.com/lessons/a-minor-pentatonic-scale/).
 Standard tuning intervals and uniform transpositions are supported, including
 seven-string pentatonic extensions. Six-string blues preserves the exact five
 boxes in the [minor-blues lesson](https://appliedguitartheory.com/lessons/blues-scale/)
 and [major-blues lesson](https://appliedguitartheory.com/lessons/major-blues-scale/),
 including their edge passing tones. Seven-string blues adds intervening blue
-notes to generated pentatonic routes; it does not claim those routes are the
-six-string reference boxes.
+notes to generated pentatonic routes.
 
 The other major-scale modes and harmonic/melodic-minor families use a labeled
 three-notes-per-string system. This follows the approach in
 [Anyone Can Play Guitar's 3NPS lesson](https://www.anyonecanplayguitar.co.uk/three-note-per-string-scales/),
 [Jens Larsen's harmonic-minor patterns](https://jenslarsen.nl/harmonic-minor-scale-3-notes-per-string/),
 and [Jazz Guitar Licks' melodic-minor positions](https://www.jazz-guitar-licks.com/pages/guitar-scales-modes/modes-of-the-melodic-minor-scale/melodic-minor-scale-guitar-positions.html).
-Seven-string major/minor use these generated routes, not invented CAGED extensions.
-Notes follow consecutive scale tones across each string change; a fingering is
-an exact path with a defined starting degree. The positions can involve shifts
+Seven-string major and natural minor use these generated routes too.
+Notes follow consecutive scale tones across each string change. Each
+fingering has a defined starting degree. The positions can involve shifts
 and wider reaches than the compact CAGED templates.
 
 Whole tone also uses three notes per string. Both diminished scales use four.
-Their symmetric interval cycles repeat, so numbered positions identify starting
-degrees rather than a claim of six or eight unique fingering geometries.
-Unsupported exotic collections and altered tuning intervals keep the note-map
-fallback. A generated route is never presented as a verified compact CAGED template.
+Their symmetric interval cycles repeat, so numbered positions can share a shape.
+When a scale or altered tuning has no supported pattern, the full neck remains
+available. The PDF adds an exercise with TAB.
 
-Bass uses generated compact root-to-octave routes rather than guitar boxes. These
-are practical calculated paths, not a claim of one canonical bass fingering. The
+Bass uses compact root-to-octave routes. The
 [StudyBass one-octave major lesson](https://www.studybass.com/lessons/bass-scales/one-octave-major-scale/)
-provides a reference for a practical route with a defined starting string and
-hand position. Other scales and tunings require their own pitch-correct route;
-a complete, compact route must exist before a pattern is offered.
+illustrates a route with a defined starting string and hand position. Tukany
+checks each possible starting string in the selected tuning. It offers a
+complete route when it uses at least two strings and the highest and lowest
+frets are at most five frets apart.
 
-Pattern brackets use a thin horizontal cap and short end strokes, with a
-centered label such as “Pattern 1.” Shape and fret details are available on hover and to assistive technology.
-Brackets share rows where space allows. Overlapping brackets sit at different heights so each label stays readable. Thin strokes and
-open space make the spans read as fretboard annotations. Spatial placement shows
-the occupied frets before selection. Vertical lines extend from both ends down through the
-neck behind the notes; the selected pattern uses stronger guides. The markers
-and neck scroll as one surface; clearing a selected range restores the visible map without jumping to the nut. The range is
-a spatial guide to an exact fingering, not a rectangle defining note membership.
+Pattern brackets show the occupied frets before selection. Shape and fret
+details are available on hover and to assistive technology. Overlapping
+brackets sit at different heights so each label stays readable. Vertical
+lines extend from both ends behind the notes. The selected pattern uses
+stronger guides. Clearing a selection keeps the current scroll position.
 
 Complete fingerings use their lower-octave placements when they fit within the
 first twelve frets. Other patterns appear at their playable positions farther

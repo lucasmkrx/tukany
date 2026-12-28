@@ -1,14 +1,14 @@
 # From fretboard PDFs to Tukany
 
-[Live app](https://tukany.com/) · [Architecture](architecture.md) · [Validation](testing.md)
+[Live app](https://tukany.com/) · [Screenshots](assets/README.md) · [Architecture](architecture.md) · [Validation](testing.md)
 
 ## The problem
 
 A player can learn songs from TAB for years without knowing how the notes on the
 neck relate to scales or chords. A static diagram helps until the player changes
-tuning, switches instruments, or needs a left-handed version. A large catalog
-also creates a second problem: finding a useful starting point without already
-knowing the theory vocabulary.
+tuning, switches instruments, or needs a left-handed version. How can a player
+find a useful starting point in a large catalog before learning all the theory
+terms?
 
 Tukany began as guitar and bass learning PDFs. The brief expanded to multiple
 tunings, orientations, string counts, and languages. Maintaining a separate
@@ -25,9 +25,10 @@ keep consistent.
 
 ## How the solution developed
 
-The tool calculates each note as `open-string MIDI pitch + fret`. The resulting
-pitch model feeds the web drawing and the PDF generator. A new tuning therefore
-changes the actual notes and patterns rather than relabeling a standard diagram.
+The tool calculates each note as `open-string MIDI pitch + fret`. The web
+drawing and PDF generator use that calculation with the same scales and
+tunings listed in the reference tables. A new tuning changes the sounding
+notes and the fingerings that fit on the neck.
 
 The initial interface collected setup, scale browsing, display settings, and PDF
 export in one sidebar. The homepage now places the scale catalog above the board.
@@ -37,12 +38,31 @@ The full neck scrolls from its nut on smaller screens. Players can select a patt
 bracket to isolate that fingering on the fretboard and staff.
 Browsing retains the current musical selection until the player chooses a result.
 
-PDF exports evolved into a complete reference layout: cover, clickable contents,
-reading instructions, a full neck, smaller position maps, and note/degree legends.
+### From a question to a playable example
 
-The download section offers a one-page chart, a family guide, and a full catalog.
-Players choose A4 or US Letter for all three. The catalog includes family bookmarks
-and an alphabetical chart index.
+Someone looking for the notes of a [minor pentatonic scale](https://tukany.com/scale-chart/#minor-pentatonic)
+can read the formula immediately. Choosing A and following the guitar link opens
+[A minor pentatonic](https://tukany.com/?key=A&scale=minor-pentatonic#fretboard).
+The tuning chart offers a second route for players who start with an instrument
+setup such as [six-string Drop D](https://tukany.com/tuning-chart/#guitar-drop-d).
+The build publishes both tables and short practice answers in all six languages.
+The [discovery guide](discovery.md) explains how the public pages link to
+individual setups.
+
+### From the screen to the music stand
+
+Players can print a single chart with the selected fingering or take the same
+scale through all 12 keys. To compare the sounds of C major and C Dorian, they
+can keep C fixed and choose **Major & modes**. The full catalog keeps the same
+root and adds family bookmarks and an alphabetical index.
+
+Each option supports A4 and US Letter. A [sample chart](assets/pdf-reference.png)
+shows the full neck, compact positions and a practice cue that starts at C on
+the sixth string. Each chart links back to its interactive setup. The browser
+builds the PDF when requested, so a teacher can share a reusable practice link
+while each student chooses a paper size and orientation for the fretboard.
+
+### Hearing the changes
 
 Individual notes use a procedural plucked-string model with different guitar and bass
 settings. The [backing band](backing-tracks.md) arranges individual instrument
@@ -56,7 +76,7 @@ open for the player.
 | ---------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | Altered and extended-range tunings       | Store sounding pitches including octaves, then derive each fret           | Custom input must include octave numbers and ascending pitches   |
 | Left-handed diagrams                     | Mirror horizontal geometry while retaining text and string order          | Requires geometry checks beyond checking note names              |
-| Pitch names versus scale degrees         | Use degree-aware note spelling and offer enharmonic tonic choices         | Explicit enharmonic tonic choices add state-validation cases     |
+| Pitch names versus scale degrees         | Spell notes by degree and preserve the tonic written in a practice link   | Explicit enharmonic tonic choices add state-validation cases     |
 | Web and print consistency                | Share the music model and keep separate rendering geometry                | The two drawing systems still need their own layout checks       |
 | Reproducible links and remembered setups | Validate URL state and let explicit fields override local preferences     | Persistent state has more edge cases than a fresh-page-only tool |
 | Accurate synthesized pitch               | Use fractional delay instead of rounding the string loop to whole samples | More DSP complexity than a basic oscillator                      |

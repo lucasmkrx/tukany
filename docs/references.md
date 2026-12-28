@@ -1,84 +1,95 @@
 # Musical and implementation references
 
-These support the factual tuning and theory conventions. The explanatory copy
-and implementation in Tukany are original.
+Use the [scale chart](https://tukany.com/scale-chart/) to check formulas and
+note names and the [tuning chart](https://tukany.com/tuning-chart/) to check
+open-string pitches. Both tables and the [plain-text catalog](https://tukany.com/llms-full.txt)
+draw from the [same catalog entries](../src/catalog.mjs). The sources below
+explain the conventions behind those entries. Tukany's explanatory copy and
+implementation are original.
 
-See [How the backing band chooses what to play](backing-research.md)
-for sources on harmony, drum patterns, phrasing, guitar tone and loudness.
+## Tunings and sounding pitches
 
-- Standard guitar tuning and interval relationships:
-  https://www.fender.com/articles/setup/standard-tuning-how-eadgbe-came-to-be
-- Common alternate guitar tunings:
-  https://www.fender.com/articles/setup/alternate-guitar-tuning
-- Seven-string guitar standard tuning (Ibanez maintenance manual, string 1 to 7):
-  https://files.kraftmusic.com/media/ownersmanual/Ibanez_Guitar_Maintenance_Manual.pdf
-- Seven-string drop A (SIT Strings):
-  https://sitstrings.com/pages/help-center/what-is-drop-tuning-on-a-7-string-guitar
-- Standard four-, five-, and six-string bass pitches:
-  https://www.studybass.com/gear/bass-tuning/bass-guitar-tunings/
-- Diatonic chords and Roman-numeral analysis:
-  https://www.studybass.com/lessons/harmony/what-are-major-scale-diatonic-chords/
-- Chord tones in bass lines:
-  https://www.studybass.com/lessons/harmony/chord-tones-in-basslines/
-- E harmonic minor and the raised seventh:
-  https://www.fender.com/articles/scales/harmonic-minor-guitar-scale
-- Scale structures and mode terminology:
-  https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-modes/
-- Scale-collection reference and names (names vary by source and tradition):
-  https://ianring.com/musictheory/scales/
-- Guitar/bass standard pitch uses scientific pitch notation, with middle C = C4.
-  The PDF guides show sounding pitches rather than the octave transposition
-  commonly used in notation for these instruments.
+The tuning chart lists pitches from low to high. The octave numbers distinguish
+strings with the same note name. In [Drop D](https://tukany.com/tuning-chart/#guitar-drop-d),
+for instance, the lowest string sounds D2 and the fourth string sounds D3.
+The PDF header and full-neck diagram use these sounding pitches. The guitar
+and bass staves show written pitches one octave higher.
 
-The tuning list is curated, not a popularity ranking. Lowered and drop variants
-are specified by their actual open pitches. The melodic minor catalog uses the
-ascending/jazz form in both directions; it does not imply classical descending
-natural minor. Modal and non-diatonic progressions can require choices beyond
-one key-scale label; the guides emphasize listening and chord tones.
+- Fender covers [standard guitar tuning and its intervals](https://www.fender.com/articles/setup/standard-tuning-how-eadgbe-came-to-be)
+  and [common alternate tunings](https://www.fender.com/articles/setup/alternate-guitar-tuning).
+- The [Ibanez maintenance manual](https://files.kraftmusic.com/media/ownersmanual/Ibanez_Guitar_Maintenance_Manual.pdf)
+  lists seven-string standard tuning from string 1 to 7. SIT Strings describes
+  [Drop A on seven-string guitar](https://sitstrings.com/pages/help-center/what-is-drop-tuning-on-a-7-string-guitar).
+- StudyBass gives [standard pitches for four-, five- and six-string basses](https://www.studybass.com/gear/bass-tuning/bass-guitar-tunings/).
+
+## Scale formulas and harmony
+
+Scale names can vary across sources and traditions. Compare the written
+degrees when a name is ambiguous. Tukany uses the ascending jazz form of
+melodic minor in both directions.
+
+- [Open Music Theory on modes](https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-modes/)
+  and [Ian Ring's scale reference](https://ianring.com/musictheory/scales/)
+  cover scale structures and names.
+- [Fender's harmonic minor lesson](https://www.fender.com/articles/scales/harmonic-minor-guitar-scale)
+  explains the raised seventh in E harmonic minor.
+- StudyBass covers [diatonic chords and Roman numerals](https://www.studybass.com/lessons/harmony/what-are-major-scale-diatonic-chords/)
+  and [chord tones in bass lines](https://www.studybass.com/lessons/harmony/chord-tones-in-basslines/).
+  See [how the backing band chooses what to play](backing-research.md)
+  for sources on harmony, phrasing, rhythm, guitar tone and loudness.
+
+## Printable practice charts
+
+- [Fretwork’s pentatonic chart](https://guitarfretwork.com/printables/minor-pentatonic-scale-chart/)
+  puts the full neck and individual positions on one page. Players can see
+  where a shape fits without turning the page.
+- [Applied Guitar Theory’s C major lesson](https://appliedguitartheory.com/lessons/c-major-scale-on-guitar/)
+  connects notes to intervals. Tukany pairs each note with its degree so
+  players can read the diagram with either set of labels.
+- [StudyBass](https://www.studybass.com/lessons/bass-scales/one-octave-major-scale/)
+  identifies the starting string for a bass route up to the octave and back.
+  When no position fits, a [single-string exercise](https://appliedguitartheory.com/lessons/how-to-practice-guitar-scales/)
+  lets players follow the same intervals along the neck.
+- Rings mark tonics and chord roots even in grayscale, following
+  [W3C guidance on color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html).
+  Longer guides use [linked contents and bookmarks](https://www.w3.org/WAI/WCAG22/Techniques/pdf/PDF2)
+  so players can jump straight to a chart.
 
 ## Guitar fingering systems
 
-- Compact six-string CAGED positions:
+- Applied Guitar Theory illustrates compact six-string CAGED positions for
   [major](https://appliedguitartheory.com/lessons/major-scale/) and
   [natural minor](https://appliedguitartheory.com/lessons/natural-minor-scale/).
-- Five pentatonic shapes with inserted blue notes:
-  Applied Guitar Theory's [minor blues](https://appliedguitartheory.com/lessons/blues-scale/)
-  and [major blues](https://appliedguitartheory.com/lessons/major-blues-scale/) lessons.
-- Three notes per string and the diatonic modes:
-  [Anyone Can Play Guitar](https://www.anyonecanplayguitar.co.uk/three-note-per-string-scales/).
-- Harmonic-minor three-notes-per-string routes:
-  [Jens Larsen](https://jenslarsen.nl/harmonic-minor-scale-3-notes-per-string/).
-- Melodic-minor three-notes-per-string routes:
-  [Jazz Guitar Licks](https://www.jazz-guitar-licks.com/pages/guitar-scales-modes/modes-of-the-melodic-minor-scale/melodic-minor-scale-guitar-positions.html).
-- Diagonal whole-tone three-notes-per-string routes:
-  [Ren's whole-tone lesson](https://www.renhimself.com/technique/the-whole-tone-scale/).
-- Four-notes-per-string diminished routes and repeated geometry:
-  [Rob Silver's diminished-scale lesson](https://www.rob-silver.com/2012/05/diminished-scale-wholehalf.html).
-- The three-fret diminished repetition:
+- Its [minor blues](https://appliedguitartheory.com/lessons/blues-scale/)
+  and [major blues](https://appliedguitartheory.com/lessons/major-blues-scale/)
+  lessons show how the blue notes fit into five pentatonic shapes.
+- Examples of three notes per string include
+  [diatonic modes](https://www.anyonecanplayguitar.co.uk/three-note-per-string-scales/),
+  [harmonic minor](https://jenslarsen.nl/harmonic-minor-scale-3-notes-per-string/),
+  [melodic minor](https://www.jazz-guitar-licks.com/pages/guitar-scales-modes/modes-of-the-melodic-minor-scale/melodic-minor-scale-guitar-positions.html)
+  and [whole tone](https://www.renhimself.com/technique/the-whole-tone-scale/).
+- [Rob Silver's diminished-scale lesson](https://www.rob-silver.com/2012/05/diminished-scale-wholehalf.html)
+  shows four notes per string. For the three-fret repetition, see
   [Ted Greene's diminished sounds](https://tedgreene.com/images/lessons/singlenote/Diminished7thSounds_1976-1977-1978_1.pdf).
 
-Pattern numbers depend on the selected system. CAGED numbers identify chord-form
-positions; generated three- and four-note routes identify their lowest scale
-degree. Symmetric scales repeat interval shapes in different places. Their
-numbered positions are not a claim of unique geometry or a single universal
-fingering convention. Only complete paths are offered, and unsupported setups
+Pattern numbers depend on the [selected system](design.md#musical-pattern-decisions).
+CAGED numbers identify chord-form positions. Generated three- and four-note
+routes identify their starting degree. Symmetric scales repeat interval shapes
+in different places. Only complete paths are offered, and unsupported setups
 retain their note maps.
 
 ## Audio synthesis
 
-- Jaffe and Smith, _Extensions of the Karplus–Strong Plucked-String Algorithm_:
-  https://musicweb.ucsd.edu/~trsmyth/papers/KSExtensions.pdf
-- Stanford explanation of fractional tuning and damping:
-  https://theory.stanford.edu/~blynn/sound/karplusstrong.html
-- Julius O. Smith, shaped string excitation and virtual instruments:
-  [String Excitation](https://dsprelated.com/freebooks/pasp/String_Excitation.html),
-  [Virtual Musical Instruments](https://dsprelated.com/freebooks/pasp/Virtual_Musical_Instruments.html).
-- Web Audio buffer playback, gain automation, and scheduled sources:
-  https://www.w3.org/TR/webaudio/
-
 Tukany synthesizes the individual notes played from the fretboard, formula
 and staff. The backing band also uses [recorded instrument samples](../THIRD-PARTY-NOTICES.md#backing-track-samples).
 
+- [Jaffe and Smith on the Karplus–Strong plucked-string algorithm](https://musicweb.ucsd.edu/~trsmyth/papers/KSExtensions.pdf)
+  and the [Stanford explanation of fractional tuning and damping](https://theory.stanford.edu/~blynn/sound/karplusstrong.html)
+  inform the note synthesis model.
+- Julius O. Smith covers [string excitation](https://dsprelated.com/freebooks/pasp/String_Excitation.html)
+  and [virtual musical instruments](https://dsprelated.com/freebooks/pasp/Virtual_Musical_Instruments.html).
+- The [Web Audio specification](https://www.w3.org/TR/webaudio/) defines buffer
+  playback, gain automation and scheduled sources.
 - [Web Audio scheduling](https://web.dev/articles/audio-scheduling) explains how
   to queue notes just ahead of playback while preserving live tempo changes.
 - [AudioContext.getOutputTimestamp](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/getOutputTimestamp)
@@ -100,9 +111,8 @@ and staff. The backing band also uses [recorded instrument samples](../THIRD-PAR
 
 ## Written note spelling
 
-- Letter-per-degree spelling and common enharmonic key choices:
-  [Ableton Learning Music: Building major scales](https://learningmusic.ableton.com/advanced-topics/building-major-scales.html).
-
+[Ableton's major scale lesson](https://learningmusic.ableton.com/advanced-topics/building-major-scales.html)
+illustrates letter-per-degree spelling and common enharmonic key choices.
 The explorer applies the selected formula to the tonic's letter spelling.
 An explicit enharmonic tonic takes precedence over the automatic choice and
 preserves the same underlying equal-tempered pitches.
@@ -114,10 +124,17 @@ notes one octave above sounding pitch. For example, a fret that sounds C3
 appears as C4. The clefs are Bravura outlines, positioned
 using the [SMuFL scoring metrics](https://smufl.formats.music/latest/specification/scoring-metrics-glyph-registration.html).
 
-The staff shows each sounding pitch used by the available patterns once, in
-ascending order. Selecting a pattern narrows the staff to its pitches. When a
-setup has no patterns, the staff shows one playable octave of the scale.
-Inspecting a fret outside that set temporarily includes its exact pitch.
+The interactive staff shows each sounding pitch used by the available patterns
+once, in ascending order. Selecting a pattern narrows the staff to its pitches.
+When a setup has no patterns, the staff shows one playable octave of the scale
+where possible. Inspecting a fret outside that set temporarily includes its
+exact pitch.
+
+The printed staff starts at the root named in the practice cue. In the
+[left-handed C major chart](assets/pdf-reference.png), string 6 at fret 8
+sounds C3. The exercise starts on written C4. In a TAB exercise, two strings
+can produce the same pitch. The staff keeps both notes so that each fret
+number has its own notehead.
 
 The key signature uses the lines and spaces for the active clef. A signature
 alters a letter in every octave. An inline accidental changes that letter at
@@ -148,18 +165,18 @@ the tonic spelling selected in the explorer.
 
 ## Appearance and interaction
 
-- Native control appearance in the selected theme. [MDN color-scheme reference](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/color-scheme).
-- Respecting motion preferences:
-  [MDN: prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion)
+- [MDN on color-scheme](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/color-scheme)
+  explains how native controls follow the selected theme.
+- [MDN on prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion)
   and [W3C technique C39](https://www.w3.org/WAI/WCAG22/Techniques/css/C39.html).
-- Accessible button names and the distinction between ordinary and two-state
-  toggle buttons: [W3C button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/).
-- Meaningful visual cues and component states:
-  [W3C non-text contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
+- The [W3C button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/)
+  covers accessible names and the pressed state of toggle buttons.
+- [W3C non-text contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
+  covers visual cues for controls and their states.
 
 ## Regional languages and musical terminology
 
-The interface and generated scale atlases use American English (`en-US`),
+The interface, reference tables and PDF guides use American English (`en-US`),
 Brazilian Portuguese (`pt-BR`), Spanish from Spain (`es-ES`), Italian
 (`it-IT`), French (`fr-FR`), and German (`de-DE`). The English edition lives at
 the root, with short language paths for the other five editions. Shared links
@@ -171,7 +188,7 @@ Earlier `es-419` links and preferences open the Spanish edition for Spain.
 The terminology review covers the interface, all 67 named scales and arpeggios,
 all collection families, tuning labels, and generated PDF instructions. It
 preserves each collection's intervals and stable identifier. Players can generate
-a scale atlas in any of the six languages for their instrument and tuning.
+a chart or guide in any of the six languages for their instrument and tuning.
 
 - Language tags pair the language with its region when identifying a regional edition.
   [W3C language-tag guidance](https://www.w3.org/International/articles/language-tags/).
@@ -192,10 +209,11 @@ a scale atlas in any of the six languages for their instrument and tuning.
 
 Portuguese and Spanish distinguish the scale tonic (`tônica`, `tónica`) from the
 chord root (`fundamental`). The interface uses that distinction when selecting
-arpeggios, and the diagrams and generated atlases use the matching marker. The
+arpeggios, and the diagrams and PDF guides use the matching marker. The
 melodic minor entry explicitly uses the ascending/jazz form in both directions.
 Diminished seventh retains `1 ♭3 ♭5 ♭♭7`, including the interval spelling of its
 seventh. A–G note letters and scientific pitch notation remain consistent across
-languages, with a solfège key in Portuguese and Spanish help. Enharmonic display
-names describe equal-tempered sounding pitches. The degree formulas retain the
-interval relationships, including double flats.
+languages. The PDF reading guide gives solfège equivalents in Portuguese,
+Spanish, Italian and French. The German guide explains that international
+B corresponds to German H and B♭ to German B. The degree formulas preserve
+interval spellings, including double flats.

@@ -121,7 +121,9 @@ export default {
   lowerString: 'Saite {string} um einen Halbton tiefer stimmen',
   raiseString: 'Saite {string} um einen Halbton höher stimmen',
   selected: 'Ausgewählte Tonleiter',
-  familyScope: 'Aktuelle Familie',
+  transposeGuide: 'Transpositionshilfe',
+  scaleInAllKeys: '{scale} in allen 12 Tonarten',
+  compareOnRoot: 'Tonleitern und Arpeggien auf {root} vergleichen',
   catalogScope: 'Gesamter Katalog',
   exporting: 'PDF wird erstellt',
   ready: 'Bereit',
@@ -159,10 +161,10 @@ export default {
   skip: 'Zum Griffbrett springen',
   tuningOrder: 'Saite {string} muss höher klingen als Saite {previous}.',
   exportFailed: 'Das PDF konnte nicht erstellt werden. Bitte versuche es erneut.',
-  pageTitle: 'Tukany · Kostenloser Tonleiterfinder für Gitarre und Bass',
+  pageTitle: 'Tukany · Tonleitern für Gitarre und Bass mit Audio und PDF',
   explorerTitle: 'Interaktive Tonleiterdiagramme für Gitarre und Bass',
   metaDescription:
-    'Finde Tonleitern und Arpeggien auf dem Griffbrett von Gitarre und Bass. Höre die Töne, ändere die Stimmung und drucke Griffbilder als PDF.',
+    'Finde Tonleitern und Arpeggien für Gitarre und Bass. Übe mit Begleitung und lade kostenlos ein Griffbild oder ein PDF für alle 12 Tonarten herunter.',
   socialImageAlt:
     'Das dunkelgraue und orange Tukan-Logo und der Tukany-Schriftzug neben einer E-Gitarre',
   noScript: 'Aktiviere JavaScript, um Töne abzuspielen und dein Griffbrett anzupassen.',
