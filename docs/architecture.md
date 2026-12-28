@@ -14,6 +14,9 @@ flowchart TD
     Catalog[Scale intervals and tuning pitches] --> Music[Selected music and pitch model]
     State --> Music
     Music --> Board[Interactive HTML fretboard]
+    Music --> Staff[Written pitch and fingering]
+    Board --> Staff
+    Music --> Formula[Individual formula notes]
     Music --> Layout[PDF geometry and contents plan]
     Layout --> PDF[Vector PDF chart or guide]
     Music --> Tables[Scale and tuning charts]
@@ -23,6 +26,7 @@ flowchart TD
     Pages --> Index[Sitemap and assistant directory]
     Pages --> Reference
     Board --> Synth[Plucked-string synthesis]
+    Formula --> Synth
     Synth --> Audio[Web Audio]
     Music --> Chart[Backing progression]
     Chart --> Band[Instrument parts]
@@ -38,30 +42,37 @@ the selected root. Display labels can change without changing the sounding pitch
 
 ## Module boundaries
 
-| Module                                            | Responsibility                                                                                   |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [catalog.mjs](../src/catalog.mjs)                 | Scale intervals, formulas, localized names, aliases, tuning pitches, and mode rotation           |
-| [music.mjs](../src/music.mjs)                     | Validate selections and calculate notes, degrees, and fretboard coordinates                      |
-| [practice-link.mjs](../src/practice-link.mjs)     | Encode portable practice links, read older links, and preserve the bare homepage                 |
-| [pattern-ranges.mjs](../src/pattern-ranges.mjs)   | Align brackets to frets and let separated brackets share a row                                   |
-| [pattern-summary.mjs](../src/pattern-summary.mjs) | Describe the active pattern and identify its lowest note                                         |
-| [patterns.mjs](../src/patterns.mjs)               | Build complete string/fret fingering sets for supported setups                                   |
-| [staff.mjs](../src/staff.mjs)                     | Lay out written notes for screen and print and draw the interactive staff                        |
-| [staff-key.mjs](../src/staff-key.mjs)             | Choose key signatures and spellings for standard notation                                        |
-| [intervals.mjs](../src/intervals.mjs)             | Name written intervals in all supported languages                                                |
-| [workspace.mjs](../src/workspace.mjs)             | Restore preferences, recall instrument setups, resolve URL precedence, and estimate PDF pages    |
-| [scale-picker.mjs](../src/scale-picker.mjs)       | Curate common choices and group the catalog by musical family                                    |
-| [board.mjs](../src/board.mjs)                     | Place frets, strings, note controls, and pattern markers on a keyboard-accessible HTML fretboard |
-| [guide-layout.mjs](../src/guide-layout.mjs)       | Compute tapered PDF geometry, bass octave routes, and paginated contents                         |
-| [pdf.mjs](../src/pdf.mjs)                         | Draw PDF pages, embed local fonts and branding, and add internal links and outlines              |
-| [string-audio.mjs](../src/string-audio.mjs)       | Synthesize plucked notes, manage cached buffers, and fade stopped sounds                         |
-| [locales.mjs](../src/locales.mjs)                 | Regional language tags, locale normalization, and tuning names                                   |
-| [i18n.mjs](../src/i18n.mjs)                       | Interface copy and educational descriptions in the six supported languages                       |
-| [discovery-copy.mjs](../src/discovery-copy.mjs)   | Localized questions, introductory text, and chart instructions                                   |
-| [site.mjs](../src/site.mjs)                       | Language paths, canonical URLs, public answers, social previews and structured data              |
-| [scale-chart.mjs](../src/scale-chart.mjs)         | Calculate transposed table rows and links back to the explorer                                   |
-| [theme.js](../public/theme.js)                    | Apply the saved Light or Dark theme before paint, using Light on the first visit                 |
-| [app.mjs](../src/app.mjs)                         | Coordinate inline controls, draft validation, rendering, playback, and downloads                 |
+| Module                                              | Responsibility                                                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [catalog.mjs](../src/catalog.mjs)                   | Scale intervals, formulas, localized names, aliases, tuning pitches, and mode rotation           |
+| [music.mjs](../src/music.mjs)                       | Validate selections and calculate notes, degrees, and fretboard coordinates                      |
+| [practice-link.mjs](../src/practice-link.mjs)       | Encode portable practice links, read older links, and preserve the bare homepage                 |
+| [practice-ui.mjs](../src/practice-ui.mjs)           | Copy practice links, manage local favorites and collapse the scale picker and band controls      |
+| [explorer-catalog.mjs](../src/explorer-catalog.mjs) | Rank scale results by localized name, alias and formula                                          |
+| [explorer-tools.mjs](../src/explorer-tools.mjs)     | Coordinate search results and keyboard navigation                                                |
+| [pattern-ranges.mjs](../src/pattern-ranges.mjs)     | Align brackets to frets and let separated brackets share a row                                   |
+| [pattern-summary.mjs](../src/pattern-summary.mjs)   | Describe the active pattern and identify its lowest note                                         |
+| [patterns.mjs](../src/patterns.mjs)                 | Build complete string/fret fingering sets for supported setups                                   |
+| [staff.mjs](../src/staff.mjs)                       | Lay out written notes for screen and print and draw the interactive staff                        |
+| [staff-key.mjs](../src/staff-key.mjs)               | Choose key signatures and spellings for standard notation                                        |
+| [intervals.mjs](../src/intervals.mjs)               | Name written intervals in all supported languages                                                |
+| [workspace.mjs](../src/workspace.mjs)               | Restore preferences, recall instrument setups, resolve URL precedence, and estimate PDF pages    |
+| [scale-picker.mjs](../src/scale-picker.mjs)         | Curate common choices and group the catalog by musical family                                    |
+| [board.mjs](../src/board.mjs)                       | Place frets, strings, note controls, and pattern markers on a keyboard-accessible HTML fretboard |
+| [guide-layout.mjs](../src/guide-layout.mjs)         | Compute tapered PDF geometry, bass octave routes, and paginated contents                         |
+| [pdf.mjs](../src/pdf.mjs)                           | Draw PDF pages, embed local fonts and branding, and add internal links and outlines              |
+| [string-audio.mjs](../src/string-audio.mjs)         | Synthesize plucked notes, manage cached buffers, and fade stopped sounds                         |
+| [band-settings.mjs](../src/band-settings.mjs)       | Validate and serialize shared and saved band settings                                            |
+| [backing-cache.mjs](../src/backing-cache.mjs)       | Cache individual recordings and resume a requested full library download                         |
+| [offline.mjs](../src/offline.mjs)                   | Register the service worker and expose install and sound download controls                       |
+| [service-worker.js](../scripts/service-worker.js)   | Keep an offline copy of the explorer, charts and their dependencies for each release             |
+| [locales.mjs](../src/locales.mjs)                   | Regional language tags, locale normalization, and tuning names                                   |
+| [i18n.mjs](../src/i18n.mjs)                         | Interface copy and educational descriptions in all supported languages                           |
+| [discovery-copy.mjs](../src/discovery-copy.mjs)     | Localized questions, introductory text, and chart instructions                                   |
+| [site.mjs](../src/site.mjs)                         | Language paths, canonical URLs, public answers, social previews and structured data              |
+| [scale-chart.mjs](../src/scale-chart.mjs)           | Calculate transposed table rows and links back to the explorer                                   |
+| [theme.js](../public/theme.js)                      | Apply the saved Light or Dark theme before paint, using Light on the first visit                 |
+| [app.mjs](../src/app.mjs)                           | Coordinate inline controls, draft validation, rendering, playback, and downloads                 |
 
 The pure model and layout functions can be tested without a browser. The DOM and
 Web Audio integration remain in their respective controllers. See
@@ -88,14 +99,17 @@ project-path preview while canonical metadata still identifies `tukany.com`.
 | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Explorer template](../public/index.html) and [homepage builder](../scripts/homepage.mjs) | Localized explorer HTML                                    | Readers can open the practice answers and chart links before JavaScript runs.                                                                                  |
 | [Chart builder](../scripts/charts.mjs)                                                    | Tables of scale degrees, notes and open-string pitches     | The build and the browser use the same [row calculations](../src/scale-chart.mjs). Transposing the C chart updates its note names and practice links together. |
-| [Text generator](../scripts/llms.mjs)                                                     | Localized `index.md` files, `llms.txt` and `llms-full.txt` | Each HTML page links to its Markdown version. The directory and English catalog use the same public URLs, pitches and tuning data.                             |
+| [Text generator](../scripts/llms.mjs)                                                     | Localized `index.md` files, `llms.txt` and `llms-full.txt` | Each HTML page links to its Markdown version. Each language has its own directory and full catalog with the same practice links, pitches and tuning data.      |
 | [Crawler files](../scripts/sitemap.mjs)                                                   | `robots.txt` and `sitemap.xml`                             | The sitemap lists canonical HTML pages. Language alternates connect explorers to explorers and each chart to its translations.                                 |
 
 The page head sets the title, description, canonical and alternate links,
 social metadata and JSON-LD. Explorers describe the free web application.
 Charts identify their visible table groups and educational content license.
 A language switch in the explorer updates the metadata and instructions
-in place. Stable answer IDs such as `#answer-downloads` let readers link
+in place. The address bar follows the language path so that the next request
+gets matching HTML without JavaScript. Relative resource URLs are resolved
+before the path changes, keeping project previews and flag icons intact.
+Stable answer IDs such as `#answer-downloads` let readers link
 to a question across all editions.
 
 The HTML and sitemap use the same language alternates, including each
@@ -148,7 +162,10 @@ and string count, regardless of what the recipient last played.
   string count. Custom tunings use `pitches` with octave numbers in ascending order.
 - `pattern` highlights a fingering. `labels=degrees` displays scale degrees and
   `notes=all` reveals pitches outside the scale. In a complete practice link,
-  the path sets the language and an explicit `lang` takes precedence.
+  the path sets the language. An explicit legacy `lang` overrides it on entry and is then folded into the path.
+- `style`, `groove`, `bpm`, `intensity` and `progression` reproduce the
+  active backing setup. The numbered choices start at 1. Volume,
+  mute and playback state stay local. Opening a link never starts audio.
 
 A bare URL resumes saved practice. A language path such as `/fr/` or an older
 language-only link such as `/?lang=fr` opens that session in French. The root
@@ -156,13 +173,19 @@ path serves English HTML and honors a returning player's language preference in
 the app. Older links with numeric `root`, full tuning IDs, or `range` still open.
 Storage is optional.
 
+**Copy practice link** builds the address from the current settings, including
+the band, even when the browser still shows the bare homepage. If clipboard
+access fails, the app selects the link for manual copying. Favorites use the
+same query format in `tukany.favorites.v1`. They store parameters and resolve
+links against the current deployment. Changes in other tabs refresh the list.
+
 Handedness is a shared preference and defaults to right-handed.
 Each instrument remembers its fret count and last string count.
 Each string count remembers its tuning and custom pitches for that instrument.
 Switching instruments keeps the musical selection and current orientation. New
 setups start with 21 frets for guitar and 20 for bass. Custom tuning edits
 commit after validation. Display changes retain the horizontal fretboard
-position. A new setup starts at its open-string end.
+position. A new setup opens at the selected pattern or the open strings.
 
 The document head applies Light before paint unless the player has saved Dark
 under `scales.theme` on this device. Both themes stay consistent across
@@ -176,6 +199,14 @@ The Scale card sits above the fretboard. Root-note radios transpose the current
 music. Selecting a family changes the visible scale choices. Choosing a scale
 updates the fretboard heading, diagram, and formula. The main heading is available
 to screen readers.
+
+Search ranks names in the selected language first and also matches other
+translations, aliases and degree formulas. It normalizes Latin accents, Japanese
+kana and accidental symbols. For example, `dorico` finds `Dórico` in Portuguese,
+and `どりあん` finds `ドリアン` in Japanese. Typing updates the results in the
+same keyboard-navigable list. Choosing a result applies the scale.
+Collapsing the picker leaves the current root and scale visible. The band
+can also collapse independently while its play and stop control stays visible.
 
 The instrument button in the fretboard header displays the current instrument
 and tuning. Its dropdown contains switches for instrument and handedness.
@@ -194,17 +225,14 @@ display a custom formula. Custom tuning validation appears next to its inputs.
 Keyboard selection returns focus to the chosen result after its active state updates.
 
 Clickable pattern ranges above the neck select exact string/fret point sets.
-Their spans describe where a fingering lies, rather than selecting every note
-inside a rectangular fret window. Each bracket carries a numbered label, such as
+Their spans describe where a fingering lies. Each bracket carries a numbered label, such as
 “Pattern 1.” Its accessible description and tooltip give the shape or starting
 string, fret span, and lowest degree. Brackets can share a row when their spans and
 labels fit side by side. They scroll horizontally with the frets. Both ends have vertical guides extending
 through the neck behind the notes. Selection strengthens those guides. A marker
 toggles on with a click, Enter, or Space, and toggles off when activated again. Pressed
 state and keyboard focus survive the fretboard update.
-A restrained inline caption names the selected pattern and its lowest note and
-degree. It does not repeat the fret span already drawn on the bracket or add a
-note-count card.
+An inline caption names the selected pattern, fret span, lowest note and degree.
 The full toggle instructions remain accessible to screen readers.
 Six-string guitars with standard tuning intervals (including uniform
 transpositions) use verified five-position CAGED templates for major and natural
@@ -240,10 +268,10 @@ Notes outside a selected pattern's point set turn gray, including notes at frets
 that other strings use inside the pattern. Marker geometry and fret descriptions
 follow handedness, while pattern identities stay musically stable. With all markers
 cleared, the board shows the scale across the neck. The diagram's dimensions
-depend on fret and string counts. Narrow screens start at the nut on the left for a
-right-handed setup or the right for a left-handed setup, including when a shared
-link restores a pattern. Selecting a bracket brings that pattern into view.
-Clearing it preserves the horizontal position.
+depend on fret and string counts. Without a selection, narrow screens start at
+the nut on the left for a right-handed setup or the right for a left-handed setup.
+Selecting a bracket or restoring a pattern centers the fingering in the space
+beside the pinned string names. Clearing it preserves the horizontal position.
 
 Pattern IDs for CAGED, two-, three-, and four-notes-per-string systems, blues,
 and bass routes survive device preferences and shared links. Old numeric-range
@@ -321,10 +349,11 @@ selector stars recommendations for that style and groups them under
 scale intact.
 
 Each style offers three grooves. [Starting settings](backing-research.md)
-depend on the active scale when the style is first chosen. The player keeps the selected groove and
-intensity for each style in memory. Each groove starts with a suggested tempo
-and keeps its own BPM setting for the current page session. Changing groove,
-tempo or intensity preserves the current playback position. The arranger
+depend on the active scale when the style is first chosen. The player saves
+the progression, groove and intensity for each style, plus a tempo for each
+groove, in `tukany.band.v1`. A bare visit restores those preferences. Shared
+setups use the values in the link and defaults for omitted musical choices.
+Changing groove, tempo or intensity preserves the current playback position. The arranger
 uses the groove to place accents and the intensity to vary playing dynamics
 and note density. The volume control adjusts the master gain.
 
@@ -376,12 +405,19 @@ Backing playback leaves the interactive staff unchanged.
 | Funk and soul  | Electric | Rhodes electric piano and clean electric guitar | Virtuosity  |
 | Rock and metal | Electric | Amplified electric guitar and optional Rhodes   | MuldjordKit |
 
-The explorer starts preparing the selected chart as soon as its controls
-are ready. It can request up to 24 opening files at once. The rest of the
-library downloads two files at a time at low priority. The
-[sample cache](../src/backing-cache.mjs) stores the original WAV bytes in
-IndexedDB across visits. If the browser blocks storage or reports that
-Data Saver is on, the explorer waits for **Play** to request sounds.
+Hovering over **Play**, pressing a playback control or focusing one starts
+preparing the selected chart. It can request up to 24 opening files at once. If the browser
+blocks storage or reports that Data Saver is on, this preparation waits for
+**Play**. The [sample cache](../src/backing-cache.mjs) stores the original
+WAV bytes in IndexedDB across visits. A progress indicator tracks the opening
+sounds while the player waits for playback.
+
+**Offline practice** in the footer offers a separate download of all backing
+sounds. Two workers fetch the missing recordings at low priority. A browser
+lock coordinates concurrent downloads where supported. The sample cache
+verifies the stored files before reporting completion. Canceling retains
+saved recordings for the next attempt. A player who has already used one
+chart can replay it offline if its required recordings are still stored.
 
 The [band](../src/backing-band.mjs) uses an offline audio context to decode
 the opening sounds silently, including on return visits. A new selection
@@ -465,16 +501,68 @@ the default. The browser remembers the paper preference separately from practice
 links. It captures the selected setup, paper size, and export scope before awaiting
 libraries or rendering. Progress and cancellation operate on that export, so a
 later state change cannot silently rename a PDF generated from an earlier state.
+Canceling immediately releases the controls, even if an export library is still
+loading. The controller checks the current request before updating progress or
+resetting the controls.
 Larger guides still require more browser memory and time.
+
+### Localized guide text and fonts
+
+[Guide copy](../src/pdf-copy.mjs) supplies the instructions and navigation
+labels for every edition. The web and PDF renderers share the same localized
+catalog, note counts and fret positions. Japanese and Chinese instructions
+can break between characters. Numbers, accidentals and note names stay together.
+
+Japanese, Simplified Chinese and Korean each have a regional font subset.
+The browser uses a WOFF2 face for those scripts. The PDF generator loads
+regular and bold TrueType faces for the selected language and embeds them
+directly. Subsetting these files a second time in fontkit can leave characters
+invisible in PDF readers. The other languages use DejaVu Sans and Literata.
+
+The static build uses the checked-in font files. To regenerate them after
+changing translations, install the [Python dependencies](../scripts/requirements.txt).
+Save the variable TrueType files from [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp),
+[Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) and
+[Noto Sans KR](https://github.com/google/fonts/tree/main/ofl/notosanskr) in
+`work/fonts/` with their original names, such as `NotoSansJP[wght].ttf`.
+Run `python scripts/subset-fonts.py work/fonts` and `npm test`. Check the
+[printed pages](testing.md#printable-charts-and-guides) in a PDF reader.
 
 ### Cache-consistent releases
 
 The build versions the scripts, stylesheets, icon font and relative module
 imports together. Each WAV file gets its own revision, so an update to the
 interface or another sound leaves its cached copy reusable. Local assets use
-relative paths for project hosting. The browser can evict cached samples, and the
-explorer still needs a connection to load the page. CI verifies the published
+relative paths for project hosting. CI verifies the published
 references and runs the tests and build before deployment.
+
+### Installation and offline practice
+
+The [web app manifest](../public/site.webmanifest) identifies the app, its
+icons and the standalone launch URL. The [offline controller](../src/offline.mjs)
+offers installation when the browser provides a prompt. Other browsers can
+offer installation in their own menus. The explorer works in a regular tab
+without installation. See [MDN’s installation guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+
+On the first online visit, the explorer registers a
+[service worker](../scripts/service-worker.js) at the deployment root.
+[Registration](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register)
+requires HTTPS or a local development origin such as `127.0.0.1`.
+Each build supplies an explicit list of the 33 localized HTML pages, modules,
+styles and graphics to save. The worker verifies that each page references
+the expected stylesheet revision before activating. The footer checks that the
+current module is cached and prompts players to close their tabs if a new worker
+is waiting for the old one to retire. Activation cleans up older app caches under
+the same scope. See [the service worker lifecycle](https://web.dev/articles/service-worker-lifecycle).
+
+The worker requests fresh HTML on navigation and falls back to a saved
+page when disconnected. A single page per language route can open many
+practice queries. The browser retains the full URL for the app to interpret.
+Versioned assets come from Cache Storage. The worker saves the PDF tools and
+print fonts on first use, so an online export after offline setup allows
+further exports with the same fonts on that release without a connection. Backing samples stay
+in IndexedDB. Browser storage limits, eviction or clearing site data can
+require an online visit and another download.
 
 ## Licensing boundaries
 
@@ -488,9 +576,10 @@ the sources, edits and attribution for shared recordings.
 ## Extending the system
 
 For a new tuning, provide exact sounding pitches including octaves. For a scale,
-provide intervals, degrees, names in all six languages, and aliases. Add entries to
-`catalog.mjs`, run the tests, and check the web and PDF layouts. Existing shared
-links depend on stable IDs, so prefer adding aliases over renaming identifiers.
+provide intervals, degrees, names in [each supported language](../src/locales.mjs)
+and aliases. Add entries to `catalog.mjs`, run the tests and check the web and PDF
+layouts. Existing shared links depend on stable IDs, so prefer adding aliases
+over renaming identifiers.
 
 A new instrument/string count requires validation, controls, audio-range, and
 both renderer checks. It should not be implemented solely by adding an option to

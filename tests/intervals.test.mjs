@@ -13,6 +13,11 @@ test('interval names preserve the written degree in every supported language', (
   assert.equal(intervalName('5', 'it-IT'), 'quinta giusta');
   assert.equal(intervalName('5', 'fr-FR'), 'quinte juste');
   assert.match(intervalName('5', 'de-DE'), /^reine Quinte$/i);
+  assert.equal(intervalName('5', 'ja-JP'), '完全5度');
+  assert.equal(intervalName('5', 'zh-CN'), '纯五度');
+  assert.equal(intervalName('5', 'ko-KR'), '완전5도');
+  assert.equal(intervalName('5', 'id-ID'), 'kuint murni');
+  assert.equal(intervalName('5', 'ru-RU'), 'чистая квинта');
   assert.equal(intervalName('♭♭7'), 'diminished seventh');
   assert.equal(intervalName('6'), 'major sixth');
   assert.equal(intervalName('♯2', 'es'), 'segunda aumentada');

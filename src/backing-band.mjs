@@ -112,21 +112,25 @@ export function openingSamples(ids, settings) {
 
 const recordings = createSampleStore(import.meta.url);
 
-export function preloadSounds(settings, prepare) {
-  const chart = chartSamples(settings.bars, settings.groove);
-  return recordings.preload(
-    [...openingSamples(chart, settings), ...chart, ...samples],
-    prepare,
-  );
+export function preloadSounds(prepare) {
+  return recordings.prepareOpening(prepare);
 }
 
-// The opening set contains many short, independent recordings. Let the
-// browser multiplex these while keeping the rest of the library at two.
-export async function loadOpening(ctx, settings, bank, loads, preparing) {
+export function libraryStatus() {
+  return recordings.status(samples);
+}
+
+export function downloadLibrary(options) {
+  return recordings.download(samples, options);
+}
+
+// The opening set contains many short, independent recordings.
+export async function loadOpening(ctx, settings, bank, loads, preparing, progress) {
   const chart = chartSamples(settings.bars, settings.groove);
   await loadBank(ctx, openingSamples(chart, settings), bank, loads, {
     workers: 24,
     preparing,
+    progress,
   });
   return chart;
 }
@@ -136,9 +140,11 @@ export async function loadBank(
   ids = samples,
   bank = new Map(),
   loads = new Map(),
-  { workers = 6, preparing } = {},
+  { workers = 6, preparing, progress } = {},
 ) {
   const pending = [...new Set(ids)].filter((id) => !bank.has(id));
+  const total = pending.length;
+  let loaded = 0;
   async function decode(id) {
     const data = await recordings.bytes(id);
     try {
@@ -166,6 +172,7 @@ export async function loadBank(
           decode(id).finally(() => loads.delete(id)),
         );
       await loads.get(id);
+      progress?.(++loaded, total);
     }
   }
   await Promise.all(Array.from({ length: Math.min(workers, pending.length) }, load));

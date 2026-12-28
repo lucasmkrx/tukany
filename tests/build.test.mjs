@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import test from 'node:test';
-import { chartKinds, pageUrl, referencesUrl, siteOrigin } from '../src/site.mjs';
+import {
+  chartKinds,
+  pageUrl,
+  practiceExamples,
+  referencesUrl,
+  siteOrigin,
+} from '../src/site.mjs';
 import { discoveryCopy } from '../src/discovery-copy.mjs';
 import { SCALES, TUNINGS } from '../src/catalog.mjs';
 import { readPracticeLink } from '../src/practice-link.mjs';
 import { assistantDirectory, textCatalog } from '../scripts/llms.mjs';
 import { robots, sitemap } from '../scripts/sitemap.mjs';
-import { LANGUAGES } from '../src/locales.mjs';
+import { countLabel, LANGUAGES, languageFlag } from '../src/locales.mjs';
+import { practiceCopy } from '../src/practice-ui.mjs';
+import { pdfFonts } from '../src/pdf.mjs';
 import { copy } from '../src/i18n.mjs';
 import { escape } from '../src/board.mjs';
 import assert from 'node:assert/strict';
@@ -23,12 +31,43 @@ test('published assets use one revision across the entry point, module graph, an
   assert.ok(html.includes(`styles.css?v=${version}`));
   assert.ok(html.includes(`theme.js?v=${version}`));
   assert.ok(html.includes(`site.webmanifest?v=${version}`));
+  for (const style of ['offline', 'explorer-tools'])
+    assert.ok(html.includes(`${style}.css?v=${version}`));
   assert.doesNotMatch(html, /youtube|backing-track-catalog/i);
   assert.match(html, /id="backing-play"/);
   const app = await readFile(new URL('../dist/src/app.mjs', import.meta.url), 'utf8');
   assert.ok(app.includes(`./backing-player.mjs?v=${version}`));
   const assets = await readdir(new URL('../dist/src/', import.meta.url));
   assert.ok(!assets.includes('backing-track-catalog.mjs'));
+  const worker = await readFile(
+    new URL('../dist/service-worker.js', import.meta.url),
+    'utf8',
+  );
+  const offline = JSON.parse(worker.match(/const build = (\{.*\});/)[1]);
+  assert.equal(offline.revision, version);
+  assert.ok(offline.assets.includes('src/app.mjs'));
+  assert.ok(offline.assets.includes('src/backing-band.mjs'));
+  for (const lang of Object.keys(LANGUAGES))
+    assert.ok(offline.assets.includes(languageFlag(lang)), lang);
+  assert.ok(offline.onDemand.includes('src/pdf.mjs'));
+  assert.ok(offline.onDemand.includes('src/pdf-copy.mjs'));
+  for (const path of Object.values(pdfFonts).flat())
+    assert.ok(offline.onDemand.includes(path), path);
+
+  assert.ok(offline.onDemand.includes('vendor/fontkit.umd.min.js'));
+  const files = new Set(
+    await readdir(new URL('../dist/', import.meta.url), { recursive: true }),
+  );
+  for (const path of [...offline.assets, ...offline.onDemand]) {
+    assert.ok(files.has(path), path);
+    assert.ok(!path.startsWith('sounds/'));
+  }
+  for (const path of offline.assets)
+    assert.doesNotMatch(path, /^(?:vendor\/|src\/pdf\.mjs)|\.ttf$/);
+  assert.deepEqual(
+    new Set(offline.pages.map((path) => path.slice(2) + 'index.html')),
+    new Set([...files].filter((path) => path.endsWith('.html'))),
+  );
   for (const path of ['drums/kick1', 'bass/28-1', 'keys/45-1', 'guitar/40-1']) {
     assert.deepEqual(
       await readFile(new URL(`../dist/sounds/${path}.wav`, import.meta.url)),
@@ -59,18 +98,20 @@ test('published assets use one revision across the entry point, module graph, an
     ['assets/tukany-wordmark.svg', html],
     ['assets/tukany-logo.svg', html],
     ['assets/buy-me-a-coffee.svg', html],
-    ['assets/flags/us.svg', html],
-    ['assets/flags/br.svg', html],
-    ['assets/flags/es.svg', html],
-    ['assets/flags/it.svg', html],
-    ['assets/flags/fr.svg', html],
-    ['assets/flags/de.svg', html],
+    ...Object.keys(LANGUAGES).map((lang) => [languageFlag(lang), html]),
     ['assets/tukany-logo.svg', pdf],
     ['assets/tukany-wordmark.svg', pdf],
     ['assets/tukany-wordmark-dark.svg', css],
     ['assets/tukany-logo-dark.svg', css],
     ['assets/fonts/fa-solid-900.woff2', css],
     ['assets/fonts/cookie.woff2', css],
+    ...Object.values(pdfFonts)
+      .flat()
+      .map((path) => [path, pdf]),
+    ...['JP', 'SC', 'KR'].map((region) => [
+      `assets/fonts/TukanySans${region}-Regular.woff2`,
+      css,
+    ]),
     ['assets/instruments/telecaster-headstock.png', css],
     ['assets/instruments/bass-headstock.png', css],
   ]) {
@@ -140,7 +181,9 @@ test('all explorers and charts ship localized, reciprocal, crawlable pages', asy
       file,
     );
     assert.ok(
-      html.includes(`rel="describedby" type="text/plain" href="${siteOrigin}/llms.txt"`),
+      html.includes(
+        `rel="describedby" type="text/plain" href="${pageUrl(lang)}llms.txt"`,
+      ),
       file,
     );
     assert.ok(html.includes('name="robots" content="max-image-preview:large"'), file);
@@ -157,6 +200,44 @@ test('all explorers and charts ship localized, reciprocal, crawlable pages', asy
     assert.ok(!titles.has(title), file);
     titles.add(title);
     if (!kind) {
+      for (const [name, content] of [
+        ['llms.txt', assistantDirectory],
+        ['llms-full.txt', textCatalog],
+      ]) {
+        assert.equal(
+          await readFile(new URL(file.replace('index.html', name), dist), 'utf8'),
+          content(lang),
+        );
+      }
+      for (const key of ['favorites', 'close', 'copy', 'manual']) {
+        assert.ok(
+          html.includes(`aria-label="${escape(practiceCopy[lang][key])}"`),
+          file + ' ' + key,
+        );
+      }
+      assert.ok(html.includes(`<h2>${escape(info.examplesHeading)}</h2>`), file);
+      for (const { label, href } of practiceExamples(lang)) {
+        const { search, hash } = new URL(href);
+        assert.ok(
+          html.includes(`href="${escape(search + hash)}">${escape(label)}</a>`),
+          file,
+        );
+        assert.ok(md.includes(`[${label}](${href})`), file);
+        assert.equal(new URL(search + hash, url).href, href);
+      }
+      const selector = html.match(/<select id="language">([\s\S]*?)<\/select/)[1];
+      const options = [...selector.matchAll(/<option\b([^>]*)>([^<]+)<\/option>/g)];
+      assert.equal(options.length, Object.keys(LANGUAGES).length, file);
+      for (const [index, [code, locale]] of Object.entries(LANGUAGES).entries()) {
+        const [, attrs, label] = options[index];
+        assert.equal(label, locale.label, file);
+        assert.ok(attrs.includes(`value="${code}"`), file);
+        assert.ok(attrs.includes(`lang="${locale.tag}"`), file);
+        assert.equal(attrs.includes('selected'), code === lang, file);
+        const flag = new URL(attrs.match(/data-flag="([^"]+)"/)[1], url);
+        assert.equal(flag.pathname, '/' + languageFlag(code), file);
+      }
+      assert.ok(html.includes(escape(copy[lang].buyMeACoffee)), file);
       assert.ok(html.includes(`<title>${escape(copy[lang].pageTitle)}</title>`), file);
       assert.ok(
         html.includes(
@@ -184,6 +265,12 @@ test('all explorers and charts ship localized, reciprocal, crawlable pages', asy
       }
       assert.ok(
         md.includes(copy[lang].transposeGuide) && md.includes('?key=C#pdf-export'),
+        file,
+      );
+      assert.ok(
+        md.includes(
+          `${copy[lang].practiceSheet} · ${countLabel(lang, copy[lang], 'pages', 1)}`,
+        ),
         file,
       );
     } else {
@@ -281,19 +368,60 @@ test('all explorers and charts ship localized, reciprocal, crawlable pages', asy
     assert.ok(!descriptions.has(page.description), file);
     descriptions.add(page.description);
     assert.equal(page.isAccessibleForFree, true);
+    if (lang === 'en') {
+      assert.deepEqual(
+        page.workTranslation.map((v) => v['@id']),
+        editions
+          .filter((item) => item.kind === kind && item.lang !== 'en')
+          .map((item) => item.url + '#webpage'),
+      );
+    } else assert.equal(page.translationOfWork['@id'], pageUrl('en', kind) + '#webpage');
     assert.equal(page.relatedLink.length, chartKinds.length);
     if (kind) {
       assert.equal(app, undefined);
       assert.equal(page.license, 'https://creativecommons.org/licenses/by/4.0/');
       assert.equal(page.hasPart.length, html.match(/<table /g).length);
+      assert.equal(page.breadcrumb['@type'], 'BreadcrumbList');
+      assert.deepEqual(
+        page.breadcrumb.itemListElement.map((item) => item.item),
+        [pageUrl(lang), url],
+      );
+      const rowLinks = page.hasPart.flatMap((group) => group.mainEntity.itemListElement);
+      assert.deepEqual(
+        rowLinks.map((row) => row.url),
+        Array.from(html.matchAll(/<tr id="([^"]+)">/g), ([, id]) => url + '#' + id),
+      );
       for (const table of page.hasPart) {
         assert.equal(table['@type'], 'Table');
         assert.equal(table.inLanguage, tag);
+        assert.equal(table.mainEntity['@type'], 'ItemList');
+        assert.equal(
+          table.mainEntity.numberOfItems,
+          table.mainEntity.itemListElement.length,
+        );
+        for (const [pos, row] of table.mainEntity.itemListElement.entries()) {
+          assert.equal(row.position, pos + 1);
+          assert.ok(html.includes(escape(row.name)), file);
+        }
         assert.ok(html.includes(`id="${new URL(table['@id']).hash.slice(1)}"`), file);
         assert.ok(md.includes(`[${table.name}](${table['@id']})`), file);
       }
     } else {
       assert.equal(page.mainEntity['@id'], app['@id']);
+      assert.deepEqual(
+        page.hasPart.map((item) => {
+          assert.equal(item['@type'], 'Question');
+          assert.equal(item.inLanguage, tag);
+          assert.equal(item.acceptedAnswer['@type'], 'Answer');
+          assert.equal(item.acceptedAnswer.inLanguage, tag);
+          return [item['@id'], item.name, item.acceptedAnswer.text];
+        }),
+        info.questions.map(({ id, question, answer }) => [
+          url + '#answer-' + id,
+          question,
+          answer,
+        ]),
+      );
       assert.equal(app.image, `${siteOrigin}/assets/icon.png?v=${revision}`);
       assert.equal(app.offers.price, 0);
       assert.equal(app.isAccessibleForFree, true);
@@ -335,7 +463,7 @@ test('documentation and assistant links point to published pages and real sectio
       .filter((name) => name.endsWith('.md'))
       .map((name) => 'docs/' + name),
     ...files
-      .filter((name) => /(^|\/)index\.md$|^llms(-full)?\.txt$/.test(name))
+      .filter((name) => /(^|\/)(index\.md|llms(-full)?\.txt)$/.test(name))
       .map((name) => 'dist/' + name),
   ];
   const pages = new Map();

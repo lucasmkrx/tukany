@@ -32,8 +32,6 @@ const linkFields = new Set([
   'pitches',
   'pattern',
   'notes',
-  'spelling',
-  'neck',
 ]);
 
 function tuningPrefix({ instrument, strings }) {
@@ -119,7 +117,25 @@ export function readPracticeLink(params, saved = {}) {
   return { state: normalizeState(setup), range: restoreRange({ range: query.pattern }) };
 }
 
-export function entryPracticeParams(params, state, range) {
+// Older links and favorites can include controls that no longer exist.
+// Keep unrelated query parameters, including referral and language settings.
+export function currentPracticeParams(input) {
+  const params = new URLSearchParams(input);
+  for (const name of [
+    'neck',
+    'spelling',
+    'compare',
+    'loop',
+    'countIn',
+    'speedup',
+    'tones',
+  ])
+    params.delete(name);
+  return params;
+}
+
+export function entryPracticeParams(input, state, range) {
+  const params = currentPracticeParams(input);
   if (params.has('key') || legacySettings.some((name) => params.has(name))) {
     const current = practiceParams(state, range);
     for (const [name, value] of params) {
@@ -128,8 +144,5 @@ export function entryPracticeParams(params, state, range) {
     return current;
   }
   // Bare and language-only visits continue to resume practice from this device.
-  const current = new URLSearchParams(params);
-  current.delete('neck');
-  current.delete('spelling');
-  return current;
+  return params;
 }

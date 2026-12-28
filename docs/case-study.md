@@ -18,7 +18,7 @@ keep consistent.
 ## Product constraints
 
 - Support guitar and bass, including extended string counts and altered tunings.
-- Keep both handedness options and all six languages equally usable.
+- Keep both handedness options and all supported languages equally usable.
 - Preserve the light fretboard design and pitch colors in printable output.
 - Serve the tool directly from a public GitHub repository with no application server.
 - Keep detailed theory available while making root and scale easy to choose.
@@ -46,7 +46,7 @@ can read the formula immediately. Choosing A and following the guitar link opens
 [A minor pentatonic](https://tukany.com/?key=A&scale=minor-pentatonic#fretboard).
 The tuning chart offers a second route for players who start with an instrument
 setup such as [six-string Drop D](https://tukany.com/tuning-chart/#guitar-drop-d).
-The build publishes both tables and short practice answers in all six languages.
+The build publishes both tables and short practice answers in [11 languages](discovery.md#language-editions).
 The [discovery guide](discovery.md) explains how the public pages link to
 individual setups.
 

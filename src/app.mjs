@@ -21,6 +21,9 @@ import {
 } from './music.mjs';
 import { resumeAudio, suspendWhenIdle } from './audio-idle.mjs';
 import { PluckedStringPlayer } from './string-audio.mjs';
+import { enablePracticeUI, practiceCopy } from './practice-ui.mjs';
+import { enableExplorerTools } from './explorer-tools.mjs';
+import { enableOffline } from './offline.mjs';
 import { scalesInFamily, initialScaleFamily } from './scale-picker.mjs';
 import { chooseNextIndex } from './choice-navigation.mjs';
 import {
@@ -33,7 +36,12 @@ import {
 import { FAMILIES } from './catalog.mjs';
 import { copy } from './i18n.mjs';
 import { explorerPath, openLinkedAnswer, syncExplorerPage } from './site.mjs';
-import { LANGUAGES, tuningName as localizedTuningName } from './locales.mjs';
+import {
+  countLabel,
+  positionLabel,
+  LANGUAGES,
+  tuningName as localizedTuningName,
+} from './locales.mjs';
 import { boardMarkup, escape, isAccidentalPitch, pitchColor } from './board.mjs';
 import { enableStaff } from './staff-controller.mjs';
 import { enableBackingTracks } from './backing-player.mjs';
@@ -78,6 +86,21 @@ const $ = (id) => document.getElementById(id);
 const dropdowns = createDropdowns();
 const staff = enableStaff(inspectNote, soundNote);
 const renderBackingTracks = enableBackingTracks(() => state);
+const explorerTools = enableExplorerTools({
+  getState: () => state,
+  chooseScale(id) {
+    family = initialScaleFamily(id);
+    update({ scale: id });
+    dropdowns.refresh();
+  },
+  refreshPicker: renderScalePicker,
+});
+const updateOffline = enableOffline();
+const refreshPractice = enablePracticeUI(projectRoot, () => sessionParams());
+document.addEventListener('bandchange', () => {
+  saveURL();
+  refreshPractice(state.lang);
+});
 const options = (items, current) =>
   items
     .map(
@@ -135,17 +158,32 @@ function renderAppearance() {
   $('theme-toggle').setAttribute('aria-checked', String(theme.preference === 'dark'));
 }
 function replaceExplorerURL(params) {
-  const url = new URL(explorerPath(routeLanguage), projectRoot);
-  if (routeLanguage !== 'en') {
-    if (state.lang === routeLanguage) params.delete('lang');
-    else params.set('lang', state.lang);
-  }
+  const url = new URL(explorerPath(state.lang), projectRoot);
+  // Legacy lang parameters are consumed on entry. A copied address should
+  // serve the same language to a reader or preview bot without JavaScript.
+  params.delete('lang');
   url.search = params.toString();
   url.hash = location.hash;
-  if (url.href !== location.href) history.replaceState(null, '', url);
+  if (url.href === location.href) return;
+  if (url.pathname !== location.pathname) {
+    // History changes the document's base URL. Keep relative assets rooted
+    // at this deployment, leaving in-page anchors relative to the new URL.
+    for (const element of document.querySelectorAll('link[href^="."]'))
+      element.href = element.href;
+    for (const element of document.querySelectorAll('[src^="."]'))
+      element.src = element.src;
+    for (const option of document.querySelectorAll('option[data-flag^="."]'))
+      option.dataset.flag = new URL(option.dataset.flag, document.baseURI).href;
+  }
+  history.replaceState(null, '', url);
+}
+function sessionParams(compact = false) {
+  const params = practiceParams(state, range);
+  for (const [key, value] of renderBackingTracks.params(compact)) params.set(key, value);
+  return params;
 }
 function saveURL() {
-  replaceExplorerURL(practiceParams(state, range));
+  replaceExplorerURL(sessionParams(true));
 }
 function scaleChoiceMarkup(scale, recommended) {
   const id = scale.id;
@@ -154,12 +192,14 @@ function scaleChoiceMarkup(scale, recommended) {
   const check = selected
     ? '<span class="scale-choice-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>'
     : '';
-  return `<button type="button" class="scale-choice" data-scale="${id}" aria-pressed="${selected}"
-      aria-labelledby="scale-name-${id}" aria-describedby="scale-formula-${id}${recommended ? ' scale-recommendation' : ''}">
-      <span class="scale-choice-name" id="scale-name-${id}">${escape(scale.name[state.lang])}${star}</span>
-      <span class="scale-choice-formula" id="scale-formula-${id}">${escape(scale.formula.map(prettyDegree).join(' '))}</span>
-      ${check}
-    </button>`;
+  return `<div class="scale-result">
+      <button type="button" class="scale-choice" data-scale="${id}" aria-pressed="${selected}"
+        aria-describedby="scale-formula-${id}${recommended ? ' scale-recommendation' : ''}">
+        <span class="scale-choice-name">${escape(scale.name[state.lang])}${star}</span>
+        ${check}
+      </button>
+      <span class="scale-choice-formula" id="scale-formula-${id}" aria-hidden="true">${escape(scale.formula.map(prettyDegree).join(' '))}</span>
+    </div>`;
 }
 
 function renderScalePicker() {
@@ -177,16 +217,18 @@ function renderScalePicker() {
   const results = $('scale-results');
   const focused =
     results.contains(document.activeElement) && document.activeElement.dataset.scale;
+  const matches = explorerTools.searchResults();
   const choices =
-    family === 'recommended'
+    matches ??
+    (family === 'recommended'
       ? best
       : family === 'custom'
         ? [selection(state).scaleData]
-        : scalesInFamily(family);
+        : scalesInFamily(family));
   const legend = $('scale-recommendation');
   legend.textContent = label;
   legend.parentElement.hidden =
-    family === 'recommended' || !choices.some((s) => best.includes(s));
+    (family === 'recommended' && !matches) || !choices.some((s) => best.includes(s));
   results.setAttribute('aria-label', t.scale);
   results.innerHTML = choices
     .map((scale) => scaleChoiceMarkup(scale, best.includes(scale)))
@@ -220,16 +262,23 @@ function isHighlighted(point) {
     pattern.points.some((note) => note.row === point.row && note.fret === point.fret)
   );
 }
+function fretViewport(board) {
+  const bounds = board.getBoundingClientRect();
+  const names = board.querySelector('.string-names').getBoundingClientRect();
+  return state.hand === 'left'
+    ? { left: bounds.left, right: names.left }
+    : { left: names.right, right: bounds.right };
+}
 function revealPattern() {
   const board = $('board');
-  const notes = [...board.querySelectorAll('.note:not(.muted)')].map((note) =>
+  const notes = [...board.querySelectorAll('button.note:not(.muted)')].map((note) =>
     note.getBoundingClientRect(),
   );
   if (!notes.length) return;
   const left = Math.min(...notes.map((note) => note.left));
   const right = Math.max(...notes.map((note) => note.right));
-  board.scrollLeft +=
-    (left + right - board.clientWidth) / 2 - board.getBoundingClientRect().left;
+  const view = fretViewport(board);
+  board.scrollLeft += (left + right - view.left - view.right) / 2;
 }
 function renderBoard(model) {
   const board = $('board');
@@ -267,7 +316,7 @@ function renderBoard(model) {
   board.dataset.setup = setup;
   // The scroll container starts from the nut side in either orientation.
   board.scrollLeft = reset ? 0 : scroll;
-  if (!reset && rangeChanged && range !== 'full' && width > board.clientWidth) {
+  if ((reset || rangeChanged) && pattern && width > board.clientWidth) {
     revealPattern();
   }
   board.dataset.focus = focus;
@@ -291,8 +340,7 @@ function renderContent() {
     names = spellScale(s),
     pitches = formulaPlaybackPitches(model, currentPattern());
   $('family-label').textContent = FAMILIES[s.scaleData.family]?.[s.lang] ?? t.custom;
-  $('note-count').textContent =
-    `${names.length} ${names.length === 1 ? t.singleNote : t.noteCount}`;
+  $('note-count').textContent = countLabel(state.lang, t, 'noteCount', names.length);
   $('setup-summary').textContent = `${t[s.instrument]} · ${tuningSummary(s)}`;
   const tones = $('formula-degrees');
   tones.innerHTML = names
@@ -300,8 +348,8 @@ function renderContent() {
       const pitch = (s.root + s.scaleData.intervals[index]) % 12;
       const degree = s.scaleData.formula[index];
       const symbol = prettyDegree(degree);
-      const description = `${t.degree} ${symbol}, ${name}, ${intervalName(degree, s.lang)}`;
-      return `<button type="button" class="tone-button" data-pitch="${pitch}" data-formula-midi="${pitches[index]}" aria-pressed="false" aria-label="${escape(description)}"><span class="formula-degree">${escape(symbol)}</span><span class="formula-note"><i aria-hidden="true" class="color-dot${isAccidentalPitch(pitch) ? ' accidental-pitch' : ''}" style="background:${pitchColor(pitch)}"></i>${escape(name)}</span></button>`;
+      const description = `${t.degree} ${symbol} ${name}, ${intervalName(degree, s.lang)}`;
+      return `<button type="button" class="tone-button" data-pitch="${pitch}" data-formula-midi="${pitches[index]}" aria-pressed="false" aria-label="${escape(description)}"><span class="formula-degree">${escape(symbol)}</span> <span class="formula-note"><i aria-hidden="true" class="color-dot${isAccidentalPitch(pitch) ? ' accidental-pitch' : ''}" style="background:${pitchColor(pitch)}"></i>${escape(name)}</span></button>`;
     })
     .join('');
   $('orientation').textContent = s.hand === 'left' ? t.nutRight : t.nutLeft;
@@ -314,10 +362,11 @@ function renderContent() {
   const summary = patternSummary(s, currentPattern());
   $('pattern-summary').hidden = !summary;
   $('pattern-summary').innerHTML = summary
-    ? `<strong>${escape(summary.title)}</strong><span>${escape(summary.detail)}</span>`
+    ? `<strong>${escape(summary.title)}</strong><span>${escape(t.frets)} ${currentPattern().lo}–${currentPattern().hi}</span><span>${escape(summary.detail)}</span>`
     : '';
   renderBoard(model);
   renderBackingTracks();
+  refreshPractice(state.lang);
   $('degrees-hint').hidden = s.labels !== 'degrees';
 }
 function changeRange(id) {
@@ -352,8 +401,18 @@ $('board').addEventListener('keydown', (event) => {
   event.preventDefault();
   if (!event.repeat) togglePattern(marker.dataset.pattern);
 });
+let boardWidth;
 new ResizeObserver(() => {
   const board = $('board');
+  if (
+    boardWidth &&
+    boardWidth !== board.clientWidth &&
+    currentPattern() &&
+    board.scrollWidth > board.clientWidth
+  ) {
+    revealPattern();
+  }
+  boardWidth = board.clientWidth;
   $('scroll-hint').hidden = board.scrollWidth <= board.clientWidth;
 }).observe($('board'));
 function renderTuningLabels() {
@@ -363,7 +422,12 @@ function renderTuningLabels() {
     .forEach((row, i) => {
       const number = state.strings - i;
       const end = i === 0 ? t.lowest : i === state.strings - 1 ? t.highest : '';
-      row.querySelector('label > span').textContent = `${t.string} ${number}`;
+      row.querySelector('label > span').textContent = positionLabel(
+        state.lang,
+        t,
+        'string',
+        number,
+      );
       row.querySelector('small').textContent = end;
       for (const button of row.querySelectorAll('button')) {
         const action = button.dataset.tuningStep === '-1' ? t.lowerString : t.raiseString;
@@ -423,6 +487,7 @@ function exportOptions(card) {
 
 function renderExport({ resetStatus = true } = {}) {
   if (!exporting && resetStatus) $('export-status').textContent = '';
+  $('export-progress').hidden = !exporting;
   const s = selection(exporting?.snapshot ?? state);
   const t = copy[state.lang];
   const root = rootName(s);
@@ -438,11 +503,10 @@ function renderExport({ resetStatus = true } = {}) {
   const paper = $('export-paper');
   paper.disabled = Boolean(exporting);
   paper.querySelector(`input[value="${paperSize}"]`).checked = true;
-  const unit = (term) => (state.lang === 'de' ? term : term.toLowerCase());
   $('export-setup').textContent = [
-    `${t[s.instrument]} (${s.strings} ${unit(t.strings)})`,
+    `${t[s.instrument]} (${countLabel(s.lang, t, 'strings', s.strings)})`,
     tuningSummary(s),
-    `${s.frets} ${unit(t.frets)}`,
+    `${countLabel(s.lang, t, 'frets', s.frets)}`,
     t[s.hand],
     t[s.labels],
     LANGUAGES[s.lang].label,
@@ -454,11 +518,11 @@ function renderExport({ resetStatus = true } = {}) {
     if (card.hidden) continue;
     const { count, pages } = exportPreview(s, exportOptions(card));
     card.querySelector('.export-title').textContent = titles[choice];
-    const pageCount = `${pages} ${pages === 1 ? t.page : t.pages}`;
+    const pageCount = countLabel(s.lang, t, 'pages', pages);
     const detail =
       choice === 'selected'
         ? pattern && `${t.pattern} ${pattern.number}`
-        : `${count} ${count === 1 ? t.scaleMap : t.scaleMaps}`;
+        : countLabel(s.lang, t, 'scaleMaps', count);
     card.querySelector('.export-estimate').textContent = [detail, pageCount]
       .filter(Boolean)
       .join(' · ');
@@ -473,6 +537,7 @@ function render() {
     s = selection(state);
   if (renderedLanguage !== state.lang) {
     syncExplorerPage(state.lang);
+    updateOffline(state.lang);
     renderedLanguage = state.lang;
   }
   document.querySelectorAll('[data-i18n]').forEach((el) => {
@@ -594,7 +659,7 @@ function shiftTuningPitch(field, step) {
   field.value = midiName(midi, preference);
   updateTuningPitch(field);
   $('tuning-step-status').textContent =
-    `${copy[state.lang].string} ${field.dataset.stringPitch}, ${field.value}`;
+    `${positionLabel(state.lang, copy[state.lang], 'string', field.dataset.stringPitch)}, ${field.value}`;
 }
 function applyTuning() {
   const fields = [...$('tuning-fields').querySelectorAll('input')];
@@ -634,8 +699,8 @@ function renderNoteReadout(note) {
       : selection(state).scaleData.family === 'arpeggio'
         ? t.outsideChord
         : t.outsideScale,
-    `${t.string.toLowerCase()} ${note.string}`,
-    `${t.fret.toLowerCase()} ${note.fret}`,
+    positionLabel(state.lang, t, 'string', note.string).toLowerCase(),
+    positionLabel(state.lang, t, 'fret', note.fret).toLowerCase(),
   ];
   if (!note.visible) details.push(t.noteOutsideRange);
   $('note-readout-text').textContent = details.join(' · ');
@@ -652,7 +717,7 @@ function inspectNote(point, reveal = false) {
       // A staff choice can be many frets away. Scroll just the neck, leaving
       // the page and keyboard focus on the music.
       const fret = button.getBoundingClientRect();
-      const bounds = board.getBoundingClientRect();
+      const bounds = fretViewport(board);
       board.scrollLeft +=
         Math.min(0, fret.left - bounds.left - 8) ||
         Math.max(0, fret.right - bounds.right + 8);
@@ -685,6 +750,7 @@ function stopNoteAudio() {
   suspendWhenIdle(instrumentAudio?.context);
   highlightSoundingNote(null);
 }
+
 async function soundNote(midi) {
   const repeated = midi === soundingMidi;
   stopNoteAudio();
@@ -814,7 +880,8 @@ $('custom-tuning').addEventListener('keydown', (event) => {
 });
 $('scale-results').addEventListener('click', (event) => {
   const button = event.target.closest('[data-scale]');
-  if (button) update({ scale: button.dataset.scale });
+  if (button && !explorerTools.chooseResult(button.dataset.scale))
+    update({ scale: button.dataset.scale });
 });
 $('scale-results').addEventListener('keydown', (event) => {
   const buttons = [...$('scale-results').querySelectorAll('[data-scale]')],
@@ -867,7 +934,13 @@ async function ensurePdf() {
 }
 async function downloadAtlas(card) {
   if (exporting) {
-    if (exporting.card === card) exporting.controller.abort();
+    if (exporting.card === card) {
+      exporting.controller.abort();
+      // Shared scripts may still be loading. Release the controls immediately.
+      exporting = null;
+      $('export-status').textContent = copy[state.lang].cancelled;
+      renderExport({ resetStatus: false });
+    }
     return;
   }
   const snapshot = { ...state, range };
@@ -875,16 +948,22 @@ async function downloadAtlas(card) {
   const exportPaper = paperSize;
   const controller = new AbortController();
   exporting = { card, controller, snapshot, pattern: currentPattern() };
+  const progress = $('export-progress');
+  progress.removeAttribute('value');
   renderExport();
-  $('export-status').textContent = copy[state.lang].exporting;
+  $('export-status').textContent = practiceCopy[state.lang].loading;
   try {
     const [{ createAtlas }] = await Promise.all([import('./pdf.mjs'), ensurePdf()]);
     controller.signal.throwIfAborted();
+    $('export-status').textContent = copy[state.lang].exporting;
     const bytes = await createAtlas(snapshot, {
       ...options,
       paperSize: exportPaper,
       signal: controller.signal,
       progress: (n, total) => {
+        if (controller.signal.aborted) return;
+        progress.max = total;
+        progress.value = n;
         $('export-status').textContent =
           `${copy[state.lang].exporting} · ${n} / ${total}`;
       },
@@ -906,13 +985,13 @@ async function downloadAtlas(card) {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     $('export-status').textContent = copy[state.lang].ready;
   } catch (error) {
-    $('export-status').textContent =
-      error.name === 'AbortError'
-        ? copy[state.lang].cancelled
-        : copy[state.lang].exportFailed;
+    if (!controller.signal.aborted)
+      $('export-status').textContent = copy[state.lang].exportFailed;
   } finally {
-    exporting = null;
-    renderExport({ resetStatus: false });
+    if (exporting?.controller === controller) {
+      exporting = null;
+      renderExport({ resetStatus: false });
+    }
   }
 }
 $('export-paper').addEventListener('change', (event) => {

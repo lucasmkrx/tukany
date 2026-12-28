@@ -166,12 +166,32 @@ export function createDropdowns() {
       close();
       return;
     }
-    const width = Math.min(viewport.width - 2 * gap, Math.max(208, rect.width));
-    popup.style.width = `${width}px`;
+    const languages = active.trigger.id === 'language-trigger';
+    const maxWidth = viewport.width - 2 * gap;
+    let width = Math.max(208, rect.width);
+    if (languages) {
+      // Keep the names in reading order down each column on short screens.
+      const count = list.childElementCount;
+      const frame = popup.offsetHeight - list.clientHeight;
+      const fullHeight = viewport.height - 2 * gap - frame;
+      const room =
+        Math.max(rect.top - viewport.top, viewport.bottom - rect.bottom) -
+        2 * gap -
+        frame;
+      const columnWidth = 232;
+      const maxColumns = Math.max(1, Math.floor(maxWidth / columnWidth));
+      const rowsAtPreferredSize = Math.max(1, Math.floor(room / 40));
+      const columns = Math.min(maxColumns, Math.ceil(count / rowsAtPreferredSize));
+      const rows = Math.ceil(count / columns);
+      const height = room >= rows * 32 ? room : fullHeight;
+      list.style.setProperty('--language-rows', rows);
+      list.style.setProperty('--language-row-height', `${Math.floor(height / rows)}px`);
+      width = columnWidth * columns;
+    }
+    popup.style.width = `${Math.min(maxWidth, width)}px`;
     const height = list.scrollHeight + popup.offsetHeight - list.clientHeight;
-    // Keep every style visible together, even if the menu has to overlap
-    // the trigger on a short screen. Longer catalogs scroll as usual.
-    if (active.trigger.id === 'backing-style-trigger')
+    // The menus can overlap their trigger when the screen is very short.
+    if (languages || active.trigger.id === 'backing-style-trigger')
       placeDropdown(popup, rect, height, viewport, false, height);
     else placeDropdown(popup, rect, Math.min(304, height), viewport);
   }

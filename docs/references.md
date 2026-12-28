@@ -178,22 +178,29 @@ the tonic spelling selected in the explorer.
   covers accessible names and the pressed state of toggle buttons.
 - [W3C non-text contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)
   covers visual cues for controls and their states.
+- The [W3C disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+  explains how the scale picker and backing band expose their expanded state.
+- [MDN on clipboard writes](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText)
+  describes the conditions under which automatic copying can fail. The share
+  control also offers a selectable URL.
+- [Web Audio best practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices)
+  and [scheduled playback](https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode/start)
+  inform the user-initiated playback and timing of individual notes and the backing band.
+- [MDN on service workers](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers)
+  and [the service worker lifecycle](https://web.dev/articles/service-worker-lifecycle)
+  explain installation, activation and offline requests across releases.
 
 ## Regional languages and musical terminology
 
-The interface, reference tables and PDF guides use American English (`en-US`),
-Brazilian Portuguese (`pt-BR`), Spanish from Spain (`es-ES`), Italian
-(`it-IT`), French (`fr-FR`), and German (`de-DE`). The English edition lives at
-the root, with short language paths for the other five editions. Shared links
-also accept `lang` with a short code or a regional tag. Regional language values
-normalize to the same editions in shared links and saved preferences.
+The interface, reference tables and PDF guides share [11 language editions](discovery.md#language-editions).
+English lives at the root. Each other edition uses a short language path, such
+as `/zh/` for Simplified Chinese. Shared links also accept `lang` with a short
+code or a regional tag. For example, `ja` and `ja-JP` both select Japanese.
 Earlier `es-419` links and preferences open the Spanish edition for Spain.
-[Public language editions](discovery.md#language-editions)
 
 The terminology review covers the interface, all 67 named scales and arpeggios,
 all collection families, tuning labels, and generated PDF instructions. It
-preserves each collection's intervals and stable identifier. Players can generate
-a chart or guide in any of the six languages for their instrument and tuning.
+preserves each collection's intervals and stable identifier across languages.
 
 - Language tags pair the language with its region when identifying a regional edition.
   [W3C language-tag guidance](https://www.w3.org/International/articles/language-tags/).
@@ -208,6 +215,16 @@ a chart or guide in any of the six languages for their instrument and tuning.
   [Ministerio de Educación, Formación Profesional y Deportes](https://educagob.educacionfpydeportes.gob.es/curriculo/curriculo-lomloe/menu-curriculos-basicos/ed-secundaria-obligatoria/materias/musica/criterios-eval-primer-tercer-curso.html).
 - [INBAL harmony study guide](https://sgeia.inba.gob.mx/archivos/escuelas/musica/2024/esm_guia-armonia-sup-1_2024.pdf)
   supports the distinction between a tonal tonic and a chord's fundamental.
+- [Sonicware's Japanese scale table](https://www.sonicware.co.jp/DL/Lofi-12XT/DOC/Lofi-12XT_v1_5_manual_rev5_jp.pdf#page=38)
+  pairs Hirajoshi, In sen, Iwato and Kumoi with their Japanese names and pitches.
+- The [Guangdong music exam guide](https://eea.gd.gov.cn/attachment/0/563/563048/4512755.pdf#page=9)
+  gives Simplified Chinese names for the Dorian, Phrygian and Mixolydian modes.
+- [Ableton's Korean lesson on modes](https://learningmusic.ableton.com/ko/advanced-topics/modes.html)
+  identifies the seven modes of the major scale.
+- [Pengenalan Solfegio](https://lppm.uhn.ac.id/wp-content/uploads/2020/11/solfegio-full.pdf#page=9)
+  uses `lebih` for augmented intervals and `kurang` for diminished intervals in Indonesian.
+- [N. A. Berger's harmony textbook](https://library.conservatory.ru/fulltext/Berger/Berger_Garmoniya.pdf#page=68)
+  explains how Russian seventh-chord names describe both the seventh and the underlying triad.
 - [Sumarsam's introduction to Javanese gamelan](https://sumarsam.faculty.wesleyan.edu/files/2023/01/1_Introduction_to_Javanese_Gamelan.pdf)
   explains pelog tuning and five-note subsets. The app explicitly labels its
   pentatonic collection as an approximation in twelve-tone equal temperament.

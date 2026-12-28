@@ -15,8 +15,8 @@ These are proposed checks and experiments for future releases.
   a left-handed bass route, a seven-string guitar position and a tuning that
   needs the TAB exercise. Check that players can identify the root, find the
   starting fret and follow the exercise without the screen.
-- After a release, follow the [discovery checks](discovery.md) across all six
-  languages. Review the questions that bring players to each chart. When
+- After a release, follow the [discovery checks](discovery.md) in each
+  language. Review the questions that bring players to each chart. When
   players repeatedly need a missing detail, add a worked example and a
   practice link, then check the translated versions.
 - Broaden physical-device checks beyond the automated Chromium, Firefox, and WebKit
@@ -27,8 +27,6 @@ These are proposed checks and experiments for future releases.
 
 ## Possible extensions
 
-- Add reviewed contextual explanations and chord-tone practice workflows without
-  implying that a root/scale label alone determines what fits a backing track.
 - Have players compare the backing styles and individual fretboard sounds on
   phone speakers, headphones and external speakers. Measure the delay from the
   first press of Play to the first audible beat on mobile connections.

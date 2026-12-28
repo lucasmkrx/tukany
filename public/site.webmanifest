@@ -3,7 +3,7 @@
   "name": "Tukany",
   "short_name": "Tukany",
   "lang": "en-US",
-  "description": "Explore guitar and bass scales, practice with backing tracks and download a fretboard chart or a PDF guide in all 12 keys.",
+  "description": "Explore guitar and bass scales offline, practice with saved backing sounds and print charts in all 12 keys.",
   "categories": ["education", "music"],
   "start_url": "./",
   "scope": "./",

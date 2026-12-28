@@ -59,8 +59,14 @@ node --test tests/staff.test.mjs tests/staff-key.test.mjs tests/practice-exercis
 npm run test:browser -- tests/e2e/staff.spec.mjs tests/e2e/staff-patterns.spec.mjs
 ```
 
+For practice links, scale search, accessibility, band controls and offline use, run
+
+```sh
+npm run test:browser -- tests/e2e/practice-tools.spec.mjs tests/e2e/explorer-tools.spec.mjs tests/e2e/accessibility.spec.mjs tests/e2e/band-settings.spec.mjs tests/e2e/offline.spec.mjs
+```
+
 The [practice fixture](../tests/e2e/practice-test.mjs) sets the browser’s
-Data Saver flag to limit background sound downloads. The dedicated loading
+Data Saver flag to defer sound requests until playback. The dedicated loading
 tests exercise the normal download path. For manual checks, use a fresh
 browser profile and inspect the network panel.
 
@@ -81,7 +87,7 @@ browser profile and inspect the network panel.
 | Fretboard keyboard navigation | One tab stop, directional movement for both hands, and localized note labels                                                                          | [board-navigation.test.mjs](../tests/board-navigation.test.mjs)                                    |
 | Scale patterns                | Exact string/fret membership, reference fixtures, main-scale coverage, complete routes, tuning restrictions, and honest map fallback                  | [patterns.test.mjs](../tests/patterns.test.mjs)                                                    |
 | Pattern range markers         | Shared bracket rows, overlap handling, mirrored fret alignment, localized labels, and bounded hit areas                                               | [pattern-ranges.test.mjs](../tests/pattern-ranges.test.mjs)                                        |
-| Interval names                | Written intervals have localized names in all six languages                                                                                           | [intervals.test.mjs](../tests/intervals.test.mjs)                                                  |
+| Interval names                | Written intervals have localized names in every language                                                                                              | [intervals.test.mjs](../tests/intervals.test.mjs)                                                  |
 | Staff notation                | Check written octaves, key signatures, inline accidentals and ledger lines.                                                                           | [Notation](../tests/staff.test.mjs), [Keys](../tests/staff-key.test.mjs)                           |
 | Interactive staff             | Check keyboard and pointer selection, pitch synchronization and pattern highlighting across the full staff.                                           | [Staff](../tests/e2e/staff.spec.mjs), [Patterns](../tests/e2e/staff-patterns.spec.mjs)             |
 | Printed exercises             | Compare string and fret choices, bass routes and repeated pitches for both hands.                                                                     | [Passages](../tests/practice-exercise.test.mjs)                                                    |
@@ -114,6 +120,32 @@ and backing band sound still requires listening.
 Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
 [the preview](http://127.0.0.1:4173/) and run the checks for the affected areas.
 
+### Practice on a phone
+
+The [axe checks](../tests/e2e/accessibility.spec.mjs) cover the light explorer,
+dark search results and the Favorites dialog.
+Complete the following checks on physical devices. See Playwright’s guidance on
+[automated accessibility checks](https://playwright.dev/docs/accessibility-testing)
+and [device emulation](https://playwright.dev/docs/emulation).
+
+- On iOS with VoiceOver and Android with TalkBack, find Dorian by name and
+  formula. Listen for the scale name, its degree formula and the selected state.
+  Close the search keyboard. Confirm the selected scale remains visible.
+- Play a formula note and find it on the fretboard and staff. Repeat with a
+  left-handed bass pattern. Confirm the staff stays readable.
+- Set a style and tempo. Save the setup, reopen it from Favorites and verify that playback is stopped.
+  Test link copying in another browser profile and with clipboard access blocked.
+- Open **Offline practice**, wait for the ready message and export a PDF once.
+  Use the browser’s install option if available. After saving the sounds, close
+  all tabs, enable airplane mode and reopen Tukany. Try the chart, band, staff,
+  a second PDF and a reference table. Test an upgrade with an older tab open,
+  then close all tabs and verify the new version offline.
+
+The [offline tests](../tests/e2e/offline.spec.mjs) use a temporary loopback
+server to switch build revisions while the first tab is still open. They
+exercise installation, the update prompt, activation and an offline restart
+without changing the files used by the other tests.
+
 ### Setup, navigation and appearance
 
 - Open and dismiss the instrument dropdown at desktop and phone widths. Check that
@@ -131,7 +163,7 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
   that **Cancel edit** restores the instrument settings. Apply a tuning and reopen
   its practice link to verify the pitches.
 - Check that the instrument and handedness choices are visible on phones in all
-  six languages. Select Guitar, Bass, Right-handed, and Left-handed by pointer
+  11 languages. Select Guitar, Bass, Right-handed, and Left-handed by pointer
   and by keyboard. Tap and drag each switch. Check that the filled pill and checkmark move to the selected
   label in both themes and that keyboard focus is visible. Select the numeric string and fret
   counts, then confirm the tuning picker shows the matching open pitches. Changing handedness
@@ -140,7 +172,7 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
   switch to bass, and reload. Confirm the bass stays left-handed. Choose Right-handed
   on bass and switch back to guitar. Confirm the guitar is right-handed. Open a
   shared link with an explicit orientation and verify the diagram matches it.
-- Choose a root note, browse scale families in all six languages, and select a
+- Choose a root note, browse scale families in every language, and select a
   scale or arpeggio with the pointer or keyboard. Browsing retains the selection.
   Choosing a result updates the fretboard heading, checkmark, and formula degrees.
   After selection, check that keyboard focus stays on the chosen result. Arrow
@@ -261,18 +293,18 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
 - Switch back to Pocket and check its previous tempo. Choose a different
   intensity, try the other six styles and return to Funk. Confirm that Pocket,
   its tempo and the selected intensity return. Check the groove and intensity
-  labels at phone width in all six languages.
+  labels at phone width in every language.
 - Switch to bass and check that the bass line drops out. Switch back to guitar
   and check that it returns. Change the root and scale, then open a custom
   formula. Check that the progression follows the selection and the player
   works in a translated edition. Verify that the sound files come from Tukany.
 - In a fresh browser profile, open the explorer and watch the network panel.
-  WAV requests should begin as soon as the explorer initializes. Check that
-  the page stays silent and the fretboard responds. Switch from Blues to
-  Rock before pressing **Play** and check that the electric guitar samples
-  get priority. Start playback while the rest of the library downloads.
-  Switch styles again and verify that the band keeps playing.
-- Let the library finish downloading. With browser storage enabled, reload
+  Play individual notes and collapse the band. Expect zero WAV requests.
+  Hover over **Play** or focus a playback control. Check that only the
+  opening sounds of the selected chart load and the page stays silent.
+  Start playback, switch styles and verify that the band keeps playing.
+- Under **Offline practice**, choose **Save all backing sounds**. Cancel
+  partway through, then resume. Once the download has finished, reload
   the page and switch styles. Check that cached sounds play without another
   network transfer. Clear site data and repeat with Data Saver enabled in a
   browser that reports the setting. Choose C major and Rock. Requests should
@@ -296,18 +328,24 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
   preview, structured data and corresponding Markdown file.
 - Enable JavaScript and open [the French download question](http://127.0.0.1:4173/fr/#answer-downloads).
   Check that the matching answer opens. Switch languages and check the
-  title, canonical URL, social preview and Markdown link for the new edition.
+  address, title, canonical URL, social preview, Markdown and directory
+  links for the new edition. Reload the page and confirm it retains the
+  same language and practice setup.
 - Follow the sitemap address in `robots.txt`. During local checks, open
   [the built sitemap](http://127.0.0.1:4173/sitemap.xml) and resolve its
   paths against the local server. Confirm that each page points back to
   the others in its language group. Verify the [directory](http://127.0.0.1:4173/llms.txt)
   and [catalog](http://127.0.0.1:4173/llms-full.txt) match the published
   feature names, scales and tuning pitches.
-- After deployment, check the HTTPS responses on the production host.
+- Run `npm run check:discovery` while the local preview is running. After
+  publishing that build, run `npm run check:discovery -- https://tukany.com/`
+  to compare all language editions over HTTPS with the same `dist/` files.
   Use the [discovery guide](discovery.md) to verify coverage and review
   sitemap submissions. Local tests cannot confirm indexing or citations.
 - On a narrow screen, start at the nut in both orientations and scroll to the
-  last fret. Save a bass setup and a selected pattern. Reopen the bare URL,
+  last fret. Check that the open-string names stay pinned. Select a fingering
+  and check that its notes come into view. Save a bass setup with a selected
+  pattern and reopen the bare URL,
   then `/fr/` and the older `/?lang=fr`, and confirm all three resume that setup.
   Open `?key=F&scale=minor-blues&hand=left` and check for a left-handed six-string
   guitar in standard tuning, English labels, and the full fretboard. Open a
@@ -315,6 +353,12 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
   check that the compact URL reopens the same selection on a second device.
 
 ### Printable charts and guides
+
+- Export the Japanese, Simplified Chinese and Korean catalogs in F♯.
+  Read the cover, index, instructions and first diagram in a PDF reader.
+  Check the musical symbols and both font weights. Compare the printed
+  text with the on-screen scale names. Missing glyphs can still appear
+  in extracted text even when a reader fails to draw them.
 
 - Open [C major with Pattern 1 selected](http://127.0.0.1:4173/?key=C&pattern=caged-major-1#pdf-export).
   Enable **Show other notes**. Download the practice chart, transposition

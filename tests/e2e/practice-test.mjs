@@ -3,8 +3,8 @@
 import { test as base } from '@playwright/test';
 export { expect } from '@playwright/test';
 
-// Keep isolated practice tests from downloading the full sound library in
-// every new browser context. Background download tests use Playwright directly.
+// Defer sample preparation until Play in isolated practice tests.
+// Tests for preloading on focus or hover use Playwright directly.
 export const test = base.extend({
   context: async ({ context }, use) => {
     await context.addInitScript(() => {

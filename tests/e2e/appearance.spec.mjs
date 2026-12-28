@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { test, expect } from './practice-test.mjs';
+import { SCALES } from '../../src/catalog.mjs';
+import { copy } from '../../src/i18n.mjs';
+import { LANGUAGES } from '../../src/locales.mjs';
 
 const url = (changes = {}) =>
   `/?${new URLSearchParams({
@@ -25,7 +28,7 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));
 
-test('the coffee button follows all six languages and fits with the header controls', async ({
+test('the coffee button follows every language and fits with the header controls', async ({
   page,
 }) => {
   await page.goto(url());
@@ -36,21 +39,16 @@ test('the coffee button follows all six languages and fits with the header contr
   await expect(coffee).toHaveCSS('border-radius', '9px');
   const coffeePage = 'https://buymeacoffee.com/lucasmkrx?l=';
   await expect(coffee).toHaveAttribute('href', `${coffeePage}en`);
-  for (const [option, label, destination] of [
-    ['Español', 'Invítame a un café', 'es'],
-    ['Português', 'Me pague um café', 'en'],
-    ['Italiano', 'Offrimi un caffè', 'it'],
-    ['Français', 'Offrez-moi un café', 'fr'],
-    ['English', 'Buy me a coffee', 'en'],
-    ['Deutsch', 'Kaffee spendieren', 'de'],
-  ]) {
+  for (const [lang, { label: option }] of Object.entries(LANGUAGES)) {
+    const label = copy[lang].buyMeACoffee;
+    const destination = lang === 'pt' ? 'en' : lang;
     await language.click();
     await page.getByRole('option', { name: option, exact: true }).click();
     await expect(coffee).toHaveText(label);
     await expect(coffee).toHaveAccessibleName(label);
     await expect(coffee).toHaveAttribute('href', `${coffeePage}${destination}`);
     await page.evaluate(() => document.fonts.ready);
-    for (const width of [320, 401, 441, 560, 667, 1280]) {
+    for (const width of [320, 401, 441, 560, 667, 721, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       const controls = await page
         .locator('#theme-toggle, #language-trigger, .coffee-link')
@@ -66,10 +64,12 @@ test('the coffee button follows all six languages and fits with the header contr
       expect(selector.right).toBeLessThan(button.left);
       expect(button.right).toBeLessThanOrEqual(width);
       const brand = await page.locator('.masthead .brand').boundingBox();
+      expect(brand.x + brand.width).toBeLessThan(theme.left);
       if (width <= 720) {
-        expect(brand.x + brand.width).toBeLessThan(theme.left);
         await expect(coffee.locator('span')).toBeHidden();
       } else {
+        const languageBounds = await language.locator('span').boundingBox();
+        expect(languageBounds.x + languageBounds.width).toBeLessThan(selector.right);
         const labelBounds = await coffee.locator('span').boundingBox();
         expect(labelBounds.x + labelBounds.width).toBeLessThan(button.right);
       }
@@ -79,8 +79,14 @@ test('the coffee button follows all six languages and fits with the header contr
       }
     }
   }
+  const selected = await page.locator('#language').inputValue();
   await page.reload();
-  await expect(coffee).toHaveAttribute('href', `${coffeePage}de`);
+  await expect(page.locator('#language')).toHaveValue(selected);
+  await expect(coffee).toHaveText(copy[selected].buyMeACoffee);
+  await expect(coffee).toHaveAttribute(
+    'href',
+    `${coffeePage}${selected === 'pt' ? 'en' : selected}`,
+  );
 });
 
 test('footer links fit at phone width and the top link returns to the header', async ({
@@ -98,7 +104,8 @@ test('footer links fit at phone width and the top link returns to the header', a
     const bounds = await link.boundingBox();
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
-    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    // Firefox can report 43.999755859375 for a 44px link far down the page.
+    expect(Number(bounds.height.toFixed(3))).toBeGreaterThanOrEqual(44);
   }
   expect((await source.boundingBox()).y).toBeLessThan((await credits.boundingBox()).y);
   await top.click();
@@ -220,6 +227,40 @@ async function expectSwitchLabelsCentered(page) {
   for (const offset of offsets) expect(offset).toBeCloseTo(0, 0);
 }
 
+test('all languages stay visible without scrolling when the open menu resizes', async ({
+  page,
+}) => {
+  await page.goto(url());
+  await page.locator('#language-trigger').click();
+  const list = page.getByRole('listbox');
+  const options = list.getByRole('option');
+  const languages = Object.keys(LANGUAGES);
+  await expect(options).toHaveCount(languages.length);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [
+    [1280, 800],
+    [320, 568],
+    [667, 320],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(list).toBeInViewport({ ratio: 0.99 });
+    await expect
+      .poll(() =>
+        list.evaluate(
+          (box) =>
+            box.scrollHeight <= box.clientHeight + 1 &&
+            box.scrollWidth <= box.clientWidth + 1,
+        ),
+      )
+      .toBe(true);
+    for (const option of await options.all())
+      await expect(option).toBeInViewport({ ratio: 0.99 });
+  }
+  await options.last().click();
+  await expect(page.locator('#language')).toHaveValue(languages.at(-1));
+  await expect(list).toBeHidden();
+});
+
 test('settings open the same listbox and apply localized keyboard and pointer choices', async ({
   page,
 }) => {
@@ -260,16 +301,21 @@ test('settings open the same listbox and apply localized keyboard and pointer ch
   }
   await expectFlag(language, 'us');
   await language.click();
-  for (const [label, country] of [
-    ['English', 'us'],
-    ['Português', 'br'],
-    ['Español', 'es'],
-    ['Italiano', 'it'],
-    ['Français', 'fr'],
-    ['Deutsch', 'de'],
-  ]) {
-    await expectFlag(list.getByRole('option', { name: label, exact: true }), country);
+  const options = list.getByRole('option');
+  await expect(options).toHaveCount(Object.keys(LANGUAGES).length);
+  for (const { label, tag } of Object.values(LANGUAGES)) {
+    const option = list.getByRole('option', { name: label, exact: true });
+    await expect(option).toHaveAttribute('lang', tag);
+    await expectFlag(option, tag.split('-')[1].toLowerCase());
   }
+  await page.evaluate(() => document.fonts.ready);
+  expect(
+    await options.evaluateAll((items) =>
+      items
+        .filter((item) => item.scrollWidth > item.clientWidth + 1)
+        .map((item) => item.textContent),
+    ),
+  ).toEqual([]);
   await list.getByRole('option', { name: 'Português', exact: true }).click();
   await expectFlag(language, 'br');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
@@ -290,21 +336,23 @@ test('settings open the same listbox and apply localized keyboard and pointer ch
   await expect(language).toBeFocused();
   await expectFlag(language, 'es');
   await expect(page.locator('html')).toHaveAttribute('lang', 'es-ES');
-  for (const [name, code, tag, catalog, download] of [
-    ['Italiano', 'it', 'it-IT', 'Catalogo completo', 'Scarica PDF'],
-    ['Français', 'fr', 'fr-FR', 'Catalogue complet', 'Télécharger le PDF'],
-    ['Deutsch', 'de', 'de-DE', 'Gesamter Katalog', 'PDF herunterladen'],
-  ]) {
+  for (const code of ['it', 'fr', 'de', 'ja', 'zh', 'ko', 'id', 'ru']) {
+    const { label: name, tag } = LANGUAGES[code];
     await language.click();
     await list.getByRole('option', { name, exact: true }).click();
-    await expectFlag(language, code);
+    await expectFlag(language, tag.split('-')[1].toLowerCase());
     await expect(language).toContainText(name);
+    await expect(page.locator('#backing-style option[value="blues"]')).toHaveText(
+      copy[code].styleBlues,
+    );
+    await expect(page.locator('#backing-style-trigger')).toHaveText(copy[code].styleRock);
     await expect(page.locator('html')).toHaveAttribute('lang', tag);
-    expect(new URL(page.url()).searchParams.get('lang')).toBe(code);
+    expect(new URL(page.url()).pathname).toBe('/' + code + '/');
+    expect(new URL(page.url()).searchParams.has('lang')).toBe(false);
     const exportButton = page.locator('[data-export="catalog"]');
     await expect(exportButton).toBeEnabled();
-    await expect(exportButton).toContainText(catalog);
-    await expect(exportButton).toContainText(download);
+    await expect(exportButton).toContainText(copy[code].catalogScope);
+    await expect(exportButton).toContainText(copy[code].pdf);
   }
 });
 
@@ -531,14 +579,11 @@ test('an explicit theme survives music and language changes with localized contr
   await page.goto(url());
   const toggle = page.locator('#theme-toggle');
   await toggle.click();
-  for (const [lang, label] of [
-    ['en', 'Theme: Dark. Switch to Light.'],
-    ['pt', 'Tema: Escuro. Mudar para Claro.'],
-    ['es', 'Tema: Oscuro. Cambiar a Claro.'],
-    ['it', 'Tema scuro. Passa al tema chiaro.'],
-    ['fr', 'Thème actuel : sombre. Passer au thème clair.'],
-    ['de', 'Darstellung: Dunkel. Zu „Hell“ wechseln.'],
-  ]) {
+  for (const lang of Object.keys(LANGUAGES)) {
+    const { themeLabel, themeModes } = copy[lang];
+    const label = themeLabel
+      .replace('{current}', themeModes.dark)
+      .replace('{next}', themeModes.light);
     await page.locator('#language').selectOption(lang);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(toggle).toHaveAccessibleName(label);
@@ -625,6 +670,11 @@ test('dark appearance keeps controls contained and preserves mirrored pattern ge
     { width: 320, lang: 'de', hand: 'right' },
     { width: 390, lang: 'fr', hand: 'left' },
     { width: 390, lang: 'it', hand: 'right' },
+    { width: 320, lang: 'ja', hand: 'left' },
+    { width: 390, lang: 'zh', hand: 'right' },
+    { width: 320, lang: 'ko', hand: 'right' },
+    { width: 320, lang: 'id', hand: 'left' },
+    { width: 320, lang: 'ru', hand: 'right' },
   ]) {
     await page.setViewportSize({ width: state.width, height: 900 });
     await page.goto(url({ lang: state.lang, hand: state.hand }));
@@ -739,6 +789,11 @@ test('scale names, formulas, and selection marks fit on desktop and phones', asy
   for (const [width, lang, columns] of [
     [1360, 'en', 2],
     [320, 'es', 1],
+    [320, 'ja', 1],
+    [320, 'zh', 1],
+    [320, 'ko', 1],
+    [320, 'id', 1],
+    [320, 'ru', 1],
   ]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(url({ lang, scale: 'chromatic' }));
@@ -764,7 +819,7 @@ test('scale names, formulas, and selection marks fit on desktop and phones', asy
     await expect(results).toHaveCSS('border-top-width', '0px');
     await expect(rows.first()).toHaveCSS('text-align', /^(start|left)$/);
     await expect(selected).toHaveAccessibleName(
-      lang === 'en' ? 'Chromatic' : 'Cromática',
+      SCALES.find(({ id }) => id === 'chromatic').name[lang],
     );
     const choices = await sizes(rows);
     expect(choices.length).toBeGreaterThan(1);
@@ -791,7 +846,12 @@ test('scale names, formulas, and selection marks fit on desktop and phones', asy
     if (width === 320) expect(new Set(toneSizes.map((tone) => tone.x)).size).toBe(4);
     const formula = await tones.allTextContents();
     const degrees = await tones.locator('.formula-degree').allTextContents();
-    await expect(selected.locator('.scale-choice-formula')).toHaveText(degrees.join(' '));
+    await expect(
+      results.locator('[aria-pressed="true"] + .scale-choice-formula'),
+    ).toHaveText(degrees.join(' '));
+    await expect(selected).toHaveAccessibleDescription(
+      new RegExp('^' + degrees.join(' ')),
+    );
     await page
       .locator('#labels label')
       .filter({ has: page.locator('[value="degrees"]') })

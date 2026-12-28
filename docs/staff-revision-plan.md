@@ -155,8 +155,8 @@ success thresholds below still need testing with guitarists and bassists.
 - Keep the chosen coordinate separate from the sounding pitch and the band's
   chord root. Revalidate it when the setup changes. Preserve it across theme
   changes and mirroring. Use the same note details for the visible readout
-  and accessible description. Put each new label in [the six language editions](../src/i18n.mjs),
-  including the separate French, German and Italian files.
+  and accessible description. Add each new label to [every language edition](../src/i18n.mjs),
+  including the separate translation files.
 - Use a persistent underline in the selected column, a separate keyboard focus
   outline and a brief pluck indicator. Keep the band's solid or dashed root
   oval and its text label. A pluck on a held root must still be perceptible.
@@ -265,7 +265,7 @@ outline. Keep checks for correct pitch, independent sound decay and key spelling
 | Band playing, stopped or changing chords                                                | Pluck and band states clear independently. No extra cue becomes a button. Focus, manual scrolling and selected position survive bar changes.          |
 
 Run [the existing suites](testing.md) plus these cases. Cover 320, 390, 720,
-860 and 1280 px, 200% zoom, both themes, both hands, all six languages and
+860 and 1280 px, 200% zoom, both themes, both hands, all supported languages and
 reduced motion. Verify one Tab stop into the notes, arrows and Home/End for
 silent inspection, Enter/Space or tap for one pluck, and Tab to exit.
 Use localized spoken accidentals and octave names. Check VoiceOver on iOS and

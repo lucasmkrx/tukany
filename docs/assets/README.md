@@ -18,6 +18,8 @@ next PDF you generate.
   charts and answers to practice questions follow the downloads.
 - [Phone scale picker](mobile-picker.png) shows the Pentatonic family at
   390 × 860 CSS pixels. C major stays selected while the player browses.
+- [Favorites](practice.png) shows saved practice setups. Reopening one restores
+  the instrument, scale, pattern and band settings.
 
 ## Interactive staff
 

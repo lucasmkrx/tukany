@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { copy } from '../src/i18n.mjs';
-import { LANGUAGES } from '../src/locales.mjs';
+import { practiceCopy } from '../src/practice-ui.mjs';
+import { LANGUAGES, languageFlag } from '../src/locales.mjs';
 import {
   coffeeUrl,
   aboutMarkup,
@@ -9,7 +10,7 @@ import {
   explorerPath,
   pageAlternates,
   pageDetails,
-  siteOrigin,
+  directoryUrl,
   socialImageUrl,
 } from '../src/site.mjs';
 import { escape } from '../src/board.mjs';
@@ -51,7 +52,7 @@ export function metadata(lang, kind, groups) {
       ([key, href]) => `<link rel="alternate" hreflang="${key}" href="${href}" />`,
     ),
     `<link rel="alternate" type="text/markdown" href="${url}index.md" />`,
-    `<link rel="describedby" type="text/plain" href="${siteOrigin}/llms.txt" />`,
+    `<link rel="describedby" type="text/plain" href="${directoryUrl(lang)}" />`,
     ...otherLocales.map(
       (locale) => `<meta property="og:locale:alternate" content="${locale}" />`,
     ),
@@ -72,7 +73,13 @@ export function metadata(lang, kind, groups) {
 
 // The explorer's data-i18n attributes mark leaf text nodes, just as they do in the browser.
 export function explorerPage(template, lang = 'en') {
-  const t = copy[lang];
+  const practice = practiceCopy[lang];
+  const t = {
+    ...copy[lang],
+    ...practice,
+    collapseScale: practice.collapse + ' · ' + copy[lang].scaleSettings,
+    collapseBacking: practice.collapse + ' · ' + copy[lang].backingTracks,
+  };
   const translate = (_, tag, key) => tag + escape(t[key]);
   const themeLabel = t.themeLabel
     .replace('{current}', t.themeModes.light)
@@ -82,11 +89,22 @@ export function explorerPage(template, lang = 'en') {
       'lang="en-US" data-page-language="en"',
       `lang="${LANGUAGES[lang].tag}" data-page-language="${lang}"`,
     )
-    .replace(`<option value="${lang}" lang=`, `<option selected value="${lang}" lang=`)
+    .replace(
+      '<!-- language-options -->',
+      Object.entries(LANGUAGES)
+        .map(
+          ([code, { tag, label }]) =>
+            `<option${code === lang ? ' selected' : ''} value="${code}" lang="${tag}" data-flag="./${languageFlag(code)}">${label}</option>`,
+        )
+        .join(''),
+    )
     .replaceAll('Theme: Light. Switch to Dark.', escape(themeLabel))
     .replace(coffeeUrl('en'), coffeeUrl(lang))
-    .replace(/(<[\w-]+\b[^<>]*\bdata-i18n="([^"]+)"[^<>]*>)[^<]*(?=<\/)/g, translate)
-    .replace(/<[^<>]*\bdata-i18n-aria="([^"]+)"[^<>]*>/g, (tag, key) =>
+    .replace(
+      /(<[\w-]+\b[^<>]*\bdata-(?:i18n|practice)="([^"]+)"[^<>]*>)[^<]*(?=<\/)/g,
+      translate,
+    )
+    .replace(/<[^<>]*\bdata-(?:i18n|practice)-aria="([^"]+)"[^<>]*>/g, (tag, key) =>
       tag.replace(/aria-label="[^"]*"/, `aria-label="${escape(t[key])}"`),
     )
     .replace('<!-- page-metadata -->', metadata(lang))

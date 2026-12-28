@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { pdfFonts } from '../src/pdf.mjs';
 import { explorerPage } from './homepage.mjs';
 import { chartGroups, chartPage } from './charts.mjs';
 import { assistantDirectory, markdownPage, textCatalog } from './llms.mjs';
 import { robots, sitemap } from './sitemap.mjs';
 import { chartKinds, chartPath, explorerPath } from '../src/site.mjs';
-import { LANGUAGES } from '../src/locales.mjs';
+import { LANGUAGES, languageFlag } from '../src/locales.mjs';
 import { cp, mkdir, rm, writeFile, readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 const root = new URL('../', import.meta.url),
@@ -24,13 +25,40 @@ const modules = await Promise.all(
     .sort()
     .map(async (name) => [name, await readFile(new URL(`src/${name}`, root), 'utf8')]),
 );
-const css = await readFile(new URL('public/styles.css', root), 'utf8');
-const chartCss = await readFile(new URL('public/charts.css', root), 'utf8');
+const styles = await Promise.all(
+  (await readdir(new URL('public/', root)))
+    .filter((name) => name.endsWith('.css'))
+    .sort()
+    .map(async (name) => [name, await readFile(new URL(`public/${name}`, root), 'utf8')]),
+);
 const theme = await readFile(new URL('public/theme.js', root), 'utf8');
 const manifest = await readFile(new URL('public/site.webmanifest', root), 'utf8');
+const worker = await readFile(new URL('scripts/service-worker.js', root), 'utf8');
+const template = await readFile(new URL('public/index.html', root), 'utf8');
+const pages = [];
+for (const lang of Object.keys(LANGUAGES)) {
+  pages.push([explorerPath(lang), explorerPage(template, lang), markdownPage(lang)]);
+  for (const kind of chartKinds) {
+    const groups = chartGroups(lang, kind);
+    pages.push([
+      chartPath(lang, kind),
+      chartPage(lang, kind, groups),
+      markdownPage(lang, kind, groups),
+    ]);
+  }
+}
+// Keep the export engine and large font files out of the initial offline download.
+const onDemand = [
+  'vendor/fontkit.umd.min.js',
+  'vendor/pdf-lib.min.js',
+  ...Object.values(pdfFonts).flat(),
+];
 const visualAssets = [
   'assets/fonts/fa-solid-900.woff2',
   'assets/fonts/cookie.woff2',
+  'assets/fonts/TukanySansJP-Regular.woff2',
+  'assets/fonts/TukanySansSC-Regular.woff2',
+  'assets/fonts/TukanySansKR-Regular.woff2',
   'assets/fonts/ibm-plex-sans.woff2',
   'assets/fonts/ibm-plex-mono.woff2',
   'assets/fonts/ibm-plex-mono-semibold.woff2',
@@ -46,23 +74,20 @@ const visualAssets = [
   'assets/tukany-wordmark-dark.svg',
   'assets/tukany-logo-dark.svg',
   'assets/buy-me-a-coffee.svg',
-  'assets/flags/us.svg',
-  'assets/flags/br.svg',
-  'assets/flags/es.svg',
-  'assets/flags/it.svg',
-  'assets/flags/fr.svg',
-  'assets/flags/de.svg',
+  ...Object.keys(LANGUAGES).map(languageFlag),
   'assets/tukany-social.jpg',
   'assets/instruments/telecaster-headstock.png',
   'assets/instruments/bass-headstock.png',
 ];
+const versionedAssets = [...visualAssets, ...onDemand];
 const revisionHash = createHash('sha256')
   .update(JSON.stringify(modules))
-  .update(css)
-  .update(chartCss)
+  .update(JSON.stringify(styles))
+  .update(JSON.stringify(pages.map(([, html]) => html)))
+  .update(worker)
   .update(theme)
   .update(manifest);
-for (const path of visualAssets) {
+for (const path of versionedAssets) {
   revisionHash.update(await readFile(new URL(`public/${path}`, root)));
 }
 const sounds = new URL('public/sounds/', root);
@@ -78,8 +103,8 @@ for (const path of (await readdir(sounds, { recursive: true }))
     .slice(0, 12);
 }
 const revision = revisionHash.digest('hex').slice(0, 12);
-function versionVisualAssets(source) {
-  for (const path of visualAssets)
+function versionAssets(source) {
+  for (const path of versionedAssets)
     source = source.replaceAll(path, `${path}?v=${revision}`);
   return source;
 }
@@ -90,7 +115,7 @@ await cp(new URL('LICENSE', root), new URL('LICENSE', dist));
 await mkdir(new URL('src/', dist), { recursive: true });
 // Version the whole module graph, so an updated entry point cannot load stale dependencies.
 for (const [name, source] of modules) {
-  const versioned = versionVisualAssets(source)
+  const versioned = versionAssets(source)
     .replace('/* WAV hashes */ {}', () => JSON.stringify(soundVersions))
     .replace(
       /(['"])(\.\/[^'"]+\.mjs)\1/g,
@@ -103,33 +128,45 @@ async function writePage(path, source, markdown) {
   await mkdir(directory, { recursive: true });
   const depth = path.split('/').length - 2;
   const prefix = depth ? '../'.repeat(depth) : './';
-  const html = versionVisualAssets(source)
+  const html = versionAssets(source)
     .replace(
-      /(\.\/(?:src\/[\w-]+\.mjs|theme\.js|site\.webmanifest|styles\.css|charts\.css))"/g,
+      /(\.\/(?:src\/[\w-]+\.mjs|theme\.js|site\.webmanifest|[\w-]+\.css))"/g,
       `$1?v=${revision}"`,
     )
     .replace(/\b(href|src|data-flag)="\.\//g, `$1="${prefix}`);
   await writeFile(new URL('index.html', directory), html);
   await writeFile(new URL('index.md', directory), markdown);
 }
-const template = await readFile(new URL('public/index.html', root), 'utf8');
-for (const lang of Object.keys(LANGUAGES)) {
-  await writePage(explorerPath(lang), explorerPage(template, lang), markdownPage(lang));
-  for (const kind of chartKinds) {
-    const groups = chartGroups(lang, kind);
-    await writePage(
-      chartPath(lang, kind),
-      chartPage(lang, kind, groups),
-      markdownPage(lang, kind, groups),
-    );
-  }
-}
-await writeFile(new URL('site.webmanifest', dist), versionVisualAssets(manifest));
+for (const page of pages) await writePage(...page);
+const offline = {
+  revision,
+  pages: pages.map(([path]) => path),
+  assets: [
+    'theme.js',
+    'site.webmanifest',
+    ...styles.map(([name]) => name),
+    ...visualAssets.filter((path) => !path.endsWith('tukany-social.jpg')),
+    ...modules.filter(([name]) => !name.startsWith('pdf')).map(([name]) => 'src/' + name),
+  ],
+  onDemand: [
+    ...onDemand,
+    ...modules.filter(([name]) => name.startsWith('pdf')).map(([name]) => 'src/' + name),
+  ],
+};
+await writeFile(
+  new URL('service-worker.js', dist),
+  worker.replace('/* offline build */ {}', () => JSON.stringify(offline)),
+);
+await writeFile(new URL('site.webmanifest', dist), versionAssets(manifest));
 await writeFile(new URL('robots.txt', dist), robots());
 await writeFile(new URL('sitemap.xml', dist), sitemap());
-await writeFile(new URL('llms.txt', dist), assistantDirectory());
-await writeFile(new URL('llms-full.txt', dist), textCatalog());
-await writeFile(new URL('styles.css', dist), versionVisualAssets(css));
+for (const lang of Object.keys(LANGUAGES)) {
+  const directory = new URL(explorerPath(lang), dist);
+  await writeFile(new URL('llms.txt', directory), assistantDirectory(lang));
+  await writeFile(new URL('llms-full.txt', directory), textCatalog(lang));
+}
+for (const [name, css] of styles)
+  await writeFile(new URL(name, dist), versionAssets(css));
 await writeFile(new URL('.nojekyll', dist), '');
 console.log(
   `Built dist/ (${revision}; relative paths support GitHub Pages project sites).`,

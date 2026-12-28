@@ -1,78 +1,100 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { FAMILIES, SCALES, TUNINGS } from '../src/catalog.mjs';
+import { FAMILIES, SCALES } from '../src/catalog.mjs';
 import { discoveryCopy } from '../src/discovery-copy.mjs';
 import { copy } from '../src/i18n.mjs';
-import { LANGUAGES } from '../src/locales.mjs';
-import { midiName, prettyDegree, spellScale } from '../src/music.mjs';
+import { countLabel, LANGUAGES } from '../src/locales.mjs';
 import { practiceParams } from '../src/practice-link.mjs';
-import { chartKinds, pageUrl, referencesUrl, siteOrigin } from '../src/site.mjs';
+import {
+  chartKinds,
+  directoryUrl,
+  pageUrl,
+  practiceExamples,
+  referencesUrl,
+} from '../src/site.mjs';
 import { exportPreview } from '../src/workspace.mjs';
+import { chartGroups } from './charts.mjs';
+import { assistantCopy } from './llms-copy.mjs';
 
 const repository = 'https://github.com/lucasmkrx/tukany';
 const raw = 'https://raw.githubusercontent.com/lucasmkrx/tukany/main';
 const link = (state, lang = 'en') => pageUrl(lang) + '?' + practiceParams(state);
-const examples = [
-  ['A minor pentatonic on guitar', { root: 9, scale: 'minor-pentatonic' }],
-  [
-    'Left-handed C major on five-string bass',
-    { instrument: 'bass', strings: 5, hand: 'left' },
-  ],
-  [
-    'D natural minor on four-string Drop C bass',
-    { root: 2, scale: 'natural-minor', instrument: 'bass', tuning: 'bass-4-drop-c' },
-  ],
-];
-const practiceLinks = examples.map(([title, state]) => `- [${title}](${link(state)})`);
+const major = SCALES.find(({ id }) => id === 'major');
+const practiceLinks = (lang) =>
+  practiceExamples(lang).map(({ label, href }) => `- [${label}](${href})`);
 
-export function assistantDirectory() {
-  const pages = Object.entries(LANGUAGES).flatMap(([lang, { label }]) =>
+// The root file indexes all editions. A language directory only lists resources
+// from its own edition so that a practice link stays in the reader’s language.
+export function assistantDirectory(lang = 'en') {
+  const t = copy[lang];
+  const info = discoveryCopy[lang];
+  const guide = assistantCopy[lang];
+  const home = pageUrl(lang);
+  const editions = lang === 'en' ? Object.keys(LANGUAGES) : [lang];
+  const pages = editions.flatMap((code) =>
     [undefined, ...chartKinds].map((kind) => ({
-      title: `${label} · ${kind ? discoveryCopy[lang][kind + 'Link'] : copy[lang].fretboard}`,
-      url: pageUrl(lang, kind),
+      title: `${LANGUAGES[code].label} · ${kind ? discoveryCopy[code][kind + 'Heading'] : copy[code].explorerTitle}`,
+      url: pageUrl(code, kind),
     })),
   );
-  return [
+  const downloads = info.questions.find(({ id }) => id === 'downloads');
+  const lines = [
     '# Tukany',
     '',
-    '> Tukany is a free, open-source guitar and bass scale finder by Lucas Marques. Players can hear notes, practice with backing tracks and download PDF charts without an account.',
+    `> ${guide.summary}`,
     '',
-    `The explorer covers ${SCALES.length} named scales, modes and arpeggios in all 12 keys. It supports 6- and 7-string guitars, 4-, 5- and 6-string basses, ${TUNINGS.length} tuning presets, custom tunings and either hand.`,
+    guide.coverage,
     '',
-    'The reference charts work without JavaScript. The interactive fretboard, audio and PDF generator run in the browser. Each PDF is built for the player’s setup. Share the practice link to reproduce it.',
+    guide.usage,
     '',
-    '## Practice and downloads',
+    `## ${info.examplesHeading}`,
     '',
-    `- [Full English catalog, note spellings, tuning pitches and link format](${siteOrigin}/llms-full.txt)`,
-    `- [Choosing a practice chart, a 12-key guide, a family or the full catalog](${pageUrl('en')}#answer-downloads)`,
-    `- [PDF options for C major on guitar](${link({})}#pdf-export)`,
-    ...practiceLinks,
-    `- [Using the explorer and printing charts](${raw}/README.md)`,
-    `- [Practicing with the backing band](${raw}/docs/backing-tracks.md)`,
+    `- [${t.catalogScope} · ${t.scalesAndArpeggios} · ${t.tuning}](${home}llms-full.txt)`,
+    `- [${downloads.question}](${home}#answer-downloads)`,
+    `- [${t.pdfDownloads} · C ${major.name[lang]}](${link({}, lang)}#pdf-export)`,
+    ...practiceLinks(lang),
     '',
-    '## Markdown guides and tables',
+    '## Markdown',
     '',
     ...pages.map(({ title, url }) => `- [${title}](${url}index.md)`),
     '',
-    '## Interactive pages',
+    `## ${guide.pages}`,
     '',
     ...pages.map(({ title, url }) => `- [${title}](${url})`),
     '',
-    '## Optional',
+  ];
+  if (lang === 'en') {
+    lines.push(
+      '## Local directories and full catalogs',
+      '',
+      ...editions
+        .filter((code) => code !== 'en')
+        .flatMap((code) => [
+          `- [${LANGUAGES[code].label} · llms.txt](${directoryUrl(code)})`,
+          `- [${LANGUAGES[code].label} · ${copy[code].catalogScope}](${pageUrl(code)}llms-full.txt)`,
+        ]),
+      '',
+      '## Optional',
+      '',
+    );
+  } else lines.push(`## ${t.source}`, '');
+  lines.push(
+    `- [${info.references}](${raw}/docs/references.md)`,
+    `- [${t.credits}](https://lucasgmarques.com/)`,
+    `- [${t.source}](${repository})`,
+    `- [${t.explorerTitle}](${raw}/README.md)`,
+    `- [${t.backingTracks}](${raw}/docs/backing-tracks.md)`,
+    `- [MPL 2.0](${raw}/LICENSE)`,
+    `- [CC BY 4.0](${raw}/CONTENT-LICENSE.md)`,
+    `- [${t.soundCredits} · ${t.iconCredits}](${raw}/THIRD-PARTY-NOTICES.md)`,
     '',
-    `- [Musical references and notation conventions](${raw}/docs/references.md)`,
-    `- [Source, issues and contributions](${repository})`,
-    `- [Software license (MPL 2.0)](${raw}/LICENSE)`,
-    `- [Educational content and attribution (CC BY 4.0)](${raw}/CONTENT-LICENSE.md)`,
-    `- [Audio, fonts, icons and other third-party credits](${raw}/THIRD-PARTY-NOTICES.md)`,
-    '',
-  ].join('\n');
+  );
+  return lines.join('\n');
 }
 
 function explorerText(lang) {
   const t = copy[lang];
   const info = discoveryCopy[lang];
-  const major = SCALES.find(({ id }) => id === 'major');
   const downloads = [
     [t.practiceSheet, {}],
     [t.transposeGuide, { allKeys: true }],
@@ -82,6 +104,10 @@ function explorerText(lang) {
   const setup = { scale: major.id };
   return [
     info.overview,
+    '',
+    `## ${info.examplesHeading}`,
+    '',
+    ...practiceLinks(lang),
     '',
     ...info.questions.flatMap(({ id, question, answer }) => [
       `## [${question}](${pageUrl(lang)}#answer-${id})`,
@@ -93,7 +119,7 @@ function explorerText(lang) {
     '',
     ...downloads.map(([label, options]) => {
       const { pages } = exportPreview(setup, options);
-      return `- ${label} · ${pages} ${pages === 1 ? t.page : t.pages}`;
+      return `- ${label} · ${countLabel(lang, t, 'pages', pages)}`;
     }),
     '',
     chartKinds
@@ -141,7 +167,11 @@ function chartText(lang, kind, groups) {
     }
     lines.push('');
   }
-  lines.push(`[${t.explorerTitle}](${pageUrl(lang)})`, '');
+  const other = kind === 'scale' ? 'tuning' : 'scale';
+  lines.push(
+    `[${t.explorerTitle}](${pageUrl(lang)}) · [${info[other + 'Link']}](${pageUrl(lang, other)})`,
+    '',
+  );
   return lines;
 }
 
@@ -157,58 +187,60 @@ export function markdownPage(lang, kind, groups) {
   ].join('\n');
 }
 
-// Keep the plain-text catalog and browser links on the same pitch and URL models.
-export function textCatalog() {
+// Reuse the chart rows so names, pitches, IDs and playable links stay in sync
+// with the HTML and Markdown tables, including locale-specific tuning names.
+function catalogSection(lang, kind) {
+  const info = discoveryCopy[lang];
+  const t = copy[lang];
+  const url = pageUrl(lang, kind);
+  const scale = kind === 'scale';
   const lines = [
-    '# Tukany · Guitar and bass scale finder',
+    `## [${info[kind + 'Heading']}](${url})`,
     '',
-    `[Interactive fretboard](${pageUrl('en')})`,
+    info[kind + 'Description'],
     '',
-    ...explorerText('en'),
-    '## Practice links',
-    '',
-    'The catalog links use C as the root. Change key=C to key=A, key=Bb or key=F%23 for A, B flat or F sharp. Use the same query on a translated explorer, such as /pt/ for Brazilian Portuguese.',
-    '',
-    'To combine a tuning and a scale, start with the tuning link and add &scale= followed by the scale ID. Add &hand=left for a left-handed diagram or &labels=degrees to show intervals.',
-    '',
-    'The browser generates the PDF after the player chooses A4 or US Letter and a download option. Append #pdf-export to open those controls. Custom formulas support the one-page chart and 12-key guide. The full catalog always uses the built-in entries.',
-    '',
-    ...practiceLinks,
-    `- [Custom pentatonic formula on A](${link({ root: 9, scale: 'custom', formula: '1 b3 4 5 b7' })}#pdf-export)`,
-    '',
-    `## ${SCALES.length} scales, modes and chord arpeggios`,
-    '',
-    'Select a name to open its guitar diagram. Each entry lists the scale ID, degrees and notes on C.',
+    scale
+      ? `${t.scale} · ID · ${t.formula} · ${t.notes}`
+      : `${t.tuning} · ID · ${t.openStrings}`,
     '',
   ];
-  for (const [family, names] of Object.entries(FAMILIES)) {
-    lines.push(`### ${names.en}`, '');
-    for (const scale of SCALES.filter((item) => item.family === family)) {
-      const degrees = scale.formula.map(prettyDegree).join(' ');
-      const notes = spellScale({ scale: scale.id }).join(' ');
-      lines.push(
-        `- [${scale.name.en}](${link({ scale: scale.id })}) · ${scale.id} · ${degrees} · ${notes}`,
-      );
+  for (const { id, name, rows } of chartGroups(lang, kind)) {
+    lines.push(`### [${name}](${url}#group-${id})`, '');
+    for (const row of rows) {
+      const href = new URL(scale ? row.guitar : row.href, url).href;
+      const label = scale ? row.name : `${name} · ${row.name}`;
+      const fields = [`- [${label}](${href})`, row.id];
+      if (scale) fields.push(row.formula);
+      fields.push(row.notes);
+      lines.push(fields.join(' · '));
     }
     lines.push('');
   }
-  lines.push(
-    `## ${TUNINGS.length} tuning presets`,
+  return lines;
+}
+
+export function textCatalog(lang = 'en') {
+  const t = copy[lang];
+  const guide = assistantCopy[lang];
+  const formula = link({ root: 9, scale: 'custom', formula: '1 b3 4 5 b7' }, lang);
+  return [
+    `# Tukany · ${t.explorerTitle}`,
     '',
-    'Sounding pitches from lowest to highest, with octave numbers.',
+    `[${t.fretboard}](${pageUrl(lang)}) · [${t.credits}](https://lucasgmarques.com/)`,
     '',
-  );
-  for (const { id, instrument, strings, name, notes, preferred } of TUNINGS) {
-    const pitches = notes.map((midi) => midiName(midi, preferred)).join(' ');
-    const href = link({ instrument, strings, tuning: id });
-    lines.push(`- [${strings}-string ${instrument} · ${name}](${href}) · ${pitches}`);
-  }
-  lines.push(
+    ...explorerText(lang),
+    `## ${guide.links}`,
     '',
-    `[Musical references](${raw}/docs/references.md) · [Audio and asset credits](${raw}/THIRD-PARTY-NOTICES.md)`,
+    guide.keys,
     '',
-    `Tukany by Lucas Marques · [Source code (MPL 2.0)](${repository}) · [Educational content (CC BY 4.0)](${repository}/blob/main/CONTENT-LICENSE.md)`,
+    guide.settings,
     '',
-  );
-  return lines.join('\n');
+    `- [${guide.custom}](${formula}#pdf-export)`,
+    '',
+    ...chartKinds.flatMap((kind) => catalogSection(lang, kind)),
+    `[${discoveryCopy[lang].references}](${referencesUrl}) · [${t.soundCredits} · ${t.iconCredits}](${raw}/THIRD-PARTY-NOTICES.md)`,
+    '',
+    `[${t.source}](${repository}) · [MPL 2.0](${raw}/LICENSE) · [CC BY 4.0](${raw}/CONTENT-LICENSE.md)`,
+    '',
+  ].join('\n');
 }

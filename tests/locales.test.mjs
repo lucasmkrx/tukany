@@ -3,7 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { copy } from '../src/i18n.mjs';
-import { LANGUAGES, normalizeLanguage, tuningName } from '../src/locales.mjs';
+import {
+  LANGUAGES,
+  normalizeLanguage,
+  tuningName,
+  countLabel,
+  positionLabel,
+} from '../src/locales.mjs';
 import { SCALES, TUNINGS, FAMILIES } from '../src/catalog.mjs';
 import { normalizeState, selection, sharedState } from '../src/music.mjs';
 import { restoreWorkspace, rememberWorkspace } from '../src/workspace.mjs';
@@ -49,6 +55,13 @@ test('regional locale aliases survive custom shared links and device preferences
     ['it-IT', 'it'],
     ['fr-CA', 'fr'],
     ['de-AT', 'de'],
+    ['ja-JP', 'ja'],
+    ['zh-Hans-CN', 'zh'],
+    ['zh_CN', 'zh'],
+    ['ko-KR', 'ko'],
+    ['id-ID', 'id'],
+    ['in-ID', 'id'],
+    ['ru-RU', 'ru'],
   ]) {
     assert.equal(normalizeLanguage(tag), lang);
     const state = normalizeState({
@@ -74,15 +87,17 @@ test('regional locale aliases survive custom shared links and device preferences
 });
 
 test('localized fretboard controls name the tonic, chord root, string and fret', () => {
-  for (const lang of ['es', 'it', 'fr', 'de']) {
+  for (const lang of Object.keys(LANGUAGES)) {
     const t = copy[lang];
     const scale = boardMarkup({ lang, root: 0, scale: 'major' });
     const chord = boardMarkup({ lang, root: 0, scale: 'major-triad' });
     assert.ok(scale.includes(t.root));
     assert.ok(chord.includes(t.chordRoot));
-    assert.ok(chord.includes(`${t.fret} 1`));
-    assert.ok(chord.includes(`${t.string} 1`));
-    assert.doesNotMatch(chord, /undefined|Fret|String/);
+    assert.ok(chord.includes(positionLabel(lang, t, 'fret', 1)));
+    assert.ok(chord.includes(positionLabel(lang, t, 'string', 1)));
+    assert.doesNotMatch(chord, /undefined/);
+    if (['es', 'it', 'fr', 'de', 'ja', 'zh', 'ko', 'ru'].includes(lang))
+      assert.doesNotMatch(chord, /Fret|String/);
   }
 });
 
@@ -96,8 +111,38 @@ test('alternate tuning labels use the selected regional terminology', () => {
     ['it', 'C acuto', 'Aperta in D'],
     ['fr', 'C aigu', 'Ouvert en D'],
     ['de', 'Hohes C', 'Offene D-Stimmung'],
+    ['ja', 'ハイC', 'オープンD'],
+    ['zh', '高音 C', '开放式 D'],
+    ['ko', '하이 C', '오픈 D'],
+    ['id', 'C tinggi', 'D terbuka'],
+    ['ru', 'Высокая C', 'Открытый D'],
   ]) {
     assert.equal(tuningName(highC, lang), `${high} / EADGC`);
     assert.equal(tuningName(openD, lang), open);
   }
+});
+
+test('positions and quantities follow local word order and Russian number agreement', () => {
+  for (const [lang, string, fret, notes] of [
+    ['ja', '第5弦', '3フレット', '7音'],
+    ['zh', '5 弦', '3 品', '7个音'],
+    ['ko', '5번 줄', '3프렛', '7음'],
+  ]) {
+    assert.equal(positionLabel(lang, copy[lang], 'string', 5), string);
+    assert.equal(positionLabel(lang, copy[lang], 'fret', 3), fret);
+    assert.equal(countLabel(lang, copy[lang], 'noteCount', 7), notes);
+  }
+  for (const [key, n, label] of [
+    ['noteCount', 1, '1 нота'],
+    ['noteCount', 4, '4 ноты'],
+    ['noteCount', 7, '7 нот'],
+    ['noteCount', 12, '12 нот'],
+    ['strings', 4, '4 струны'],
+    ['strings', 6, '6 струн'],
+    ['frets', 21, '21 лад'],
+    ['frets', 24, '24 лада'],
+    ['pages', 11, '11 страниц'],
+    ['scaleMaps', 22, '22 схемы'],
+  ])
+    assert.equal(countLabel('ru', copy.ru, key, n), label);
 });

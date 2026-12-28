@@ -20,7 +20,7 @@ The four marks under the highlighted chord fill in as the beats pass.
 The band returns to the first bar after the last one.
 
 - Choose a starting bar before pressing **Play**, or select a bar during playback
-  to jump there. **Stop** returns to the first bar.
+  to jump there. **Stop** returns to the first bar of the chart.
 - A ring marks the chord root on the fretboard. The **Chord root** label
   in the player names it. The ring stays put while the bass moves through
   other notes.
@@ -34,6 +34,9 @@ The band returns to the first bar after the last one.
   the note fades. As the chords change, the staff keeps your selection
   and reading position.
 
+Collapse the backing track to keep the fretboard and staff close together.
+The play and stop control stays available.
+
 ## Compare two scales on the same root
 
 1. Return to **C Dorian** with **Funk** and the first progression. Try
@@ -45,9 +48,10 @@ The band returns to the first bar after the last one.
    and choose **Transposition guide**.
 
 The [scale chart](https://tukany.com/scale-chart/#dorian) lists both formulas.
-The PDF and its practice links preserve the musical setup. To repeat a specific
-accompaniment, also write down the style, groove, progression, intensity and
-tempo. Those choices last only while the page stays open.
+PDF links preserve the diagram. To share the accompaniment too, use
+**Copy practice link** beside the fretboard title. It includes the style,
+groove, progression, intensity and tempo.
+Opening a link leaves playback stopped. Volume and mute stay on the device.
 
 ## Choose a progression
 
@@ -107,7 +111,7 @@ line yourself. The ring still marks the root. Switch back to **Guitar** to bring
 - **Tempo** opens when you tap the BPM value. Drag the slider from 40 to 220
   BPM, tap a marked speed or enter an exact value. Use **−** and **+** to
   practice one BPM faster or slower.
-- **Volume** starts at 100%. Tap the percentage to adjust it. The marks run from 0% to
+- **Volume** starts at 100% on a new device. Tap the percentage to adjust it. The marks run from 0% to
   100% in 25% steps. Tap the speaker inside the popup to mute and restore the mix.
 
 Both sliders snap to nearby marks as you drag. Tap a mark to jump directly
@@ -115,8 +119,10 @@ to it. The arrow keys move a focused slider by one BPM or one percentage
 point. Press **Escape** or tap outside a popup to close it.
 
 The band keeps its place in the progression when you change groove, tempo
-or intensity. While the page stays open, each style remembers its progression,
-groove and intensity. Each groove remembers its own tempo.
+or intensity. Each style remembers its progression, groove and intensity.
+Each groove remembers its own tempo. Return to the homepage on the same
+device to resume your settings. You can save multiple setups in **Favorites**.
+
 Open [C major bebop](https://tukany.com/?key=C&scale=bebop-major#backing-tracks)
 on a fresh page to start with Jazz swing at 160 BPM. A
 [C major seventh arpeggio](https://tukany.com/?key=C&scale=major-7#backing-tracks)
@@ -142,19 +148,18 @@ uses a single chord or root note.
 
 ## Sound and connection
 
-Once the explorer loads, Tukany starts downloading the
-[instrument sounds](../THIRD-PARTY-NOTICES.md#backing-track-samples) in the
-background. The full library contains 455 files (about 57 MB). The browser
-saves them for future visits. If your browser blocks storage or reports
-that Data Saver is on, Tukany waits until you press **Play** to request
-the sounds you need.
+When you hover over **Play**, tap a playback control or focus one, Tukany
+prepares the [instrument sounds](../THIRD-PARTY-NOTICES.md#backing-track-samples)
+for the selected chart's opening. If your browser blocks storage or
+reports that Data Saver is on, Tukany waits for **Play**. A progress bar
+shows how many of the remaining sounds are ready while playback starts.
+The band can download alternate recordings for that chart as you play.
 
-Tukany prepares the opening sounds for your selected style silently. If you
-switch styles, it gives the new selection priority. You can press **Play**
-at any time. On a first visit the band may still need a moment to finish
-loading those sounds. The rest of the library can download as you play.
-If you clear site data or your browser frees up storage, Tukany may need
-to download sounds again.
+To prepare for a trip, open **Offline practice** and choose **Save all
+backing sounds** while connected. The full library contains 455 recordings
+(about 57 MB). Tukany skips files already saved on your device. You can
+cancel the download and resume later. If you clear site data or the browser
+frees up storage, check the saved count again before going offline.
 
 Listen for the difference between short and sustained bass notes. In Funk,
 switch from Light to Full to hear harder drum hits and piano accents. Rock and
@@ -170,7 +175,6 @@ Play a fretboard note. If you hear it, check the band's **Volume** and mute
 button. If both the note and the band are silent, check the speaker icon on
 the Safari tab. A crossed-out speaker means the tab is muted.
 
-If the tab is unmuted and still silent, copy the practice URL into a new tab
-and press **Play**. This can restore sound even when reloading the old tab
-doesn't help. The URL keeps your fretboard setup. Take note of your band
-settings before switching tabs so you can select them again.
+If the tab is unmuted and still silent, use **Copy practice link** to open
+the same setup in a new tab and press **Play**. This can restore sound even
+when reloading the old tab doesn't help.

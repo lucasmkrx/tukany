@@ -35,7 +35,6 @@ export function createSampleStore(source) {
   const revision = new URL(source).search;
   const name = 'tukany:sounds:' + base.pathname;
   const pending = new Map();
-  const foreground = new Set();
   let storage,
     writable = true;
 
@@ -47,7 +46,7 @@ export function createSampleStore(source) {
 
   const cache = () => (storage ??= openLibrary(name));
 
-  async function read(id, background) {
+  async function read(id, signal, background) {
     const url = address(id);
     const store = await cache();
     if (store) {
@@ -58,7 +57,7 @@ export function createSampleStore(source) {
         writable = false;
       }
     }
-    const response = await fetch(url, { priority: background ? 'low' : 'auto' });
+    const response = await fetch(url, { signal, priority: background ? 'low' : 'auto' });
     if (!response.ok) throw new Error('Missing sample ' + id);
     const bytes = await response.arrayBuffer();
     if (store && writable) {
@@ -72,26 +71,25 @@ export function createSampleStore(source) {
     return bytes;
   }
 
-  function request(id, background = false) {
+  function request(id, signal, background = false) {
     if (!pending.has(id)) {
       pending.set(
         id,
-        read(id, background).finally(() => pending.delete(id)),
+        read(id, signal, background).finally(() => pending.delete(id)),
       );
     }
     return pending.get(id);
   }
 
   async function bytes(id) {
-    const data = request(id);
-    foreground.add(data);
-    try {
-      // decodeAudioData takes ownership of its buffer. A concurrent consumer
-      // of the same request needs its own copy.
-      return (await data).slice(0);
-    } finally {
-      foreground.delete(data);
-    }
+    // A foreground request can join a background transfer just as the
+    // player cancels the library. Retry only that interrupted recording.
+    const data = await request(id).catch((error) => {
+      if (error.name === 'AbortError') return request(id);
+      throw error;
+    });
+    // decodeAudioData takes ownership of its buffer.
+    return data.slice(0);
   }
 
   async function discard(id) {
@@ -99,40 +97,68 @@ export function createSampleStore(source) {
     if (store) await access(store, 'delete', address(id).href).catch(() => {});
   }
 
-  async function fill(ids, prepare) {
+  async function inventory(ids, clean = false) {
     const store = await cache();
-    if (!store || !writable) return;
-    // Prepare the selected chart inside the same cross-tab lock, even when
-    // every file is already stored. Only the raw bytes persist across visits.
-    await prepare();
-    const missing = new Map([...ids].map((id) => [address(id).href, id]));
+    if (!store) throw new Error('Sound storage unavailable');
+    const missing = new Map(ids.map((id) => [address(id).href, id]));
     for (const key of await access(store, 'getAllKeys')) {
-      if (!missing.delete(key)) await access(store, 'delete', key);
+      if (!missing.delete(key) && clean) await access(store, 'delete', key);
     }
+    return missing;
+  }
 
-    // Keep the connection available for Play and for the rest of the page.
+  async function status(ids) {
+    const missing = await inventory(ids);
+    return { total: ids.length, stored: ids.length - missing.size };
+  }
+
+  async function fill(ids, { onProgress, signal }) {
+    signal?.throwIfAborted();
+    const missing = await inventory(ids, true);
+    // Explicit retry after a full disk or quota error. The user may have
+    // freed space since playback last tried to save a recording.
+    writable = true;
+    const total = ids.length;
+    let stored = total - missing.size;
+    let failed = false;
+    onProgress?.({ total, stored });
+    // Other tabs may already have saved some sounds. Check after obtaining
+    // the lock, and verify the final count against committed transactions.
     const queue = missing.values();
-    let failures = 0;
     async function worker() {
       for (const id of queue) {
-        while (foreground.size) await Promise.allSettled(foreground);
-        if (!writable || failures >= 3 || navigator.onLine === false) break;
+        if (failed) return;
+        signal?.throwIfAborted();
         try {
-          await request(id, true);
-          failures = 0;
-        } catch {
-          // A failed file remains eligible for Play or the next visit.
-          failures++;
+          if (!writable) throw new Error('Sound storage unavailable');
+          await request(id, signal, true);
+          if (!writable) throw new Error('Sound storage full');
+          signal?.throwIfAborted();
+          if (!failed) onProgress?.({ total, stored: ++stored });
+        } catch (error) {
+          failed = true;
+          throw error;
         }
       }
     }
     await Promise.all([worker(), worker()]);
+    signal?.throwIfAborted();
+    const result = await status(ids);
+    if (result.stored !== total) throw new Error('Incomplete sound library');
+    return result;
   }
 
-  async function preload(ids, prepare) {
-    // A second tab can check what remains when the first tab finishes or closes.
-    if (navigator.locks) await navigator.locks.request(name, () => fill(ids, prepare));
-    else await fill(ids, prepare);
+  function download(ids, options = {}) {
+    const run = () => fill(ids, options);
+    if (!navigator.locks) return run();
+    return navigator.locks.request(name, { signal: options.signal }, run);
   }
-  return { bytes, discard, preload };
+
+  async function prepareOpening(prepare) {
+    if (!writable || !(await cache())) return;
+    // No audio device is opened and no other style is fetched.
+    if (navigator.locks) await navigator.locks.request(name + ':opening', prepare);
+    else await prepare();
+  }
+  return { bytes, discard, status, download, prepareOpening };
 }

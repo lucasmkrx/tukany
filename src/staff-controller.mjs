@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { countLabel, positionLabel } from './locales.mjs';
 import { copy } from './i18n.mjs';
 import { escape } from './board.mjs';
 import { spelledMidiName } from './music.mjs';
@@ -36,7 +37,7 @@ export function enableStaff(onInspect, play) {
   const member = (point) =>
     !pattern || pattern.points.some((p) => samePosition(p, point));
   const location = (point) =>
-    `${t.string} ${point.string} · ${point.fret ? t.fret + ' ' + point.fret : t.staff.open}`;
+    `${positionLabel(state.lang, t, 'string', point.string)} · ${point.fret ? positionLabel(state.lang, t, 'fret', point.fret) : t.staff.open}`;
   const nodeFor = (point) =>
     point && nodes[layout.notes.findIndex((note) => note.midi === point.midi)];
 
@@ -113,7 +114,7 @@ export function enableStaff(onInspect, play) {
       ? base.filter((note) => note.inPattern).length + ' / '
       : '';
     el('scope').textContent =
-      `${scope} · ${highlighted}${count} ${count === 1 ? t.singleNote : t.noteCount}`;
+      `${scope} · ${highlighted}${countLabel(state.lang, t, 'noteCount', count)}`;
     el('range').textContent =
       low.name === high.name ? low.name : low.name + ' – ' + high.name;
     el('written').textContent = t.staff.written;

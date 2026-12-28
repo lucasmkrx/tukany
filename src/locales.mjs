@@ -8,12 +8,21 @@ export const LANGUAGES = Object.freeze({
   it: Object.freeze({ tag: 'it-IT', label: 'Italiano' }),
   fr: Object.freeze({ tag: 'fr-FR', label: 'Français' }),
   de: Object.freeze({ tag: 'de-DE', label: 'Deutsch' }),
+  ja: Object.freeze({ tag: 'ja-JP', label: '日本語' }),
+  zh: Object.freeze({ tag: 'zh-CN', label: '简体中文' }),
+  ko: Object.freeze({ tag: 'ko-KR', label: '한국어' }),
+  id: Object.freeze({ tag: 'id-ID', label: 'Bahasa Indonesia' }),
+  ru: Object.freeze({ tag: 'ru-RU', label: 'Русский' }),
 });
+export function languageFlag(lang) {
+  return 'assets/flags/' + LANGUAGES[lang].tag.split('-')[1].toLowerCase() + '.svg';
+}
 export function normalizeLanguage(value) {
   const language = String(value ?? '')
     .trim()
     .toLowerCase()
     .split(/[-_]/)[0];
+  if (language === 'in') return 'id';
   return Object.hasOwn(LANGUAGES, language) ? language : 'en';
 }
 const tuningLabels = {
@@ -59,6 +68,41 @@ const tuningLabels = {
     open: 'Offene {note}-Stimmung',
     doubleDrop: 'Double Drop {note}',
   },
+  ja: {
+    custom: 'カスタム',
+    standard: '{note}スタンダード',
+    highC: 'ハイC',
+    open: 'オープン{note}',
+    doubleDrop: 'ダブルドロップ{note}',
+  },
+  zh: {
+    custom: '自定义',
+    standard: '{note} 标准调弦',
+    highC: '高音 C',
+    open: '开放式 {note}',
+    doubleDrop: '双降 {note}',
+  },
+  ko: {
+    custom: '사용자 지정',
+    standard: '{note} 스탠더드',
+    highC: '하이 C',
+    open: '오픈 {note}',
+    doubleDrop: '더블 드롭 {note}',
+  },
+  id: {
+    custom: 'Khusus',
+    standard: '{note} standar',
+    highC: 'C tinggi',
+    open: '{note} terbuka',
+    doubleDrop: 'Double drop {note}',
+  },
+  ru: {
+    custom: 'Свой строй',
+    standard: 'Стандартный {note}',
+    highC: 'Высокая C',
+    open: 'Открытый {note}',
+    doubleDrop: 'Двойной дроп {note}',
+  },
 };
 
 // Tuning IDs and letter notation stay stable across languages and saved setups.
@@ -74,4 +118,29 @@ export function tuningName(tuning, lang = 'en') {
   if (name.startsWith('Double drop '))
     return labels.doubleDrop.replace('{note}', name.slice(12));
   return name;
+}
+
+const russianUnits = {
+  noteCount: { one: 'нота', few: 'ноты', many: 'нот' },
+  strings: { one: 'струна', few: 'струны', many: 'струн' },
+  frets: { one: 'лад', few: 'лада', many: 'ладов' },
+  scaleMaps: { one: 'схема', few: 'схемы', many: 'схем' },
+  pages: { one: 'страница', few: 'страницы', many: 'страниц' },
+};
+const russianPlurals = new Intl.PluralRules('ru');
+const singular = { noteCount: 'singleNote', pages: 'page', scaleMaps: 'scaleMap' };
+
+export function countLabel(lang, t, key, count) {
+  if (lang === 'ru') return count + ' ' + russianUnits[key][russianPlurals.select(count)];
+  let unit = t[count === 1 && singular[key] ? singular[key] : key];
+  if ((key === 'strings' || key === 'frets') && lang !== 'de')
+    unit = unit.toLocaleLowerCase(LANGUAGES[lang].tag);
+  return count + (lang === 'ja' || lang === 'zh' || lang === 'ko' ? '' : ' ') + unit;
+}
+
+export function positionLabel(lang, t, key, number) {
+  if (lang === 'ja') return key === 'string' ? '第' + number + '弦' : number + 'フレット';
+  if (lang === 'zh') return number + (key === 'string' ? ' 弦' : ' 品');
+  if (lang === 'ko') return number + (key === 'string' ? '번 줄' : '프렛');
+  return t[key] + ' ' + number;
 }

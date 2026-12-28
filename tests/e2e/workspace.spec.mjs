@@ -97,7 +97,7 @@ test('older pattern links restore their fingering on the complete neck', async (
   }
 });
 
-test('small screens open the full neck at the nut for either orientation, including shared patterns', async ({
+test('small screens open at the nut or center a shared fingering with string names pinned', async ({
   page,
 }) => {
   for (const state of [
@@ -106,7 +106,7 @@ test('small screens open the full neck at the nut for either orientation, includ
     { lang: 'es', hand: 'left', width: 390 },
   ]) {
     await page.setViewportSize({ width: state.width, height: 844 });
-    await page.goto(url({ lang: state.lang, hand: state.hand, range: 'caged-major-1' }));
+    await page.goto(url({ lang: state.lang, hand: state.hand }));
     const labelLineCounts = await page
       .locator('#labels label > span')
       .evaluateAll((labels) =>
@@ -126,12 +126,32 @@ test('small screens open the full neck at the nut for either orientation, includ
         return nut.left >= view.left && nut.right <= view.right;
       });
     await expect.poll(nutVisible).toBe(true);
+    const labels = board.locator('.string-label');
+    const start = await labels.first().boundingBox();
+    await page.goto(url({ lang: state.lang, hand: state.hand, range: 'caged-major-1' }));
+    await expect(board.locator('.note:not(.muted)')).toHaveCount(17);
+    await expect.poll(nutVisible).toBe(false);
+    expect((await labels.first().boundingBox()).x).toBeCloseTo(start.x, 0);
+    const patternVisible = () =>
+      board.evaluate((board) => {
+        const view = board.getBoundingClientRect();
+        const names = board.querySelector('.string-names').getBoundingClientRect();
+        const left = board.dir === 'rtl' ? view.left : names.right;
+        const right = board.dir === 'rtl' ? names.left : view.right;
+        return [...board.querySelectorAll('.note:not(.muted)')].every((note) => {
+          const box = note.getBoundingClientRect();
+          return box.left >= left && box.right <= right;
+        });
+      });
+    await expect.poll(patternVisible).toBe(true);
     await page.setViewportSize({ width: state.width + 35, height: 720 });
-    await expect.poll(nutVisible).toBe(true);
+    await expect.poll(patternVisible).toBe(true);
+    const beforeScroll = await labels.first().boundingBox();
     await board.evaluate((board) => {
       board.scrollLeft = board.dir === 'rtl' ? -board.scrollWidth : board.scrollWidth;
     });
     await expect.poll(nutVisible).toBe(false);
+    expect((await labels.first().boundingBox()).x).toBeCloseTo(beforeScroll.x, 0);
     const lastFretVisible = await board.evaluate((board) => {
       const last = [...board.querySelectorAll('.fret-label')]
         .at(-1)
@@ -647,91 +667,102 @@ test('the formula ascends from the root even when the selected pattern starts lo
   }
 });
 
-test('PDF downloads share a saved paper size and support cancellation', async ({
-  page,
-}) => {
-  const generatorRequests = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/src/pdf.mjs')
-      generatorRequests.push(request.url());
+test.describe('PDF download with a stalled script', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('PDF downloads share a saved paper size and support cancellation', async ({
+    page,
+  }) => {
+    const generatorRequests = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/src/pdf.mjs')
+        generatorRequests.push(request.url());
+    });
+    let release;
+    const libraryGate = new Promise((resolve) => (release = resolve));
+    await page.route('**/vendor/fontkit.umd.min.js*', async (route) => {
+      await libraryGate;
+      await route.continue();
+    });
+    await page.goto(url({ lang: 'es', scale: 'harmonic-minor', root: '9' }));
+    await expect(page.getByRole('button', { name: /^Editar instrumento/ })).toBeVisible();
+    const heading = page.getByRole('heading', { name: 'Descargas en PDF' });
+    await expect(heading.locator('.fa-file-pdf[aria-hidden="true"]')).toBeVisible();
+    const sheet = page.locator('[data-export="selected"]');
+    const keys = page.locator('[data-export="all-keys"]');
+    const family = page.locator('[data-export="family"]');
+    const catalog = page.locator('[data-export="catalog"]');
+    const paper = page.getByRole('group', { name: 'Tamaño del papel' });
+    await expect(paper.getByRole('radio', { name: 'A4' })).toBeChecked();
+    await paper.getByText('Carta (EE. UU.)').click();
+    await page.reload();
+    await expect(paper.getByRole('radio', { name: 'Carta (EE. UU.)' })).toBeChecked();
+    await expect(page.locator('#pdf-export button:visible')).toHaveCount(4);
+    await expect(sheet).toContainText('1 página');
+    await expect(sheet).toContainText('A Menor armónica');
+    await expect(keys).toContainText('Menor armónica en las 12 tonalidades');
+    await expect(keys).toContainText('12 mapas de escala · 14 páginas');
+    await expect(page.locator('#compare-root')).toHaveText(
+      'Compara escalas y arpegios en A',
+    );
+    await expect(family).toContainText('9 páginas');
+    await expect(catalog).toContainText('70 páginas');
+    expect(generatorRequests).toHaveLength(0);
+    await family.click();
+    await expect(family).toContainText('Cancelar');
+    await expect(keys).toBeDisabled();
+    await expect(catalog).toBeDisabled();
+    await expect(paper.getByRole('radio', { name: 'A4' })).toBeDisabled();
+    await expect(page.locator('#export-progress')).toBeVisible();
+    await family.click();
+    await expect(page.locator('#export-status')).toContainText('cancel');
+    await expect(page.locator('#export-progress')).toBeHidden();
+    await expect(catalog).toBeEnabled();
+    release();
+    expect(generatorRequests).toHaveLength(1);
+    await expect(catalog).toBeEnabled();
+    const [download] = await Promise.all([page.waitForEvent('download'), family.click()]);
+    expect(await download.failure()).toBeNull();
+    expect(download.suggestedFilename()).toMatch(
+      /family-harmonic-minor-A-right-letter-es\.pdf$/,
+    );
+    const bytes = await readFile(await download.path());
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    const inspect = (bytes) =>
+      page.evaluate(async (base64) => {
+        const doc = await window.PDFLib.PDFDocument.load(base64);
+        return { pages: doc.getPageCount(), ...doc.getPage(0).getSize() };
+      }, bytes.toString('base64'));
+    expect(await inspect(bytes)).toEqual({ pages: 9, width: 792, height: 612 });
+    await paper.getByText('A4', { exact: true }).click();
+    await marker(page, 'three-per-string-1').click();
+    await expect(sheet).toContainText('Patrón 1');
+    await expect(keys).not.toContainText('Patrón 1');
+    const [guide] = await Promise.all([
+      page.waitForEvent('download'),
+      keys.press('Enter'),
+    ]);
+    expect(guide.suggestedFilename()).toMatch(
+      /harmonic-minor-all-keys-right-a4-es\.pdf$/,
+    );
+    expect(await inspect(await readFile(await guide.path()))).toEqual({
+      pages: 14,
+      width: 841.89,
+      height: 595.28,
+    });
+    const [chart] = await Promise.all([page.waitForEvent('download'), sheet.click()]);
+    expect(chart.suggestedFilename()).toMatch(
+      /chart-harmonic-minor-A-three-per-string-1-right-a4-es\.pdf$/,
+    );
+    expect(await inspect(await readFile(await chart.path()))).toEqual({
+      pages: 1,
+      width: 841.89,
+      height: 595.28,
+    });
+    await page.goto(url({ scale: 'custom', formula: '1 b3 5' }));
+    await expect(family).toBeHidden();
+    await expect(sheet).toBeEnabled();
+    await expect(keys).toContainText('Custom scale in all 12 keys');
+    await expect(keys).toBeEnabled();
+    await expect(catalog).toBeEnabled();
   });
-  let release;
-  const libraryGate = new Promise((resolve) => (release = resolve));
-  await page.route('**/vendor/fontkit.umd.min.js', async (route) => {
-    await libraryGate;
-    await route.continue();
-  });
-  await page.goto(url({ lang: 'es', scale: 'harmonic-minor', root: '9' }));
-  await expect(page.getByRole('button', { name: /^Editar instrumento/ })).toBeVisible();
-  const heading = page.getByRole('heading', { name: 'Descargas en PDF' });
-  await expect(heading.locator('.fa-file-pdf[aria-hidden="true"]')).toBeVisible();
-  const sheet = page.locator('[data-export="selected"]');
-  const keys = page.locator('[data-export="all-keys"]');
-  const family = page.locator('[data-export="family"]');
-  const catalog = page.locator('[data-export="catalog"]');
-  const paper = page.getByRole('group', { name: 'Tamaño del papel' });
-  await expect(paper.getByRole('radio', { name: 'A4' })).toBeChecked();
-  await paper.getByText('Carta (EE. UU.)').click();
-  await page.reload();
-  await expect(paper.getByRole('radio', { name: 'Carta (EE. UU.)' })).toBeChecked();
-  await expect(page.locator('#pdf-export button:visible')).toHaveCount(4);
-  await expect(sheet).toContainText('1 página');
-  await expect(sheet).toContainText('A Menor armónica');
-  await expect(keys).toContainText('Menor armónica en las 12 tonalidades');
-  await expect(keys).toContainText('12 mapas de escala · 14 páginas');
-  await expect(page.locator('#compare-root')).toHaveText(
-    'Compara escalas y arpegios en A',
-  );
-  await expect(family).toContainText('9 páginas');
-  await expect(catalog).toContainText('70 páginas');
-  expect(generatorRequests).toHaveLength(0);
-  await family.click();
-  await expect(family).toContainText('Cancelar');
-  await expect(keys).toBeDisabled();
-  await expect(catalog).toBeDisabled();
-  await expect(paper.getByRole('radio', { name: 'A4' })).toBeDisabled();
-  await family.click();
-  release();
-  await expect(page.locator('#export-status')).toContainText('cancel');
-  expect(generatorRequests).toHaveLength(1);
-  await expect(catalog).toBeEnabled();
-  const [download] = await Promise.all([page.waitForEvent('download'), family.click()]);
-  expect(await download.failure()).toBeNull();
-  expect(download.suggestedFilename()).toMatch(
-    /family-harmonic-minor-A-right-letter-es\.pdf$/,
-  );
-  const bytes = await readFile(await download.path());
-  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
-  const inspect = (bytes) =>
-    page.evaluate(async (base64) => {
-      const doc = await window.PDFLib.PDFDocument.load(base64);
-      return { pages: doc.getPageCount(), ...doc.getPage(0).getSize() };
-    }, bytes.toString('base64'));
-  expect(await inspect(bytes)).toEqual({ pages: 9, width: 792, height: 612 });
-  await paper.getByText('A4', { exact: true }).click();
-  await marker(page, 'three-per-string-1').click();
-  await expect(sheet).toContainText('Patrón 1');
-  await expect(keys).not.toContainText('Patrón 1');
-  const [guide] = await Promise.all([page.waitForEvent('download'), keys.press('Enter')]);
-  expect(guide.suggestedFilename()).toMatch(/harmonic-minor-all-keys-right-a4-es\.pdf$/);
-  expect(await inspect(await readFile(await guide.path()))).toEqual({
-    pages: 14,
-    width: 841.89,
-    height: 595.28,
-  });
-  const [chart] = await Promise.all([page.waitForEvent('download'), sheet.click()]);
-  expect(chart.suggestedFilename()).toMatch(
-    /chart-harmonic-minor-A-three-per-string-1-right-a4-es\.pdf$/,
-  );
-  expect(await inspect(await readFile(await chart.path()))).toEqual({
-    pages: 1,
-    width: 841.89,
-    height: 595.28,
-  });
-  await page.goto(url({ scale: 'custom', formula: '1 b3 5' }));
-  await expect(family).toBeHidden();
-  await expect(sheet).toBeEnabled();
-  await expect(keys).toContainText('Custom scale in all 12 keys');
-  await expect(keys).toBeEnabled();
-  await expect(catalog).toBeEnabled();
 });

@@ -22,6 +22,7 @@ import {
   catalogIndexCapacity,
   catalogIndexColumns,
 } from './guide-layout.mjs';
+import { pdfCopy } from './pdf-copy.mjs';
 import { copy } from './i18n.mjs';
 import { practicePatterns } from './patterns.mjs';
 import { practiceExercise } from './practice-exercise.mjs';
@@ -36,7 +37,24 @@ import {
   staffTop,
   staffY,
 } from './staff.mjs';
-import { LANGUAGES, tuningName as localizedTuningName } from './locales.mjs';
+import {
+  countLabel,
+  positionLabel,
+  LANGUAGES,
+  tuningName as localizedTuningName,
+} from './locales.mjs';
+// Full paths let the production build version each on-demand asset.
+export const pdfFonts = {
+  default: [
+    'assets/fonts/DejaVuSans.ttf',
+    'assets/fonts/DejaVuSans-Bold.ttf',
+    'assets/fonts/Literata-Bold.ttf',
+  ],
+  ja: ['assets/fonts/TukanySansJP-Regular.ttf', 'assets/fonts/TukanySansJP-Bold.ttf'],
+  zh: ['assets/fonts/TukanySansSC-Regular.ttf', 'assets/fonts/TukanySansSC-Bold.ttf'],
+  ko: ['assets/fonts/TukanySansKR-Regular.ttf', 'assets/fonts/TukanySansKR-Bold.ttf'],
+};
+
 const paperSizes = { a4: [841.89, 595.28], letter: [792, 612] };
 
 export async function createAtlas(
@@ -62,7 +80,7 @@ export async function createAtlas(
   const get =
     asset ??
     (async (path) => {
-      const r = await fetch(new URL(`../${path}`, import.meta.url));
+      const r = await fetch(new URL(`../${path}`, import.meta.url), { signal });
       if (!r.ok) throw new Error(`Cannot load ${path}`);
       return new Uint8Array(await r.arrayBuffer());
     });
@@ -71,19 +89,21 @@ export async function createAtlas(
       allNotes: scope === 'selected' && !allKeys && input.allNotes,
     }),
     t = copy[initial.lang];
-  const tr = (en, pt, es, it, fr, de) => ({ en, pt, es, it, fr, de })[initial.lang],
+  const guideCopy = pdfCopy[initial.lang],
     doc = await PDFDocument.create();
   doc.registerFontkit(globalThis.fontkit);
-  const [bodyBytes, boldBytes, titleBytes, wordmarkBytes, birdBytes] = await Promise.all([
-    get('assets/fonts/DejaVuSans.ttf'),
-    get('assets/fonts/DejaVuSans-Bold.ttf'),
-    get('assets/fonts/Literata-Bold.ttf'),
+  const faces = pdfFonts[initial.lang] ?? pdfFonts.default;
+  const [wordmarkBytes, birdBytes, bodyBytes, boldBytes, titleBytes] = await Promise.all([
     get('assets/tukany-wordmark.svg'),
     get('assets/tukany-logo.svg'),
+    ...faces.map((path) => get(path)),
   ]);
-  const body = await doc.embedFont(bodyBytes, { subset: true }),
-    bold = await doc.embedFont(boldBytes, { subset: true }),
-    display = await doc.embedFont(titleBytes, { subset: true });
+  // The East Asian fonts are already subset. Re-subsetting them in fontkit
+  // can produce invalid glyph offsets and invisible text in PDF readers.
+  const subset = faces === pdfFonts.default;
+  const body = await doc.embedFont(bodyBytes, { subset }),
+    bold = await doc.embedFont(boldBytes, { subset }),
+    display = titleBytes ? await doc.embedFont(titleBytes, { subset: true }) : bold;
   const color = (hex) =>
     rgb(
       ...hex
@@ -178,40 +198,9 @@ export async function createAtlas(
         : variants[0].title;
   const plan = guidePlan(variants, {
     scope,
-    coverTitle: tr(
-      'Cover and contents',
-      'Capa e sumário',
-      'Portada e índice',
-      'Copertina e indice',
-      'Couverture et sommaire',
-      'Titelblatt und Inhaltsverzeichnis',
-    ),
-    readTitle: tr(
-      'How to use this guide',
-      'Como usar este guia',
-      'Cómo usar esta guía',
-      'Come usare questa guida',
-      'Mode d’emploi',
-      'So nutzt du diesen Leitfaden',
-    ),
-    contentsTitle:
-      scope === 'catalog'
-        ? tr(
-            'Alphabetical index',
-            'Índice alfabético',
-            'Índice alfabético',
-            'Indice alfabetico',
-            'Index alphabétique',
-            'Alphabetisches Register',
-          )
-        : tr(
-            'Contents, continued',
-            'Continuação do sumário',
-            'Continuación del índice',
-            'Indice (seguito)',
-            'Sommaire (suite)',
-            'Inhalt (Fortsetzung)',
-          ),
+    coverTitle: guideCopy.cover,
+    readTitle: guideCopy.readGuide,
+    contentsTitle: scope === 'catalog' ? guideCopy.index : guideCopy.continued,
   });
   const chartEntries = plan.entries.filter((entry) => entry.type === 'scale');
   const catalogFamilies =
@@ -320,7 +309,7 @@ export async function createAtlas(
     const xx = x - (align === 'right' ? actual : align === 'center' ? actual / 2 : 0);
     page.drawText(str, { x: xx, y: H - top, size, font, color: fill });
   }
-  // Literata covers all six languages. Use the music-capable face for accidentals.
+  // Literata lacks accidentals. Keep them in the music-capable face.
   function heading(page, x, top, value, size, width, fill = ink) {
     const runs = value
       .split(/([♯♭♮]+)/)
@@ -353,10 +342,16 @@ export async function createAtlas(
     );
   }
   function wrapParagraph(str, width, size) {
+    // Break between ideographs, keeping accidentals, Western words and
+    // closing punctuation together. Preserve spaces in mixed-script phrases.
+    const tokens = str.match(
+      /\s*(?:[（「『]*[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+)[、。！？）」』，：]*/gu,
+    );
     const lines = [''];
-    for (const word of str.split(/\s+/)) {
-      const next = (lines.at(-1) + ' ' + word).trim();
-      if (lines.at(-1) && body.widthOfTextAtSize(next, size) > width) lines.push(word);
+    for (const token of tokens) {
+      const next = lines.at(-1) + token;
+      if (lines.at(-1) && body.widthOfTextAtSize(next, size) > width)
+        lines.push(token.trimStart());
       else lines[lines.length - 1] = next;
     }
     return lines;
@@ -417,9 +412,7 @@ export async function createAtlas(
     hand = (s) => t[s.hand];
   const tuningName = (s) => localizedTuningName(s.tuningData, s.lang);
   const rootTerm = (s) =>
-    s.scaleData.family === 'arpeggio'
-      ? t.chordRoot
-      : tr('Tonic', 'Tônica', 'Tónica', 'Tonica', 'Tonique', 'Grundton');
+    s.scaleData.family === 'arpeggio' ? t.chordRoot : guideCopy.tonic;
   const rootMarker = (s) =>
     s.scaleData.family === 'arpeggio' ? t.chordRootMarker : t.rootMarker;
   // The tuning uses one unambiguous name per string. Dual spellings
@@ -430,30 +423,16 @@ export async function createAtlas(
     s.tuningData.notes.map((m) =>
       octaves ? midiName(m, tuningSpelling(s)) : noteName(m, tuningSpelling(s)),
     );
-  const contentsTitle = tr(
-    'Contents',
-    'Sumário',
-    'Índice',
-    'Indice',
-    'Sommaire',
-    'Inhalt',
-  );
+  const contentsTitle = guideCopy.contents;
   function footer(page, n, chart, focused) {
     const baseline = H - 20;
     line(page, M, baseline - 13, R, baseline - 13);
     text(page, M, baseline, 'Tukany  ·  Lucas Marques  ·  CC BY 4.0', 8, body, muted);
     const links = [];
     if (chart) {
-      const label = tr(
-        'Play on',
-        'Tocar em',
-        'Tocar en',
-        'Suona su',
-        'Jouer sur',
-        'Spielen auf',
-      );
+      const label = guideCopy.playOn;
       links.push([
-        label + ' tukany.com ↗',
+        label + ' ↗',
         pageUrl(chart.lang) + '?' + practiceParams(chart, focused?.id),
       ]);
       if (scope === 'catalog') links.push([plan.entries[1].title, 2]);
@@ -473,9 +452,7 @@ export async function createAtlas(
       text(page, R, baseline, `${n} / ${pages.length}`, 8.5, bold, ink, 50, 'right');
   }
   function setup(page, s, x, top, width, cover = false) {
-    const unit = (term) =>
-      s.lang === 'de' ? term : term.toLocaleLowerCase(LANGUAGES[s.lang].tag);
-    const details = `${instrument(s)} · ${s.strings} ${unit(t.strings)} · ${s.frets} ${unit(t.frets)} · ${hand(s)}`;
+    const details = `${instrument(s)} · ${countLabel(s.lang, t, 'strings', s.strings)} · ${countLabel(s.lang, t, 'frets', s.frets)} · ${hand(s)}`;
     if (cover) {
       const half = width / 2 - 12;
       text(page, x, top, details, 10.5, bold, ink, half);
@@ -771,14 +748,14 @@ export async function createAtlas(
       } else if (index && body.widthOfTextAtSize(title, 7.5) > titleWidth) {
         // Leave parenthetical descriptions legible on two lines.
         const split = title.indexOf(' (');
-        const cut =
-          split > 0 ? split : title.lastIndexOf(' ', Math.ceil(title.length * 0.65));
+        const space = title.lastIndexOf(' ', Math.ceil(title.length * 0.65));
+        const cut = split > 0 ? split : space > 0 ? space : Math.ceil(title.length / 2);
         text(page, xx + inset, yy - 4, title.slice(0, cut), 7.7, body, ink, titleWidth);
         text(
           page,
           xx + inset,
           yy + 3.8,
-          title.slice(cut + 1),
+          title.slice(cut).trimStart(),
           7.7,
           body,
           ink,
@@ -793,6 +770,11 @@ export async function createAtlas(
     chartEntries.find(
       ({ state }) => state.scale === initial.scale && state.root === initial.root,
     ) ?? chartEntries[0];
+  const pageLabel = (n) => {
+    if (initial.lang === 'zh') return `第${n}页  →`;
+    if (initial.lang === 'ja' || initial.lang === 'ko') return `${n}${t.page}  →`;
+    return `${t.page} ${n}  →`;
+  };
   function cover() {
     const page = pages[0];
     const width = R - M;
@@ -807,7 +789,7 @@ export async function createAtlas(
       page,
       M,
       34,
-      `${scopeName}    ·    ${variants.length} ${t.scaleMaps}    ·    ${pages.length} ${t.pages}`,
+      `${scopeName}    ·    ${countLabel(initial.lang, t, 'scaleMaps', variants.length)}    ·    ${countLabel(initial.lang, t, 'pages', pages.length)}`,
       titleWidth,
     );
     const qualifier = editionTitle.match(/ \([^)]*\)/)?.[0];
@@ -821,7 +803,7 @@ export async function createAtlas(
 
     const start = 174;
     const end = H - 55;
-    const pageLabel = (n) => `${t.page} ${n}  →`;
+
     if (scope === 'family' && chartEntries.length === 2) {
       // A small book has room to compare the same twelve frets for each scale.
       heading(page, M, start + 15, contentsTitle, 21, width * 0.4);
@@ -1008,7 +990,7 @@ export async function createAtlas(
       page,
       right,
       bandY + 57,
-      `${t.page} ${example.number}  →`,
+      pageLabel(example.number),
       10,
       bold,
       accent,
@@ -1028,139 +1010,25 @@ export async function createAtlas(
     addLink(page, [M, bandY, R, bandY + 138], example.number);
     const columns = [
       [
-        tr(
-          'Read the neck',
-          'Leia o braço',
-          'Lee el diapasón',
-          'Leggere la tastiera',
-          'Lire le manche',
-          'Das Griffbrett lesen',
-        ),
+        guideCopy.neck,
         [
-          initial.hand === 'left'
-            ? tr(
-                'The nut is on the right. Fret numbers and pitches rise toward the left. Fret 0 is an open string.',
-                'A pestana fica à direita. A numeração das casas aumenta e as notas ficam mais agudas para a esquerda. A casa 0 é a corda solta.',
-                'La cejuela está a la derecha. Los números de traste y la altura de las notas aumentan hacia la izquierda. El traste 0 es la cuerda al aire.',
-                'Il capotasto è a destra. Verso sinistra aumentano i numeri dei tasti e l’altezza delle note. Il tasto 0 indica la corda a vuoto.',
-                'Le sillet est à droite. Vers la gauche, les numéros de cases augmentent et les notes montent. La case 0 indique une corde à vide.',
-                'Der Sattel ist rechts. Nach links steigen Bundnummern und Tonhöhe. Bund 0 steht für die leere Saite.',
-              )
-            : tr(
-                'The nut is on the left. Fret numbers and pitches rise toward the right. Fret 0 is an open string.',
-                'A pestana fica à esquerda. A numeração das casas aumenta e as notas ficam mais agudas para a direita. A casa 0 é a corda solta.',
-                'La cejuela está a la izquierda. Los números de traste y la altura de las notas aumentan hacia la derecha. El traste 0 es la cuerda al aire.',
-                'Il capotasto è a sinistra. Verso destra aumentano i numeri dei tasti e l’altezza delle note. Il tasto 0 indica la corda a vuoto.',
-                'Le sillet est à gauche. Vers la droite, les numéros de cases augmentent et les notes montent. La case 0 indique une corde à vide.',
-                'Der Sattel ist links. Nach rechts steigen Bundnummern und Tonhöhe. Bund 0 steht für die leere Saite.',
-              ),
-          tr(
-            `From top to bottom, ${pitchNames(initial).reverse().join(', ')}. String 1 is the highest-pitched string. The bottom line is the lowest.`,
-            `De cima para baixo, ${pitchNames(initial).reverse().join(', ')}. A corda 1 é a mais aguda. A linha inferior é a mais grave.`,
-            `De arriba abajo, ${pitchNames(initial).reverse().join(', ')}. La cuerda 1 es la más aguda. La línea inferior es la más grave.`,
-            `Dall’alto in basso: ${pitchNames(initial).reverse().join(', ')}. La prima corda è la più acuta. La linea in basso è la più grave.`,
-            `De haut en bas : ${pitchNames(initial).reverse().join(', ')}. La corde 1 est la plus aiguë, la ligne du bas représente la plus grave.`,
-            `Von oben nach unten: ${pitchNames(initial).reverse().join(', ')}. Saite 1 klingt am höchsten. Die unterste Linie zeigt die tiefste Saite.`,
+          initial.hand === 'left' ? guideCopy.left : guideCopy.right,
+          guideCopy.strings.replace(
+            '{pitches}',
+            pitchNames(initial).reverse().join(', '),
           ),
-          tr(
-            'One fret raises the pitch by a half step. Fret 12 sounds an octave above the open string.',
-            'Uma casa eleva a nota em um semitom. Os números indicam posições; a casa 12 fica uma oitava acima da corda solta.',
-            'Cada traste eleva la nota un semitono. Los números indican posiciones; el traste 12 está una octava por encima de la cuerda al aire.',
-            'Un tasto vale un semitono. I numeri indicano le posizioni. Al dodicesimo tasto la nota è un’ottava sopra la corda a vuoto.',
-            'Une case vaut un demi-ton. Les numéros indiquent les positions. À la douzième case, la note est une octave au-dessus de la corde à vide.',
-            'Ein Bund entspricht einem Halbton. Die Bundnummern geben die Position an. Bund 12 klingt eine Oktave höher als die leere Saite.',
-          ),
+          guideCopy.octave,
         ],
       ],
+      [guideCopy.symbols, [guideCopy.colors, guideCopy.degrees, guideCopy.enharmonic]],
       [
-        tr(
-          'Read the symbols',
-          'Leia os símbolos',
-          'Lee los símbolos',
-          'Leggere i simboli',
-          'Lire les symboles',
-          'Die Zeichen lesen',
-        ),
-        [
-          tr(
-            'The seven natural pitches each have a color. The five pitches between them use white circles. A pitch keeps its color when its name changes. A black ring marks the scale tonic or chord root.',
-            'As sete alturas naturais têm cores próprias. As cinco alturas entre elas aparecem em círculos brancos. A cor se mantém quando o nome muda. O anel preto marca a tônica da escala ou a fundamental do acorde.',
-            'Las siete alturas naturales tienen colores propios. Las cinco alturas intermedias llevan círculos blancos. El color se conserva al cambiar el nombre. El anillo negro marca la tónica de la escala o la fundamental del acorde.',
-            'Le sette altezze naturali hanno colori distinti. Le cinque altezze intermedie usano cerchi bianchi. Il colore si conserva al cambiare del nome. L’anello nero indica la tonica della scala o la fondamentale dell’accordo.',
-            'Les sept hauteurs naturelles ont chacune une couleur. Les cinq hauteurs intermédiaires sont en blanc. La couleur reste la même quand le nom change. L’anneau noir marque la tonique de la gamme ou la fondamentale de l’accord.',
-            'Die sieben Stammtöne haben eigene Farben. Die fünf dazwischenliegenden Tonhöhen erscheinen weiß. Die Farbe bleibt gleich, wenn sich der Name ändert. Der schwarze Ring markiert den Grundton der Skala oder des Akkords.',
-          ),
-          tr(
-            'R marks the scale tonic or chord root. Degrees express intervals from that note. The signs ♯ and ♭ mean sharp and flat.',
-            'T indica tônica e F indica fundamental. Os graus expressam intervalos a partir dessa nota. Os sinais ♯ e ♭ indicam sustenido e bemol.',
-            'T indica tónica y F indica fundamental. Los grados expresan intervalos desde esa nota. Los signos ♯ y ♭ indican sostenido y bemol.',
-            'T indica la tonica e F la fondamentale. I gradi misurano gli intervalli da questa nota. ♯ indica il diesis, ♭ il bemolle.',
-            'T désigne la tonique et F la fondamentale. Les degrés indiquent les intervalles depuis cette note. ♯ signifie dièse et ♭ bémol.',
-            'G kennzeichnet den Grundton der Skala oder des Akkords. Die Stufen geben die Intervalle zum Grundton an. ♯ steht für ein Kreuz, ♭ für ein Be.',
-          ),
-          tr(
-            'C♯ and D♭ name the same pitch. The scale degree determines which letter to use. For example, the seventh of F♯ major is E♯.',
-            'C♯ e D♭ indicam a mesma altura. O grau determina a letra: o 7º grau de F♯ maior é E♯. A = lá, B = si, C = dó, D = ré, E = mi, F = fá, G = sol.',
-            'C♯ y D♭ indican la misma altura. El grado determina la letra: el 7.º grado de F♯ mayor es E♯. A = la, B = si, C = do, D = re, E = mi, F = fa, G = sol.',
-            'C♯ e D♭ indicano lo stesso suono. Il grado determina la lettera: il settimo grado di F♯ maggiore è E♯. A = la, B = si, C = do, D = re, E = mi, F = fa, G = sol.',
-            'C♯ et D♭ ont la même hauteur. Le degré détermine la lettre : le septième degré de F♯ majeur est E♯. A = la, B = si, C = do, D = ré, E = mi, F = fa, G = sol.',
-            'C♯ und D♭ klingen gleich. Die Stufe bestimmt den Buchstaben: Die siebte Stufe von Fis-Dur ist E♯. Im Heft gelten internationale Notennamen: B entspricht dem deutschen H, B♭ dem deutschen B.',
-          ),
-        ],
-      ],
-      [
-        tr(
-          'Use the maps',
-          'Use os mapas',
-          'Usa los mapas',
-          'Usare i diagrammi',
-          'Utiliser les diagrammes',
-          'Mit Diagrammen üben',
-        ),
+        guideCopy.maps,
         [
           chartTypes.has('patterns') &&
-            (initial.instrument === 'bass'
-              ? tr(
-                  'Each small diagram gives a starting string and fret. Play from the lower ring to the octave and back.',
-                  'Cada diagrama indica a corda e a casa iniciais. Toque do anel mais grave até a oitava e volte.',
-                  'Cada diagrama indica la cuerda y el traste iniciales. Toca desde la nota rodeada más grave hasta la octava y vuelve.',
-                  'Ogni diagramma indica la corda e il tasto iniziali. Parti dalla nota cerchiata più grave, sali all’ottava e torna indietro.',
-                  'Chaque diagramme indique la corde et la case de départ. Partez de la note entourée la plus grave, montez à l’octave et revenez.',
-                  'Jedes kleine Diagramm nennt Startsaite und Bund. Spiele vom tieferen eingekreisten Ton zur Oktave und zurück.',
-                )
-              : tr(
-                  'Choose one pattern. Find each ring, then play the degrees in order. The pattern number identifies the position. The dots show scale degrees.',
-                  'Escolha um desenho. Localize os anéis e toque os graus em ordem. O número do desenho indica a posição. Os pontos mostram os graus.',
-                  'Elige un patrón. Busca los círculos y toca los grados en orden. El número del patrón indica la posición. Los puntos muestran los grados.',
-                  'Scegli una posizione. Trova le note cerchiate e suona i gradi in ordine. Il numero indica la posizione. I punti mostrano i gradi.',
-                  'Choisissez une position. Repérez les notes entourées et jouez les degrés dans l’ordre. Le numéro indique la position. Les points indiquent les degrés.',
-                  'Wähle ein Griffmuster. Suche die Kreise und spiele die Stufen der Reihe nach. Die Nummer bezeichnet das Muster. Die Punkte zeigen die Stufen.',
-                )),
-          chartTypes.has('tab') &&
-            tr(
-              'Read TAB from left to right. Each line is a string. Play the numbered fret directly below each staff note.',
-              'Leia a tablatura da esquerda para a direita. Cada linha é uma corda. Toque a casa indicada sob cada nota da pauta.',
-              'Lee la tablatura de izquierda a derecha. Cada línea es una cuerda. Toca el traste indicado debajo de cada nota del pentagrama.',
-              'Leggi la tablatura da sinistra a destra. Ogni linea è una corda. Suona il tasto indicato sotto ogni nota del pentagramma.',
-              'Lisez la tablature de gauche à droite. Chaque ligne représente une corde. Jouez la case indiquée sous chaque note de la portée.',
-              'Lies die Tabulatur von links nach rechts. Jede Linie ist eine Saite. Spiele den Bund, der unter der jeweiligen Note steht.',
-            ),
-          tr(
-            'The staff shows written pitches. Each note sounds one octave lower. The tuning at the top gives the actual pitches of the open strings.',
-            'A pauta mostra as notas escritas. Cada nota soa uma oitava abaixo. A afinação no topo indica o som real das cordas soltas.',
-            'El pentagrama muestra las notas escritas. Cada nota suena una octava más grave. La afinación de arriba indica el sonido real de las cuerdas al aire.',
-            'Le note sul pentagramma suonano un’ottava sotto l’altezza scritta. L’accordatura in alto indica le altezze reali delle corde a vuoto.',
-            'Les notes de la portée sonnent une octave plus bas que les notes écrites. L’accordage en haut indique les hauteurs réelles des cordes à vide.',
-            'Jeder Ton klingt eine Oktave tiefer als notiert. Die Stimmung oben zeigt die tatsächlichen Tonhöhen der leeren Saiten.',
-          ),
-          tr(
-            'Start with three notes. Repeat a rhythm, leave a rest, and vary the ending. Listen before adding more notes.',
-            'Comece com três notas. Repita um ritmo, deixe uma pausa e varie o final. Ouça antes de acrescentar mais notas.',
-            'Empieza con tres notas. Repite un ritmo, deja un silencio y varía el final. Escucha antes de añadir más notas.',
-            'Inizia con tre note. Ripeti un ritmo, lascia una pausa e varia il finale. Ascolta prima di aggiungere altre note.',
-            'Commencez avec trois notes. Répétez un rythme, laissez un silence et variez la fin. Écoutez avant d’ajouter des notes.',
-            'Beginne mit drei Tönen. Wiederhole einen Rhythmus, lass eine Pause und variiere den Schluss. Höre erst hin, bevor du weitere Töne hinzufügst.',
-          ),
+            (initial.instrument === 'bass' ? guideCopy.octaveShape : guideCopy.shape),
+          chartTypes.has('tab') && guideCopy.tab,
+          guideCopy.soundingPitch,
+          guideCopy.rhythm,
         ],
       ],
     ];
@@ -1194,37 +1062,8 @@ export async function createAtlas(
       }
     });
     line(page, M, tipTop, R, tipTop);
-    kicker(
-      page,
-      M,
-      tipTop + 20,
-      tr(
-        'BEFORE PLAYING OVER A BACKING TRACK',
-        'ANTES DE TOCAR COM UMA BACKING TRACK',
-        'ANTES DE TOCAR CON UNA PISTA DE ACOMPAÑAMIENTO',
-        'PRIMA DI SUONARE SU UNA BASE',
-        'AVANT DE JOUER SUR UN ACCOMPAGNEMENT',
-        'VOR DEM SPIELEN MIT BEGLEITUNG',
-      ),
-      R - M,
-    );
-    text(
-      page,
-      M,
-      tipTop + 38,
-      tr(
-        'Confirm the key and chord symbols. A scale offers a collection of notes. Listen and target the current chord’s tones.',
-        'Confira a tonalidade e as cifras. A escala oferece um conjunto de notas. Ouça e busque as notas do acorde atual.',
-        'Comprueba la tonalidad y el cifrado de los acordes. Usa las notas de la escala para improvisar y escucha qué notas encajan con el acorde que suena.',
-        'Controlla la tonalità e le sigle degli accordi. La scala offre un insieme di note: ascolta e punta a quelle dell’accordo in corso.',
-        'Vérifiez la tonalité et les symboles d’accords. La gamme fournit une palette de notes. Écoutez l’harmonie et visez les notes de l’accord en cours.',
-        'Prüfe Tonart und Akkordsymbole. Die Skala gibt dir einen Tonvorrat. Höre auf die Harmonie und steuere Töne des gerade klingenden Akkords an.',
-      ),
-      9.5,
-      body,
-      ink,
-      R - M,
-    );
+    kicker(page, M, tipTop + 20, guideCopy.beforePlaying, R - M);
+    text(page, M, tipTop + 38, guideCopy.backing, 9.5, body, ink, R - M);
     footer(page, plan.readingPage);
   }
   function formula(page, s, x, end, top) {
@@ -1291,14 +1130,7 @@ export async function createAtlas(
         x + 11,
         87,
         focused
-          ? tr(
-              'Outside pattern',
-              'Fora do desenho',
-              'Fuera del patrón',
-              'Fuori posizione',
-              'Hors position',
-              'Außerhalb des Griffmusters',
-            )
+          ? guideCopy.outside
           : s.scaleData.family === 'arpeggio'
             ? t.outsideChord
             : t.outsideScale,
@@ -1406,59 +1238,22 @@ export async function createAtlas(
   }
   function exerciseCue(s, rootsOnly) {
     return rootsOnly
-      ? tr(
-          'Play the ringed note on each string, from the lowest string to the highest.',
-          'Toque a nota marcada com um anel em cada corda, da mais grave à mais aguda.',
-          'Toca la nota rodeada en cada cuerda, de la más grave a la más aguda.',
-          'Suona la nota cerchiata su ogni corda, dalla più grave alla più acuta.',
-          'Jouez la note entourée sur chaque corde, de la plus grave à la plus aiguë.',
-          'Spiele den markierten Ton auf jeder Saite, von der tiefsten bis zur höchsten.',
-        )
+      ? guideCopy.ringed
       : s.scaleData.family === 'arpeggio'
-        ? tr(
-            'Play the chord tones one at a time. Reverse the order and finish on the root.',
-            'Toque uma nota do acorde por vez. Inverta a ordem e termine na fundamental.',
-            'Toca las notas del acorde una a una. Vuelve en orden inverso hasta la fundamental.',
-            'Suona le note dell’accordo una alla volta. Torna indietro fino alla fondamentale.',
-            'Jouez les notes de l’accord une à une. Revenez en sens inverse à la fondamentale.',
-            'Spiele die Akkordtöne einzeln. Kehre die Reihenfolge um und ende auf dem Grundton.',
-          )
-        : tr(
-            'Follow the fret numbers from left to right. Play up and back, one note per beat.',
-            'Leia as casas da esquerda para a direita. Suba e desça devagar, uma nota por pulso.',
-            'Lee los trastes de izquierda a derecha. Sube y baja despacio, una nota por pulso.',
-            'Leggi i tasti da sinistra a destra. Sali e scendi lentamente, una nota per battito.',
-            'Lisez les cases de gauche à droite. Montez et redescendez lentement, une note par temps.',
-            'Lies die Bundnummern von links nach rechts. Spiele langsam auf und ab, einen Ton pro Schlag.',
-          );
+        ? guideCopy.chordTones
+        : guideCopy.fretNumbers;
   }
   function exerciseTab(page, s, { kind, start: first, points }, staff, top) {
     const oneString = kind === 'string';
     line(page, M, top, R, top, rule, 1);
-    const title = oneString
-      ? tr(
-          'One octave on one string',
-          'Uma oitava em uma corda',
-          'Una octava en una cuerda',
-          'Un’ottava su una corda',
-          'Une octave sur une corde',
-          'Eine Oktave auf einer Saite',
-        )
-      : tr(
-          'One root on each string',
-          'Uma tônica em cada corda',
-          'Una tónica por cuerda',
-          'Una tonica per corda',
-          'Une tonique par corde',
-          'Ein Grundton pro Saite',
-        );
+    const title = oneString ? guideCopy.octaveTitle : guideCopy.rootTitle;
     text(page, M, top + 16, title, 11.5, bold, accent, (R - M) * 0.62);
     if (oneString)
       text(
         page,
         R,
         top + 16,
-        `${t.string} ${first.string} · ${midiName(s.tuningData.notes[s.strings - first.string], tuningSpelling(s))}`,
+        `${positionLabel(initial.lang, t, 'string', first.string)} · ${midiName(s.tuningData.notes[s.strings - first.string], tuningSpelling(s))}`,
         10,
         bold,
         ink,
@@ -1500,8 +1295,9 @@ export async function createAtlas(
     });
   }
   function startLocation(point) {
-    const fret = point.fret === 0 ? t.open : `${t.fret} ${point.fret}`;
-    return `${t.string} ${point.string} · ${fret}`;
+    const fret =
+      point.fret === 0 ? t.open : positionLabel(initial.lang, t, 'fret', point.fret);
+    return `${positionLabel(initial.lang, t, 'string', point.string)} · ${fret}`;
   }
   function scalePage(entry) {
     const s = entry.state,
@@ -1539,16 +1335,9 @@ export async function createAtlas(
       const cueX = R - width * 0.27;
       drawStaff(page, staff, afterBoard, staffHeight, cueX - 27);
       const mid = afterBoard + staffHeight / 2;
-      const begin = tr('Start', 'Início', 'Inicio', 'Inizio', 'Départ', 'Start');
+      const begin = guideCopy.start;
       const title = `${begin} · ${t.pattern} ${pattern.number}`;
-      const cue = tr(
-        'Play up and back, one note per beat.',
-        'Suba e desça, uma nota por pulso.',
-        'Sube y baja, una nota por pulso.',
-        'Sali e scendi, una nota per battito.',
-        'Montez et redescendez, une note par temps.',
-        'Spiele auf und ab, einen Ton pro Schlag.',
-      );
+      const cue = guideCopy.upDown;
       line(page, cueX - 14, mid - 23, cueX - 14, mid + 23, rule, 1);
       text(page, cueX, mid - 14, title, 10, bold, accent, R - cueX);
       text(
@@ -1627,18 +1416,7 @@ export async function createAtlas(
       : [];
   for (let i = 0; i < plan.extra; i++) {
     const page = pages[i + 1];
-    head(
-      page,
-      plan.entries[i + 1].title,
-      tr(
-        'Click a title to go directly to its scale map.',
-        'Clique em um título para abrir o mapa da escala.',
-        'Haz clic en un título para ir al mapa de la escala.',
-        'Seleziona un titolo per aprire il relativo diagramma.',
-        'Cliquez sur un titre pour accéder au diagramme correspondant.',
-        'Klicke auf einen Titel, um direkt zum zugehörigen Diagramm zu springen.',
-      ),
-    );
+    head(page, plan.entries[i + 1].title, guideCopy.jump);
     if (scope === 'catalog') {
       const entries = chartIndex.slice(
         i * catalogIndexCapacity,
@@ -1702,16 +1480,7 @@ export async function createAtlas(
     `Tukany · ${instrument(initial)} · ${editionTitle} · ${tuningName(initial)}`,
   );
   doc.setAuthor('Lucas Marques');
-  doc.setSubject(
-    tr(
-      'Guided practice scale maps',
-      'Mapas de escalas para prática guiada',
-      'Mapas de escalas para práctica guiada',
-      'Diagrammi di scale per esercizi guidati',
-      'Diagrammes de gammes et exercices guidés',
-      'Skalendiagramme für angeleitetes Üben',
-    ),
-  );
+  doc.setSubject(guideCopy.subject);
   doc.setKeywords([
     'Tukany',
     'scales',

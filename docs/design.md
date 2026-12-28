@@ -64,13 +64,19 @@ Selecting a name applies it to the fretboard. A solid fill and a checkmark
 identify the selection in both themes. A star marks suggestions for the current
 [backing style](backing-tracks.md#which-notes-fit). Names occupy two columns on
 wide screens and one on phones.
+
+The compact search field sits beside the family menu. Its border appears on focus or while a query is present. Search spans the full catalog even when a family is selected. Arrow keys move
+through the matches. The player can clear the query with Escape and return to
+the previous family. Each formula is the accessible description of its scale
+button, so voice commands can use the scale name alone.
+
 Below the fretboard title, each formula button pairs a degree with its spelled
 note. The buttons play in ascending pitch order from the root and highlight the
-corresponding pitch on the fretboard.
+corresponding pitch on the fretboard. The scale picker and band collapse separately.
 
 On phones, the instrument and tuning appear in a compact control, and the
 formula buttons use a four-column grid. A caption identifies the selected
-pattern and its lowest note and degree. The bracket supplies its fret span.
+pattern, its fret span and its lowest note and degree.
 The fretboard and circle center use the tonic spelling chosen for the scale
 formula or supplied by a practice link.
 The Notes/Degrees switch and Show other notes checkbox sit alongside the root legend
@@ -195,7 +201,8 @@ when available, and the interactive setup. See the
 - Settings remain on the homepage, including the expanded tuning list.
 - Scale selection stays above the fretboard. The PDF downloads sit below it.
 - The fretboard spans the configured number of frets at a fixed scale. Narrow
-  screens start at the nut and scroll horizontally. Pattern selection grays out
+  screens open at the nut or center a selected pattern. String names stay
+  pinned while the player scrolls horizontally. Pattern selection grays out
   notes outside the chosen string/fret point set.
 - Thin pattern brackets sit above the frets they describe, each with a centered label such as “Pattern 1”. The brackets mirror for
   handedness. Click once to select and again to clear. Selection must also work
@@ -208,11 +215,11 @@ when available, and the interactive setup. See the
 ## Verification
 
 Compare the board's position before and after opening the instrument settings.
-Check 320, 390, 720, and 1280 CSS-pixel layouts in all six languages, including
-long names and custom tuning. Verify choosing A minor pentatonic, selecting a
-pattern, playing notes, changing handedness, and downloading each PDF by keyboard
-and pointer. Check focus continuity, touch spacing, validation, fixed board size,
-and horizontal page containment. For the printed charts, compare the selected
+Check 320, 390, 720, and 1280 CSS-pixel layouts in every language, including
+long names, East Asian scripts and custom tuning. Verify choosing A minor
+pentatonic, selecting a pattern, playing notes, changing handedness, and
+downloading each PDF by keyboard and pointer. Check focus continuity, touch spacing,
+validation, fixed board size and horizontal page containment. Compare the printed
 pattern, labels and instrument with the practice link in the footer. See the
 [test plan](testing.md) and [usability tasks](roadmap.md).
 

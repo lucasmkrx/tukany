@@ -2,11 +2,22 @@
 import { resumeAudio, suspendWhenIdle } from './audio-idle.mjs';
 import { backingProgressions } from './backing-chart.mjs';
 import { backingSlider, backingSwitch, backingTimeline } from './backing-controls.mjs';
-import { initialBackingStyle, backingPreset } from './backing-styles.mjs';
+import { backingPreset } from './backing-styles.mjs';
+import { bandParams, bandSettings, hasBandParams } from './band-settings.mjs';
 import { borrowedRootMarkup, pitchColor, pitchLabelColor } from './board.mjs';
 import { copy } from './i18n.mjs';
 import { needsLightLabel, rootName, selection } from './music.mjs';
 import { scaleName } from './workspace.mjs';
+
+const storageKey = 'tukany.band.v1';
+
+function readSettings() {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey)) ?? {};
+  } catch {
+    return {};
+  }
+}
 
 // A compact spectrum of the actual mix, with more resolution at low frequencies.
 function levelMeter(element) {
@@ -51,12 +62,17 @@ export function enableBackingTracks(getState) {
     progressions = el('progressions'),
     positions = backingSwitch(progressions),
     message = el('status');
+  const loading = document.createElement('progress');
+  loading.id = 'backing-load';
+  loading.setAttribute('aria-labelledby', message.id);
+  loading.hidden = true;
+  message.after(loading);
   const showTempo = backingSlider(
     el('tempo-trigger'),
     el('tempo-slider'),
     [60, 90, 120, 150, 180, 210],
     ' BPM',
-    setTempo,
+    changeTempo,
   );
   const showVolume = backingSlider(
     el('volume-trigger'),
@@ -67,12 +83,17 @@ export function enableBackingTracks(getState) {
       volume.value = value;
       muted = false;
       syncVolume();
+      remember(false);
     },
   );
-  style.value = initialBackingStyle(selection(getState()).scaleData);
+  const query = new URLSearchParams(location.search);
+  const saved = readSettings();
+  const practice = bandSettings(query, selection(getState()).scaleData, saved);
+  style.value = practice.style;
+  volume.value = practice.volume;
   // Seed a style when it is first chosen, then keep its settings. A
   // scale change during a song must never silently change the groove or BPM.
-  const choices = {};
+  const choices = practice.choices;
   const preset = () =>
     (choices[style.value] ??= backingPreset(
       style.value,
@@ -90,11 +111,35 @@ export function enableBackingTracks(getState) {
     current = 0,
     pass = 0,
     currentBeat = 0,
-    muted = false,
+    muted = practice.muted,
+    warming = false,
     pending = false,
     request = 0,
     failed = false;
   const labels = () => copy[getState().lang];
+
+  function snapshot() {
+    const active = style.value;
+    const take = queued?.take ?? preset().take;
+    return {
+      style: active,
+      volume: volume.valueAsNumber,
+      muted,
+      choices: {
+        ...choices,
+        [active]: { ...preset(), take },
+      },
+    };
+  }
+
+  function remember(share = true) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(snapshot()));
+    } catch {
+      // The current practice session and its link still work without storage.
+    }
+    if (share) document.dispatchEvent(new Event('bandchange'));
+  }
 
   function renderPlay() {
     const t = labels();
@@ -107,6 +152,7 @@ export function enableBackingTracks(getState) {
     panel.classList.toggle('playing', Boolean(transport));
     if (!transport) meter.reset();
     message.hidden = !failed && !pending;
+    loading.hidden = !pending;
     message.textContent = failed ? t.backingFailed : pending ? t.backingLoading : '';
     message.classList.toggle('error', failed);
     el('context').hidden = failed || pending;
@@ -207,16 +253,20 @@ export function enableBackingTracks(getState) {
     const name = labels().backingGrooves[style.value][index];
     groove.label(index, name, name + ' · ' + preset().tempos[index] + ' BPM');
   }
-  function setTempo(value) {
-    const rounded = Number.isFinite(value) ? Math.round(value) : tempo();
-    const next = Math.max(Number(bpm.min), Math.min(Number(bpm.max), rounded));
-    preset().tempos[preset().variant] = next;
+  function drawTempo(next) {
     bpm.value = next;
     showTempo(next);
     labelGroove(preset().variant);
     el('slower').disabled = next === Number(bpm.min);
     el('faster').disabled = next === Number(bpm.max);
+  }
+  function changeTempo(value) {
+    const rounded = Number.isFinite(value) ? Math.round(value) : tempo();
+    const next = Math.max(Number(bpm.min), Math.min(Number(bpm.max), rounded));
+    preset().tempos[preset().variant] = next;
+    drawTempo(next);
     transport?.setTempo(next);
+    remember();
   }
 
   function stop() {
@@ -281,8 +331,9 @@ export function enableBackingTracks(getState) {
   async function preload() {
     if (navigator.connection?.saveData || navigator.onLine === false) return;
     try {
+      warming = true;
       await loadInstruments();
-      await instruments.preloadSounds(settings(), () => {
+      await instruments.preloadSounds(() => {
         try {
           decoder ??= new OfflineAudioContext(2, 1, 48000);
         } catch {
@@ -324,6 +375,7 @@ export function enableBackingTracks(getState) {
     transport = band = null;
     pending = true;
     failed = false;
+    loading.removeAttribute('value');
     renderPlay();
     highlight();
     try {
@@ -332,7 +384,18 @@ export function enableBackingTracks(getState) {
       context ??= new AudioContext({ latencyHint: 'interactive' });
       await Promise.all([resumeAudio(context), loadInstruments()]);
       if (token !== request) return;
-      const ids = await instruments.loadOpening(context, settings(), bank, loads);
+      const ids = await instruments.loadOpening(
+        context,
+        settings(),
+        bank,
+        loads,
+        undefined,
+        (done, total) => {
+          if (token !== request) return;
+          loading.max = total;
+          loading.value = done;
+        },
+      );
       if (token !== request) return;
       start();
       // Alternate performances are optional on a bad connection. A later
@@ -345,7 +408,10 @@ export function enableBackingTracks(getState) {
     }
   }
   function select(bar, nextPass = pass) {
-    queued = null;
+    if (queued) {
+      queued = null;
+      remember();
+    }
     show(bar, -1, nextPass);
     if (transport) {
       try {
@@ -360,7 +426,7 @@ export function enableBackingTracks(getState) {
       t = labels();
     const menu = [style.value, state.lang].join('|');
     if (menu !== menuKey) {
-      if (!menuKey) setTempo(tempo());
+      if (!menuKey) drawTempo(tempo());
       menuKey = menu;
       panel.dataset.style = style.value;
       preset().tempos.forEach((_, i) => labelGroove(i));
@@ -423,6 +489,7 @@ export function enableBackingTracks(getState) {
     if (!transport) {
       preset().take = take;
       render();
+      remember();
       return;
     }
     // Replace an unplayed choice, including when the user slides back to
@@ -431,6 +498,7 @@ export function enableBackingTracks(getState) {
     const next = { take, bars: charts[take].bars };
     queued = take === scheduled && take === preset().take ? null : next;
     cue();
+    remember();
     if (take === scheduled) return;
     try {
       // Keep the current chart and root visible until the new downbeat.
@@ -460,12 +528,13 @@ export function enableBackingTracks(getState) {
     if (button) select(Number(button.dataset.bar));
   });
   style.addEventListener('change', () => {
-    setTempo(tempo());
+    drawTempo(tempo());
     render();
+    remember();
   });
   el('groove').addEventListener('change', ({ target }) => {
     preset().variant = Number(target.value);
-    setTempo(tempo());
+    changeTempo(tempo());
     transport?.setGroove(preset().variant, preset().intensity);
     prepareOpening();
   });
@@ -473,23 +542,55 @@ export function enableBackingTracks(getState) {
     preset().intensity = Number(target.value);
     transport?.setGroove(preset().variant, preset().intensity);
     prepareOpening();
+    remember();
   });
-  bpm.addEventListener('change', () => setTempo(bpm.valueAsNumber));
+  bpm.addEventListener('change', () => changeTempo(bpm.valueAsNumber));
   bpm.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') bpm.blur();
   });
-  el('slower').addEventListener('click', () => setTempo(tempo() - 1));
-  el('faster').addEventListener('click', () => setTempo(tempo() + 1));
+  el('slower').addEventListener('click', () => changeTempo(tempo() - 1));
+  el('faster').addEventListener('click', () => changeTempo(tempo() + 1));
   el('mute').addEventListener('click', () => {
     if (!Number(volume.value)) {
       volume.value = volume.defaultValue;
       muted = false;
     } else muted = !muted;
     syncVolume();
+    remember(false);
   });
   window.addEventListener('pagehide', stop);
-  window.addEventListener('online', preload);
-  preload();
+  // Reading the fretboard or exporting a chart requires no band downloads.
+  function warm(event) {
+    if (warming || event.target.closest('#backing-collapse')) return;
+    if (event.target.closest('button, input, select')) preload();
+  }
+  play.addEventListener('pointerenter', warm);
+  panel.addEventListener('pointerdown', warm);
+  panel.addEventListener('focusin', warm);
+  window.addEventListener('online', () => {
+    if (warming) preload();
+  });
   syncVolume();
-  return () => render();
+  const update = () => {
+    const firstRender = !score;
+    render();
+    // Opening a favorite or a shared session also restores the band on
+    // the next home visit, just like the associated instrument and scale.
+    if (firstRender && hasBandParams(query)) remember(false);
+  };
+  update.params = (compact) => {
+    const params = bandParams(snapshot());
+    if (compact) {
+      // A change of scale can also change the default accompaniment. Only
+      // omit the band when reopening the link would yield this exact preset.
+      const defaults = bandSettings(
+        new URLSearchParams(),
+        selection(getState()).scaleData,
+      );
+      if (params.toString() === bandParams(defaults).toString())
+        return new URLSearchParams();
+    }
+    return params;
+  };
+  return update;
 }

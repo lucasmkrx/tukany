@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInThisContext } from 'node:vm';
 import { readPracticeLink } from '../src/practice-link.mjs';
-import { createAtlas } from '../src/pdf.mjs';
+import { pdfCopy } from '../src/pdf-copy.mjs';
+import { createAtlas, pdfFonts } from '../src/pdf.mjs';
 import { LANGUAGES } from '../src/locales.mjs';
 import { FAMILIES, SCALES } from '../src/catalog.mjs';
 import { copy } from '../src/i18n.mjs';
@@ -18,6 +19,13 @@ const asset = async (path) =>
   new Uint8Array(await readFile(new URL(`../public/${path}`, import.meta.url)));
 test('individual charts are single, localized pages for guitar and bass', async () => {
   for (const state of [
+    ...['ja', 'zh', 'ko', 'ru', 'id'].map((lang) => ({
+      instrument: 'guitar',
+      strings: 6,
+      root: 6,
+      scale: 'major',
+      lang,
+    })),
     { instrument: 'guitar', strings: 6, root: 7, scale: 'major', lang: 'en' },
     { instrument: 'guitar', strings: 6, root: 5, scale: 'minor-blues', lang: 'it' },
     { instrument: 'bass', strings: 4, root: 5, scale: 'minor-blues', lang: 'fr' },
@@ -103,6 +111,13 @@ test('individual charts are single, localized pages for guitar and bass', async 
       .filter(([, o]) => o instanceof PDFLib.PDFDict)
       .map(([, o]) => o.get(PDFLib.PDFName.of('BaseFont'))?.toString() ?? '')
       .join(' ');
+    assert.equal(doc.getSubject(), pdfCopy[state.lang].subject);
+    if (pdfFonts[state.lang]) {
+      for (const path of pdfFonts[state.lang])
+        assert.ok(names.includes(path.split('/').at(-1).replace('.ttf', '')));
+      assert.doesNotMatch(names, /Literata|DejaVu/);
+      continue;
+    }
     assert.match(names, /\/DejaVuSans(?:-\d+)?(?:\s|$)/);
     assert.match(names, /DejaVuSans-Bold/);
     assert.match(names, /Literata-Bold/);
@@ -480,5 +495,28 @@ test('a single-key book keeps the same tonic on every chart and practice link', 
     const play = doc.context.lookup(page.node.Annots().get(0));
     const url = new URL(play.get(key('A')).get(key('URI')).decodeText());
     assert.equal(url.searchParams.get('key'), 'Bb');
+  }
+});
+
+test('every edition supplies guide text and East Asian fonts cover the translated catalog', async () => {
+  for (const lang of Object.keys(LANGUAGES)) {
+    assert.deepEqual(Object.keys(pdfCopy[lang]).sort(), Object.keys(pdfCopy.en).sort());
+    assert.ok(Object.values(pdfCopy[lang]).every((s) => s.trim()));
+    assert.match(pdfCopy[lang].strings, /\{pitches\}/);
+    if (!pdfFonts[lang]) continue;
+    const text =
+      JSON.stringify([
+        copy[lang],
+        pdfCopy[lang],
+        SCALES.map((scale) => scale.name[lang]),
+        Object.values(FAMILIES).map((f) => f[lang]),
+      ]) + '♭♮♯↗→·–';
+    for (const path of pdfFonts[lang]) {
+      const face = globalThis.fontkit.create(await asset(path));
+      const missing = [...new Set(text)].filter(
+        (c) => !face.hasGlyphForCodePoint(c.codePointAt(0)),
+      );
+      assert.deepEqual(missing, [], path);
+    }
   }
 });

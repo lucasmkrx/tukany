@@ -12,6 +12,11 @@ const intervalNames = {
     it: 'unisono',
     fr: 'unisson',
     de: 'Prime',
+    ja: '完全1度',
+    zh: '纯一度',
+    ko: '완전1도',
+    id: 'prim murni',
+    ru: 'чистая прима',
   },
   b2: {
     en: 'minor second',
@@ -20,6 +25,11 @@ const intervalNames = {
     it: 'seconda minore',
     fr: 'seconde mineure',
     de: 'kleine Sekunde',
+    ja: '短2度',
+    zh: '小二度',
+    ko: '단2도',
+    id: 'sekon minor',
+    ru: 'малая секунда',
   },
   2: {
     en: 'major second',
@@ -28,6 +38,11 @@ const intervalNames = {
     it: 'seconda maggiore',
     fr: 'seconde majeure',
     de: 'große Sekunde',
+    ja: '長2度',
+    zh: '大二度',
+    ko: '장2도',
+    id: 'sekon mayor',
+    ru: 'большая секунда',
   },
   '#2': {
     en: 'augmented second',
@@ -36,6 +51,11 @@ const intervalNames = {
     it: 'seconda aumentata',
     fr: 'seconde augmentée',
     de: 'übermäßige Sekunde',
+    ja: '増2度',
+    zh: '增二度',
+    ko: '증2도',
+    id: 'sekon lebih',
+    ru: 'увеличенная секунда',
   },
   bb3: {
     en: 'diminished third',
@@ -44,6 +64,11 @@ const intervalNames = {
     it: 'terza diminuita',
     fr: 'tierce diminuée',
     de: 'verminderte Terz',
+    ja: '減3度',
+    zh: '减三度',
+    ko: '감3도',
+    id: 'terts kurang',
+    ru: 'уменьшённая терция',
   },
   b3: {
     en: 'minor third',
@@ -52,6 +77,11 @@ const intervalNames = {
     it: 'terza minore',
     fr: 'tierce mineure',
     de: 'kleine Terz',
+    ja: '短3度',
+    zh: '小三度',
+    ko: '단3도',
+    id: 'terts minor',
+    ru: 'малая терция',
   },
   3: {
     en: 'major third',
@@ -60,6 +90,11 @@ const intervalNames = {
     it: 'terza maggiore',
     fr: 'tierce majeure',
     de: 'große Terz',
+    ja: '長3度',
+    zh: '大三度',
+    ko: '장3도',
+    id: 'terts mayor',
+    ru: 'большая терция',
   },
   b4: {
     en: 'diminished fourth',
@@ -68,6 +103,11 @@ const intervalNames = {
     it: 'quarta diminuita',
     fr: 'quarte diminuée',
     de: 'verminderte Quarte',
+    ja: '減4度',
+    zh: '减四度',
+    ko: '감4도',
+    id: 'kuart kurang',
+    ru: 'уменьшённая кварта',
   },
   4: {
     en: 'perfect fourth',
@@ -76,6 +116,11 @@ const intervalNames = {
     it: 'quarta giusta',
     fr: 'quarte juste',
     de: 'reine Quarte',
+    ja: '完全4度',
+    zh: '纯四度',
+    ko: '완전4도',
+    id: 'kuart murni',
+    ru: 'чистая кварта',
   },
   '#4': {
     en: 'augmented fourth',
@@ -84,6 +129,11 @@ const intervalNames = {
     it: 'quarta aumentata',
     fr: 'quarte augmentée',
     de: 'übermäßige Quarte',
+    ja: '増4度',
+    zh: '增四度',
+    ko: '증4도',
+    id: 'kuart lebih',
+    ru: 'увеличенная кварта',
   },
   b5: {
     en: 'diminished fifth',
@@ -92,6 +142,11 @@ const intervalNames = {
     it: 'quinta diminuita',
     fr: 'quinte diminuée',
     de: 'verminderte Quinte',
+    ja: '減5度',
+    zh: '减五度',
+    ko: '감5도',
+    id: 'kuint kurang',
+    ru: 'уменьшённая квинта',
   },
   5: {
     en: 'perfect fifth',
@@ -100,6 +155,11 @@ const intervalNames = {
     it: 'quinta giusta',
     fr: 'quinte juste',
     de: 'reine Quinte',
+    ja: '完全5度',
+    zh: '纯五度',
+    ko: '완전5도',
+    id: 'kuint murni',
+    ru: 'чистая квинта',
   },
   '#5': {
     en: 'augmented fifth',
@@ -108,6 +168,11 @@ const intervalNames = {
     it: 'quinta aumentata',
     fr: 'quinte augmentée',
     de: 'übermäßige Quinte',
+    ja: '増5度',
+    zh: '增五度',
+    ko: '증5도',
+    id: 'kuint lebih',
+    ru: 'увеличенная квинта',
   },
   b6: {
     en: 'minor sixth',
@@ -116,6 +181,11 @@ const intervalNames = {
     it: 'sesta minore',
     fr: 'sixte mineure',
     de: 'kleine Sexte',
+    ja: '短6度',
+    zh: '小六度',
+    ko: '단6도',
+    id: 'sekst minor',
+    ru: 'малая секста',
   },
   6: {
     en: 'major sixth',
@@ -124,6 +194,11 @@ const intervalNames = {
     it: 'sesta maggiore',
     fr: 'sixte majeure',
     de: 'große Sexte',
+    ja: '長6度',
+    zh: '大六度',
+    ko: '장6도',
+    id: 'sekst mayor',
+    ru: 'большая секста',
   },
   '#6': {
     en: 'augmented sixth',
@@ -132,6 +207,11 @@ const intervalNames = {
     it: 'sesta aumentata',
     fr: 'sixte augmentée',
     de: 'übermäßige Sexte',
+    ja: '増6度',
+    zh: '增六度',
+    ko: '증6도',
+    id: 'sekst lebih',
+    ru: 'увеличенная секста',
   },
   bb7: {
     en: 'diminished seventh',
@@ -140,6 +220,11 @@ const intervalNames = {
     it: 'settima diminuita',
     fr: 'septième diminuée',
     de: 'verminderte Septime',
+    ja: '減7度',
+    zh: '减七度',
+    ko: '감7도',
+    id: 'septim kurang',
+    ru: 'уменьшённая септима',
   },
   b7: {
     en: 'minor seventh',
@@ -148,6 +233,11 @@ const intervalNames = {
     it: 'settima minore',
     fr: 'septième mineure',
     de: 'kleine Septime',
+    ja: '短7度',
+    zh: '小七度',
+    ko: '단7도',
+    id: 'septim minor',
+    ru: 'малая септима',
   },
   7: {
     en: 'major seventh',
@@ -156,13 +246,31 @@ const intervalNames = {
     it: 'settima maggiore',
     fr: 'septième majeure',
     de: 'große Septime',
+    ja: '長7度',
+    zh: '大七度',
+    ko: '장7도',
+    id: 'septim mayor',
+    ru: 'большая септима',
   },
+};
+const degreeLabel = {
+  en: 'degree',
+  pt: 'grau',
+  es: 'grado',
+  it: 'grado',
+  fr: 'degré',
+  de: 'Stufe',
+  ja: '度数',
+  zh: '音级',
+  ko: '도수',
+  id: 'tingkat',
+  ru: 'ступень',
 };
 export function intervalName(degree, lang = 'en') {
   const language = normalizeLanguage(lang);
   const normalized = String(degree).replaceAll('♭', 'b').replaceAll('♯', '#');
   return (
     intervalNames[normalized]?.[language] ??
-    `${{ en: 'degree', pt: 'grau', es: 'grado', it: 'grado', fr: 'degré', de: 'Stufe' }[language]} ${prettyDegree(normalized)}`
+    `${degreeLabel[language]} ${prettyDegree(normalized)}`
   );
 }

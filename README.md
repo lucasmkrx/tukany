@@ -4,7 +4,7 @@ Tukany is a free, open-source guitar and bass scale finder. See and hear notes o
 an interactive fretboard, play along with a backing band, or download printable
 PDF charts for your tuning and handedness. No account is required.
 
-[**Open the explorer**](https://tukany.com/) · [Português (Brasil)](https://tukany.com/pt/) · [Español](https://tukany.com/es/) · [Italiano](https://tukany.com/it/) · [Français](https://tukany.com/fr/) · [Deutsch](https://tukany.com/de/)
+[**Open the explorer**](https://tukany.com/) · [Português (Brasil)](https://tukany.com/pt/) · [Español](https://tukany.com/es/) · [Italiano](https://tukany.com/it/) · [Français](https://tukany.com/fr/) · [Deutsch](https://tukany.com/de/) · [日本語](https://tukany.com/ja/) · [简体中文](https://tukany.com/zh/) · [한국어](https://tukany.com/ko/) · [Bahasa Indonesia](https://tukany.com/id/) · [Русский](https://tukany.com/ru/)
 
 [Scale chart](https://tukany.com/scale-chart/) · [Tuning chart](https://tukany.com/tuning-chart/) · [PDF downloads](#printable-guitar-and-bass-guides) · [Backing tracks](docs/backing-tracks.md) · [Run locally](#run-locally)
 
@@ -35,17 +35,19 @@ that instrument. Both tables are readable without JavaScript.
 | [C major on left-handed guitar](https://tukany.com/?key=C&hand=left)                                          | Play a fret to find the same pitch on the treble staff.                                     |
 | [D natural minor on Drop C bass](https://tukany.com/?key=D&scale=natural-minor&instrument=bass&tuning=drop-c) | Switch the fret labels to degrees to find the root, minor third, and fifth across the neck. |
 
-After choosing a key, scale or pattern, copy the browser address to share the
-same diagram, including tuning, orientation and labels. Opening a language
-edition without a practice query resumes the instrument and scale saved on
-that device. The theme and PDF paper size stay on the device.
+Choose **Copy practice link** to share the instrument, tuning, fingering,
+labels and backing band settings. If the browser blocks
+copying, select the link and copy it manually. Open **Favorites** to save
+several [setups on this device](docs/assets/practice.png). Reopening a link leaves playback stopped.
+The theme, PDF paper size, volume and mute setting stay on the device.
 
 ### Find notes and fingering patterns
 
 Choose a root note on the circle of fifths, then pick a scale. Common scales appear
-first on a fresh visit. To find Dorian, for example, open **Scale family**, choose
-**Major & modes**, then select **Dorian**. Browsing families keeps the current
-scale on the fretboard. The formula pairs each degree with its note name.
+first on a fresh visit. Type `Dorian` or `1 2 b3 4 5 6 b7` in **Search** beside the scale family.
+Use the arrow keys to browse and Enter to apply a result. You can also choose
+**Major & modes** under **Scale family**. Browsing keeps the current scale on
+the fretboard. The formula pairs each degree with its note name.
 Select a pair to hear it and highlight the pitch on the neck. You can also open
 a custom formula in a practice link, such as [A minor triad with degrees 1 ♭3 5](https://tukany.com/?key=A&formula=1+b3+5).
 
@@ -58,14 +60,15 @@ Choose **Customize tuning** to start from the current tuning. Use **−** or **+
 to move a string one semitone, or type a note and octave such as `E2`. Select
 **Apply tuning** to update the fretboard and practice link.
 
-The fretboard displays the full neck. On narrow screens it starts at the nut,
-and you can scroll horizontally to reach the upper frets. The display controls
+The fretboard displays the full neck. On narrow screens it starts at the nut
+when no pattern is selected. Selecting or opening a saved pattern brings its
+frets into view. String names stay pinned as you scroll. The display controls
 inside the fretboard let you switch between note names and degrees or show notes
 outside the scale. Thin pattern brackets sit above the
 frets they cover, labeled Pattern 1, Pattern 2, and so on.
 Vertical lines connect each bracket to the neck. Click a bracket to highlight
 the frets in that shape. Click it again to restore the full scale.
-A compact caption identifies the selected pattern and its lowest note. Each bracket’s tooltip and accessible description include its fret range and shape or starting string.
+A compact caption gives the pattern, fret range and lowest note. Each bracket’s tooltip and accessible description include its fret range and shape or starting string.
 
 Six-string guitar offers five compact CAGED positions for major and natural
 minor, five two-notes-per-string shapes for major/minor pentatonic, and five
@@ -119,6 +122,22 @@ outline marks a root outside your scale. Choosing **Bass** leaves the bass
 line for you to play. See [backing tracks](docs/backing-tracks.md) for
 progressions, grooves, tempo and volume controls.
 
+Collapse the scale picker or band to make room for the neck and staff.
+The band's Play and Stop button remains available.
+
+### Practice offline
+
+Open **Offline practice** at the bottom of the page while connected. Wait for
+confirmation that the explorer and charts are ready. To use PDFs offline,
+export a chart online in each language you plan to use. Japanese, Simplified
+Chinese and Korean have separate print fonts. To practice with any style, choose
+**Save all backing sounds** (up to 57 MB). You can cancel and resume the
+download. The app also offers installation where supported.
+
+Favorites and offline content live in browser storage. Before a trip, reopen
+the app offline and try the setup you plan to use. Clearing site data removes
+local saves, so keep a copy of important practice links.
+
 ### Switch themes
 
 Tukany opens in Light on first visit, even on a device set to dark mode. Use the
@@ -170,16 +189,17 @@ page take you back to the contents or catalog index.
 - **44 tuning presets** for 6- and 7-string guitar and 4-, 5-, and 6-string bass,
   plus custom tuning pitches.
 - Left- and right-handed fretboards with 20, 21, 22, or 24 frets and note or degree labels.
-- American English, Brazilian Portuguese, Spanish, Italian, French, and German.
+- [11 languages](docs/discovery.md#language-editions) including American English,
+  Brazilian Portuguese, Spanish, Italian, French, German, Japanese, Simplified
+  Chinese, Korean, Indonesian and Russian.
 - Remembered instrument setups, keyboard controls, and shareable URLs.
 - Scale-derived fingering patterns that highlight exact string and fret positions,
   plus a note-map fallback for unsupported shapes.
 - Interactive staff notation with written and sounding pitches, string and
   fret details, and pattern highlights.
 - Individual guitar and bass notes synthesized locally.
-- Backing tracks in seven styles. On the first visit the explorer can download
-  about 57 MB of [instrument sounds](docs/backing-tracks.md#sound-and-connection)
-  in the background. The band starts only when you press **Play**.
+- Backing tracks in seven styles. The band prepares [instrument sounds](docs/backing-tracks.md#sound-and-connection)
+  for the selected chart as you interact with its controls. Playback starts on **Play**.
 - Printable charts, 12-key transposition guides and single-root collections.
 
 The [design notes](docs/design.md) explain the research and layout decisions.
@@ -203,7 +223,7 @@ share a pitch model in the [Tukany case study](https://lucasgmarques.com/project
 The app draws the fretboard with HTML and CSS, plays notes with Web Audio,
 and serves Font Awesome Free icons locally.
 Node.js provides the test runner, static build, preview server, and PDF CLI.
-pdf-lib and fontkit are vendored with their license notices. Prettier and Playwright
+pdf-lib and fontkit are vendored with their license notices. Prettier, Playwright and axe-core
 are development dependencies. See the [design tradeoffs](docs/architecture.md#decisions-and-tradeoffs)
 and [project case study](docs/case-study.md) for the reasoning behind this approach.
 
@@ -228,9 +248,13 @@ includes a localized Markdown version at `index.md`, such as the
 
 - [robots.txt](https://tukany.com/robots.txt) publishes the crawl rules and points
   to the [sitemap](https://tukany.com/sitemap.xml) of canonical HTML pages.
-- [llms.txt](https://tukany.com/llms.txt) links to reference material for readers
-  and assistants. [llms-full.txt](https://tukany.com/llms-full.txt) includes
-  English formulas, pitches and playable examples.
+- [llms.txt](https://tukany.com/llms.txt) links to all 11 languages. Each
+  explorer has a directory and a full catalog with note spellings, tunings
+  and playable examples. Compare the [English catalog](https://tukany.com/llms-full.txt)
+  with the [Japanese catalog](https://tukany.com/ja/llms-full.txt).
+
+With the local preview running, `npm run check:discovery` compares the served
+HTML, Markdown, directories, catalogs, sitemap and crawl rules with `dist/`.
 
 The [discovery guide](docs/discovery.md) explains how search engines and
 answer services can find the content, how to verify a build, and how to submit

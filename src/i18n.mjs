@@ -4,10 +4,30 @@
 import it from './i18n-it.mjs';
 import fr from './i18n-fr.mjs';
 import de from './i18n-de.mjs';
+import ja from './i18n-ja.mjs';
+import zh from './i18n-zh.mjs';
+import ko from './i18n-ko.mjs';
+import id from './i18n-id.mjs';
+import ru from './i18n-ru.mjs';
+// These editions use the international genre names.
+const genres = {
+  styleBlues: 'Blues',
+  styleBossa: 'Bossa nova',
+  styleFunk: 'Funk',
+  styleSwing: 'Jazz swing',
+  styleMetal: 'Metal',
+  styleRock: 'Rock',
+  styleSoul: 'Soul',
+};
 export const copy = {
-  it,
-  fr,
-  de,
+  it: { ...it, ...genres },
+  fr: { ...fr, ...genres },
+  de: { ...de, ...genres },
+  ja,
+  zh,
+  ko,
+  id: { ...id, ...genres },
+  ru,
   en: {
     pdfDownloads: 'PDF downloads',
     scalesAndArpeggios: 'Scales and arpeggios',
@@ -78,6 +98,7 @@ export const copy = {
     backingTracks: 'Backing track',
     playBacking: 'Play backing track',
     stopBacking: 'Stop backing track',
+    ...genres,
     backingStyle: 'Style',
     backingGroove: 'Groove',
     backingIntensity: 'Intensity',
@@ -268,6 +289,7 @@ export const copy = {
     backingTracks: 'Acompanhamento',
     playBacking: 'Tocar acompanhamento',
     stopBacking: 'Parar acompanhamento',
+    ...genres,
     backingStyle: 'Estilo',
     backingGroove: 'Levada',
     backingIntensity: 'Intensidade',
@@ -461,6 +483,7 @@ export const copy = {
     backingTracks: 'Acompañamiento',
     playBacking: 'Reproducir acompañamiento',
     stopBacking: 'Detener acompañamiento',
+    ...genres,
     backingStyle: 'Estilo',
     backingGroove: 'Ritmo',
     backingIntensity: 'Intensidad',

@@ -2,11 +2,13 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chartKinds, pageUrl, siteOrigin } from '../src/site.mjs';
+import { chartKinds, pageUrl, practiceExamples, siteOrigin } from '../src/site.mjs';
 import { robots, sitemap } from '../scripts/sitemap.mjs';
-import { assistantDirectory, textCatalog } from '../scripts/llms.mjs';
-import { LANGUAGES } from '../src/locales.mjs';
-import { SCALES, TUNINGS, spellScale, midiName } from '../src/music.mjs';
+import { assistantDirectory, markdownPage, textCatalog } from '../scripts/llms.mjs';
+import { LANGUAGES, tuningName } from '../src/locales.mjs';
+import { discoveryCopy } from '../src/discovery-copy.mjs';
+import { copy } from '../src/i18n.mjs';
+import { SCALES, TUNINGS, spellScale, midiName, prettyDegree } from '../src/music.mjs';
 import { readPracticeLink } from '../src/practice-link.mjs';
 import { scaleRow } from '../src/scale-chart.mjs';
 
@@ -57,7 +59,10 @@ test('assistant directory includes every HTML and Markdown edition and portable 
     new Set([
       ...urls,
       ...urls.map((url) => url + 'index.md'),
-      siteOrigin + '/llms-full.txt',
+      ...languages.map((lang) => pageUrl(lang) + 'llms-full.txt'),
+      ...languages
+        .filter((lang) => lang !== 'en')
+        .map((lang) => pageUrl(lang) + 'llms.txt'),
     ]),
   );
   const examples = links
@@ -76,32 +81,99 @@ test('assistant directory includes every HTML and Markdown edition and portable 
   assert.ok(directory.includes(`${TUNINGS.length} tuning presets`));
 });
 
-test('plain-text reference links and pitches cover the complete playable catalog', () => {
-  const rows = textCatalog()
-    .split('\n')
-    .filter((line) => line.startsWith('- [') && line.includes(') · '));
-  assert.equal(rows.length, SCALES.length + TUNINGS.length);
-  const scales = new Set(),
-    tunings = new Set();
-  for (const row of rows) {
-    const url = new URL(row.match(/\]\(([^)]+)\)/)[1]);
-    assert.equal(url.origin + url.pathname, pageUrl('en'));
-    assert.equal(url.searchParams.get('key'), 'C');
-    const { state } = readPracticeLink(url.searchParams);
-    if (row.includes('-string ')) {
-      const tuning = TUNINGS.find((item) => item.id === state.tuning);
-      assert.ok(
-        row.endsWith(tuning.notes.map((n) => midiName(n, tuning.preferred)).join(' ')),
-        row,
-      );
-      tunings.add(tuning.id);
-    } else {
-      assert.ok(row.endsWith(spellScale(state).join(' ')), row);
-      scales.add(state.scale);
+test('each directory, guide and full catalog shares the local practice links and answers', () => {
+  for (const lang of languages) {
+    const home = pageUrl(lang);
+    const info = discoveryCopy[lang];
+    const t = copy[lang];
+    const directory = assistantDirectory(lang);
+    const guide = markdownPage(lang);
+    const catalog = textCatalog(lang);
+    assert.match(directory, /^# Tukany\n\n> [^\n]+Lucas Marques[^\n]+\n/, lang);
+    assert.ok(directory.includes(`](${home}llms-full.txt)`));
+    assert.ok(directory.includes(String(SCALES.length)));
+    assert.ok(directory.includes(String(TUNINGS.length)));
+    for (const kind of kinds) {
+      const url = pageUrl(lang, kind);
+      assert.ok(directory.includes(`](${url})`));
+      assert.ok(directory.includes(`](${url}index.md)`));
     }
+    for (const source of [directory, guide, catalog]) {
+      assert.doesNotMatch(source, /undefined|\{\w+\}/, lang);
+      assert.ok(source.includes(`## ${info.examplesHeading}`));
+      for (const { label, href } of practiceExamples(lang)) {
+        assert.ok(source.includes(`[${label}](${href})`), href);
+      }
+      for (const [, href] of source.matchAll(/\]\((https:\/\/[^)]+)\)/g)) {
+        const url = new URL(href);
+        if (url.origin === siteOrigin) {
+          assert.ok(href.startsWith(home), href);
+          assert.equal(url.searchParams.has('lang'), false, href);
+        }
+      }
+      assert.ok(source.includes(t.credits));
+      assert.ok(source.includes('CC BY 4.0'));
+    }
+    for (const { question, answer, id } of info.questions) {
+      for (const source of [catalog, guide]) {
+        assert.ok(source.includes(`[${question}](${home}#answer-${id})`));
+        assert.ok(source.includes(answer));
+      }
+    }
+    const formula = new URL(catalog.match(/\]\(([^)]+[?&]formula=[^)]+)\)/)[1]);
+    const state = readPracticeLink(formula.searchParams).state;
+    assert.equal(formula.hash, '#pdf-export');
+    assert.equal(state.root, 9);
+    assert.equal(state.scale, 'custom');
+    assert.deepEqual(spellScale(state), ['A', 'C', 'D', 'E', 'G']);
   }
-  assert.deepEqual(scales, new Set(SCALES.map(({ id }) => id)));
-  assert.deepEqual(tunings, new Set(TUNINGS.map(({ id }) => id)));
+});
+
+test('every plain-text catalog reproduces all localized names, formulas, notes and playable tunings', () => {
+  for (const lang of languages) {
+    const rows = [
+      ...textCatalog(lang).matchAll(/^- \[([^\]]+)\]\(([^)]+)\) · (\S+) · (.+)$/gm),
+    ];
+    assert.equal(rows.length, SCALES.length + TUNINGS.length, lang);
+    const scales = new Set(),
+      tunings = new Set();
+    for (const [row, label, href, id, details] of rows) {
+      const url = new URL(href);
+      assert.equal(url.origin + url.pathname, pageUrl(lang), row);
+      assert.equal(url.searchParams.get('key'), 'C', row);
+      assert.equal(url.hash, '#fretboard', row);
+      const { state } = readPracticeLink(url.searchParams);
+      const tuning = TUNINGS.find((item) => item.id === id);
+      if (tuning) {
+        assert.equal(state.tuning, id, row);
+        assert.equal(state.instrument, tuning.instrument, row);
+        assert.equal(state.strings, tuning.strings, row);
+        const instrument = discoveryCopy[lang].stringGroup
+          .replace('{instrument}', copy[lang][tuning.instrument])
+          .replace('{strings}', tuning.strings);
+        assert.equal(label, `${instrument} · ${tuningName(tuning, lang)}`, row);
+        assert.equal(
+          details,
+          tuning.notes.map((n) => midiName(n, tuning.preferred)).join(' '),
+          row,
+        );
+        tunings.add(id);
+      } else {
+        const scale = SCALES.find((item) => item.id === id);
+        assert.ok(scale, row);
+        assert.equal(state.scale, id, row);
+        assert.equal(label, scale.name[lang], row);
+        assert.equal(
+          details,
+          `${scale.formula.map(prettyDegree).join(' ')} · ${spellScale(state).join(' ')}`,
+          row,
+        );
+        scales.add(id);
+      }
+    }
+    assert.deepEqual(scales, new Set(SCALES.map(({ id }) => id)), lang);
+    assert.deepEqual(tunings, new Set(TUNINGS.map(({ id }) => id)), lang);
+  }
 });
 
 test('chart notes and links agree for both instruments and all roots, including enharmonics', () => {

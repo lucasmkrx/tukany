@@ -9,6 +9,7 @@ import {
   fretFill,
   pitchPreference,
 } from './music.mjs';
+import { positionLabel } from './locales.mjs';
 import { copy } from './i18n.mjs';
 import { patternRanges } from './pattern-ranges.mjs';
 
@@ -74,6 +75,7 @@ export function borrowedRootMarkup(state, chord, boardHeight) {
 function neckMarkup(model, layout, top, t) {
   const { lo, hi, rows } = model;
   const parts = [];
+  const names = [];
   for (let fret = lo; fret <= hi; fret++) {
     const [left, right] = layout.edges(fret);
     const overhang = 12 + (hi - fret) * 0.12;
@@ -90,14 +92,17 @@ function neckMarkup(model, layout, top, t) {
     const name = noteName(midi, pitchPreference(model.state));
     parts.push(
       `<span class="board-string" style="${box(layout.left, y - gauge / 2, layout.right - layout.left, gauge)}"></span>`,
-      `<span class="string-label" style="${position(layout.labelX, y)}">${labelLines(name)}</span>`,
+    );
+    names.push(
+      `<span class="string-label" style="top:${layout.y(row)}px">${labelLines(name)}</span>`,
     );
   });
   if (layout.nut !== null)
     parts.push(
       `<span class="board-nut" style="${box(layout.nut - 2, top + layout.top - 12, 4, layout.bottom - layout.top + 24)}"></span>`,
     );
-  return `<div class="neck-details" aria-hidden="true">${parts.join('')}</div>`;
+  return `<div class="neck-details" aria-hidden="true">${parts.join('')}
+    <div class="string-names" style="top:${top}px;height:${layout.height}px">${names.join('')}</div></div>`;
 }
 
 export function boardMarkup(state, options = {}) {
@@ -133,7 +138,7 @@ export function boardMarkup(state, options = {}) {
     .map(({ pattern, left, right, hitLeft, hitRight, lane, label }) => {
       const details = [
         bass
-          ? `${t.string} ${pattern.startRow + 1}`
+          ? positionLabel(model.state.lang, t, 'string', pattern.startRow + 1)
           : pattern.shape && t.patternShape.replace('{shape}', pattern.shape),
         `${t.frets} ${fretLabel(pattern)}`,
         `${t.startingDegree} ${pattern.startDegree}`,
@@ -166,8 +171,8 @@ export function boardMarkup(state, options = {}) {
       n.root ? (arpeggio ? t.chordRoot : t.root) : '',
       n.inScale ? `${t.degree} ${n.degree}` : arpeggio ? t.outsideChord : t.outsideScale,
       muted ? t.noteOutsideRange : '',
-      `${t.string} ${n.string}`,
-      n.fret === 0 ? t.open : `${t.fret} ${n.fret}`,
+      positionLabel(model.state.lang, t, 'string', n.string),
+      n.fret === 0 ? t.open : positionLabel(model.state.lang, t, 'fret', n.fret),
     ]
       .filter(Boolean)
       .join(', ');

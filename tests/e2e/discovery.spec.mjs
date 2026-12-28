@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { test, expect } from './practice-test.mjs';
-import { chartPath, siteOrigin } from '../../src/site.mjs';
+import {
+  chartKinds,
+  chartPath,
+  pageUrl,
+  practiceExamples,
+  siteOrigin,
+} from '../../src/site.mjs';
 import { copy } from '../../src/i18n.mjs';
 import { LANGUAGES } from '../../src/locales.mjs';
 
@@ -21,18 +27,22 @@ test('a crawler can fetch every sitemap entry and the assistant directory', asyn
   const robots = await request.get('/robots.txt');
   expect(robots.headers()['content-type']).toContain('text/plain');
   expect(await robots.text()).toContain(`Sitemap: ${siteOrigin}/sitemap.xml`);
-  const directory = await request.get('/llms.txt');
-  expect(directory.ok()).toBe(true);
-  expect(directory.headers()['content-type']).toContain('text/plain');
-  const catalog = await request.get('/llms-full.txt');
-  expect(catalog.ok()).toBe(true);
-  expect(catalog.headers()['content-type']).toContain('text/plain');
-  expect(await catalog.text()).toContain('D2 A2 D3 G3 B3 E4');
+  for (const lang of Object.keys(LANGUAGES)) {
+    const path = new URL(pageUrl(lang)).pathname;
+    const directory = await request.get(path + 'llms.txt', { maxRedirects: 0 });
+    expect(directory.ok()).toBe(true);
+    expect(directory.headers()['content-type']).toContain('text/plain');
+    expect(await directory.text()).toContain(pageUrl(lang) + 'llms-full.txt');
+    const catalog = await request.get(path + 'llms-full.txt', { maxRedirects: 0 });
+    expect(catalog.ok()).toBe(true);
+    expect(catalog.headers()['content-type']).toContain('text/plain');
+    expect(await catalog.text()).toContain('D2 A2 D3 G3 B3 E4');
+  }
   const index = await request.get('/sitemap.xml');
   expect(index.ok()).toBe(true);
   expect(index.headers()['content-type']).toContain('application/xml');
   const entries = [...(await index.text()).matchAll(/<loc>([^<]+)<\/loc>/g)];
-  expect(entries.length).toBeGreaterThan(0);
+  expect(entries).toHaveLength(Object.keys(LANGUAGES).length * (chartKinds.length + 1));
   for (const [, location] of entries) {
     const url = new URL(location);
     expect(url.origin).toBe(siteOrigin);
@@ -54,22 +64,43 @@ test('linked practice answers stay open and metadata follows the selected editio
   const answer = page.locator('#answer-downloads p');
   await expect(answer).toBeVisible();
   await expect(answer).toContainText(copy.fr.transposeGuide);
-  await page.locator('#language').selectOption('de');
-  await expect(answer).toContainText(copy.de.transposeGuide);
-  await expect(answer).toBeVisible();
-  await expect(page.locator('link[type="text/markdown"]')).toHaveAttribute(
-    'href',
-    siteOrigin + '/de/index.md',
-  );
   const alternates = page.locator('meta[property="og:locale:alternate"]');
-  await expect(alternates).toHaveCount(Object.keys(LANGUAGES).length - 1);
-  expect(
-    await alternates.evaluateAll((nodes) => nodes.map((node) => node.content)),
-  ).not.toContain('de_DE');
-  const schema = JSON.parse(await page.locator('#page-schema').textContent());
-  const webPage = schema['@graph'].find((node) => node['@type'] === 'WebPage');
-  expect(webPage.url).toBe(siteOrigin + '/de/');
-  expect(webPage.inLanguage).toBe('de-DE');
+  for (const lang of ['de', 'ja', 'zh', 'ko', 'id', 'ru']) {
+    const { tag } = LANGUAGES[lang];
+    const canonical = `${siteOrigin}/${lang}/`;
+    await page.locator('#language').selectOption(lang);
+    await expect(answer).toContainText(copy[lang].transposeGuide);
+    await expect(answer).toBeVisible();
+    await expectChartLinks(page, lang);
+    await expect(page).toHaveTitle(copy[lang].pageTitle);
+    await expect(page.locator('link[rel="describedby"]')).toHaveAttribute(
+      'href',
+      pageUrl(lang) + 'llms.txt',
+    );
+    await expect(page.locator('link[type="text/markdown"]')).toHaveAttribute(
+      'href',
+      canonical + 'index.md',
+    );
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      canonical,
+    );
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute(
+      'content',
+      tag.replace('-', '_'),
+    );
+    expect(
+      await alternates.evaluateAll((nodes) => nodes.map((node) => node.content)),
+    ).toEqual(
+      Object.values(LANGUAGES)
+        .filter((item) => item.tag !== tag)
+        .map((item) => item.tag.replace('-', '_')),
+    );
+    const schema = JSON.parse(await page.locator('#page-schema').textContent());
+    const webPage = schema['@graph'].find((node) => node['@type'] === 'WebPage');
+    expect(webPage.url).toBe(canonical);
+    expect(webPage.inLanguage).toBe(tag);
+  }
   await page.evaluate(() => {
     location.hash = 'answer-backing';
   });
@@ -88,12 +119,24 @@ test.describe('static explorer', () => {
       expect(response.ok()).toBe(true);
       await expect(page.locator('html')).toHaveAttribute('lang', tag);
       await expect(page).toHaveTitle(copy[lang].pageTitle);
+      await expect(page.locator('link[rel="describedby"]')).toHaveAttribute(
+        'href',
+        pageUrl(lang) + 'llms.txt',
+      );
       await expect(
         page.getByRole('heading', { name: copy[lang].explorerTitle }),
       ).toBeVisible();
       await expect(page.getByText(copy[lang].noScript)).toBeVisible();
       await expect(page.locator('.workspace')).toBeHidden();
       await expect(page.locator('#about details > summary').first()).toBeVisible();
+      const links = page.locator('#about li a');
+      await expect(links).toHaveText(practiceExamples(lang).map((item) => item.label));
+      for (const [i, example] of practiceExamples(lang).entries()) {
+        const target = new URL(await links.nth(i).getAttribute('href'), page.url());
+        expect(target.pathname + target.search + target.hash).toBe(
+          example.href.slice(siteOrigin.length),
+        );
+      }
       await expectChartLinks(page, lang);
     });
   }
@@ -162,15 +205,15 @@ test('language changes retain the practice session on the homepage', async ({ pa
   await expect(page.locator('#board .fretboard-map')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await expect(page).toHaveURL(
-    (url) => url.pathname === '/' && url.hash === '#fretboard',
+    (url) => url.pathname === '/pt/' && !url.search && url.hash === '#fretboard',
   );
   await page.getByRole('radio', { name: 'A', exact: true }).check();
   const pitches = await page.locator('#formula-degrees .formula-note').allTextContents();
   await page.locator('#language').selectOption('es');
   await expect(page).toHaveURL(
     (url) =>
-      url.pathname === '/' &&
-      url.searchParams.get('lang') === 'es' &&
+      url.pathname === '/es/' &&
+      !url.searchParams.has('lang') &&
       url.hash === '#fretboard',
   );
   await expect(page.locator('#formula-degrees .formula-note')).toHaveText(pitches);
@@ -194,14 +237,14 @@ test('language changes retain the practice session on the homepage', async ({ pa
   await page.goto('/?utm_source=lesson');
   await expect(page.locator('html')).toHaveAttribute('lang', 'es-ES');
   await expect(page).toHaveURL(
-    (url) => url.pathname === '/' && url.search === '?utm_source=lesson',
+    (url) => url.pathname === '/es/' && url.search === '?utm_source=lesson',
   );
   await expect(page.getByRole('radio', { name: 'A', exact: true })).toBeChecked();
   await page.goto('/?lang=pt');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await page.getByRole('radio', { name: 'G', exact: true }).check();
   await expect(page).toHaveURL(
-    (url) => url.pathname === '/' && url.search === '?key=G&lang=pt',
+    (url) => url.pathname === '/pt/' && url.search === '?key=G',
   );
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
@@ -245,9 +288,17 @@ test('a project-path deployment retains its prefix when switching language', asy
   await expect(page.locator('input[name="instrument"][value="bass"]')).toBeChecked();
   await page.locator('#language').selectOption('es');
   await expect(page).toHaveURL(
-    (url) => url.pathname === '/tukany/' && url.searchParams.get('lang') === 'es',
+    (url) => url.pathname === '/tukany/es/' && !url.searchParams.has('lang'),
   );
   await expectChartLinks(page, 'es', '/tukany/');
+  for (const target of await page
+    .locator('link[rel="stylesheet"],img,option[data-flag]')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.href || node.src || node.dataset.flag),
+    )) {
+    const url = new URL(target, page.url());
+    expect(url.pathname).toMatch(/^\/tukany\/(?:assets\/|[^/]+\.css$)/);
+  }
   await page.reload();
   await expect(page.locator('#board .fretboard-map')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'es-ES');
@@ -266,4 +317,43 @@ test('a project-path deployment retains its prefix when switching language', asy
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
   await expect(page.locator('#board .board-string')).toHaveCount(4);
   await expect(page.getByRole('radio', { name: 'G', exact: true })).toBeChecked();
+});
+
+test('a legacy language override resolves to the matching HTML and opens the example in that edition', async ({
+  page,
+  request,
+}) => {
+  await page.goto(
+    '/ja/?key=A&scale=minor-blues&hand=left&lang=ru#answer-minor-pentatonic',
+  );
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/ru/' &&
+      url.search === '?key=A&scale=minor-blues&hand=left' &&
+      url.hash === '#answer-minor-pentatonic',
+  );
+  const documentResponse = await request.get(page.url());
+  const html = await documentResponse.text();
+  expect(html).toContain('<html lang="ru-RU"');
+  expect(html).toContain('rel="canonical" href="' + pageUrl('ru') + '"');
+  await page.locator('#about li a').first().click();
+  await expect(page.locator('#board [data-pattern="two-per-string-1"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ru-RU');
+  await expect(page.locator('#formula-degrees .formula-note')).toHaveText([
+    'A',
+    'C',
+    'D',
+    'E',
+    'G',
+  ]);
+  await page.locator('#language').selectOption('en');
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/' && !url.searchParams.has('lang') && url.hash === '#fretboard',
+  );
+  await page.locator('.footer-top').click();
+  await expect(page).toHaveURL((url) => url.pathname === '/' && url.hash === '#top');
 });

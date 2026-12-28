@@ -3,7 +3,9 @@
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { samples } from '../../src/backing-band.mjs';
+import { samples, chartSamples, openingSamples } from '../../src/backing-band.mjs';
+import { backingChart } from '../../src/backing-chart.mjs';
+import { selection } from '../../src/music.mjs';
 
 const setup = '/?key=A&scale=major-pentatonic&hand=left&pattern=two-per-string-3';
 const cacheName = 'tukany:sounds:/sounds/';
@@ -59,7 +61,7 @@ function library(page, remove) {
   );
 }
 
-test('the opening sounds get priority before the last page image finishes', async ({
+test('focus on the band warms the opening without waiting for page images', async ({
   page,
 }) => {
   const image = Promise.withResolvers();
@@ -79,6 +81,8 @@ test('the opening sounds get priority before the last page image finishes', asyn
   });
   try {
     await page.goto(setup, { waitUntil: 'domcontentloaded' });
+    expect(await page.evaluate(() => window.openingRequests.size)).toBe(0);
+    await page.locator('#backing-play').focus();
     await expect
       .poll(() => page.evaluate(() => window.openingRequests.size))
       .toBeGreaterThan(6);
@@ -89,7 +93,7 @@ test('the opening sounds get priority before the last page image finishes', asyn
   }
 });
 
-test('the first visit saves every WAV without starting audio and reloads reuse the library', async ({
+test('only the selected opening warms on interest, with the full library available on request', async ({
   page,
 }) => {
   test.slow();
@@ -103,7 +107,33 @@ test('the first visit saves every WAV without starting audio and reloads reuse t
     expect.poll(() => library(page), { timeout: 45000 }).toHaveLength(samples.length);
   const first = page.waitForRequest('**/sounds/**');
   await page.goto(setup);
+  await page.locator('#board .note').first().click();
+  await page.locator('#backing-collapse').click();
+  await page.locator('#backing-collapse').click();
+  expect(requests).toHaveLength(0);
+  // Use a fresh page so the audio context count tracks only the band.
+  await page.reload();
+  await page.locator('#backing-play').hover();
   await first;
+  const groove = 'blues';
+  const { bars } = backingChart(
+    selection({ root: 9, scale: 'major-pentatonic' }),
+    groove,
+  );
+  const opening = openingSamples(chartSamples(bars, groove), {
+    bars,
+    groove,
+    start: 0,
+    pass: 0,
+    bpm: 88,
+    take: 0,
+  });
+  await expect.poll(() => library(page), { timeout: 15000 }).toHaveLength(opening.length);
+  expect(requests.map((url) => url.pathname).sort()).toEqual(
+    opening.map((id) => '/sounds/' + id + '.wav').sort(),
+  );
+  await page.locator('#offline-tools summary').click();
+  await page.locator('#offline-download').click();
   await complete();
   expect(requests.map((url) => url.pathname).sort()).toEqual(
     samples.map((id) => '/sounds/' + id + '.wav').sort(),
@@ -127,6 +157,7 @@ test('the first visit saves every WAV without starting audio and reloads reuse t
   requests.length = 0;
   await page.route('**/sounds/**', (route) => route.abort());
   await page.reload();
+  await page.locator('#backing-play').focus();
   await expect
     .poll(() => page.evaluate(() => window.preparedSizes.length))
     .toBeGreaterThanOrEqual(prepared);
@@ -142,6 +173,8 @@ test('the first visit saves every WAV without starting audio and reloads reuse t
   const [removed] = await library(page);
   await library(page, removed);
   await page.goto('/pt' + setup);
+  await page.locator('#offline-tools summary').click();
+  await page.locator('#offline-download').click();
   await complete();
   expect(requests.map((url) => url.href)).toEqual([removed]);
 });
@@ -162,6 +195,7 @@ test('denied storage leaves the page silent and playback available on demand', a
     if (request.url().includes('/sounds/')) sounds.push(request.url());
   });
   await page.goto(setup);
+  await page.locator('#backing-play').focus();
   await page.waitForFunction(() => window.storageAttempted);
   expect(sounds).toHaveLength(0);
   await page.locator('#backing-play').click();
@@ -170,32 +204,36 @@ test('denied storage leaves the page silent and playback available on demand', a
   await page.locator('#backing-play').click();
 });
 
-test('switching to Rock prepares its guitar and plays while Blues downloads are stalled', async ({
-  page,
-}) => {
-  await observeAudio(page);
-  const { promise, resolve } = Promise.withResolvers();
-  const held = Promise.withResolvers();
-  await page.route('**/sounds/drums/kick*.wav*', async (route) => {
-    held.resolve();
-    await promise;
-    await route.continue();
-  });
-  try {
-    await page.goto(setup);
-    await held.promise;
-    // Only the electric guitar picks have these WAV lengths. Cabinets are
-    // prepared separately because they need the output device's sample rate.
-    const pick = page.waitForResponse(/\/sounds\/guitar\/(?:a-|mute-)?\d+-\d\.wav/);
-    await page.locator('#backing-style-trigger').click();
-    await page.getByRole('option', { name: 'Rock', exact: true }).click();
-    const size = (await (await pick).body()).byteLength;
-    await expect.poll(() => page.evaluate(() => window.preparedSizes)).toContain(size);
-    expect(await page.evaluate(() => window.audioContexts)).toBe(0);
-    await page.locator('#backing-play').click();
-    await expect(page.locator('#board .current-note').first()).toBeVisible();
-    await page.locator('#backing-play').click();
-  } finally {
-    resolve();
-  }
-});
+// Playwright routing cannot stall a request controlled by the site's worker.
+const routeTest = test.extend({ serviceWorkers: 'block' });
+routeTest(
+  'switching to Rock prepares its guitar and plays while Blues downloads are stalled',
+  async ({ page }) => {
+    await observeAudio(page);
+    const { promise, resolve } = Promise.withResolvers();
+    const held = Promise.withResolvers();
+    await page.route('**/sounds/drums/kick*.wav*', async (route) => {
+      held.resolve();
+      await promise;
+      await route.continue();
+    });
+    try {
+      await page.goto(setup);
+      await page.locator('#backing-play').focus();
+      await held.promise;
+      // Only the electric guitar picks have these WAV lengths. Cabinets are
+      // prepared separately because they need the output device's sample rate.
+      const pick = page.waitForResponse(/\/sounds\/guitar\/(?:a-|mute-)?\d+-\d\.wav/);
+      await page.locator('#backing-style-trigger').click();
+      await page.getByRole('option', { name: 'Rock', exact: true }).click();
+      const size = (await (await pick).body()).byteLength;
+      await expect.poll(() => page.evaluate(() => window.preparedSizes)).toContain(size);
+      expect(await page.evaluate(() => window.audioContexts)).toBe(0);
+      await page.locator('#backing-play').click();
+      await expect(page.locator('#board .current-note').first()).toBeVisible();
+      await page.locator('#backing-play').click();
+    } finally {
+      resolve();
+    }
+  },
+);

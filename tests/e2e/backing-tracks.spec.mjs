@@ -393,42 +393,45 @@ test('grooves and dynamics follow each style, preserving the active bar and cust
   await expect(meter).not.toHaveAttribute('style', /scaleY/);
 });
 
-test('changing styles during an on-demand guitar download keeps the latest style active', async ({
-  page,
-}) => {
-  let release;
-  const gate = new Promise((resolve) => {
-    release = resolve;
-  });
-  let hits = 0;
-  const keyboard = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/sounds/keys/')) keyboard.push(request.url());
-  });
-  await page.route('**/sounds/guitar/40-1.wav*', async (route) => {
-    hits++;
-    await gate;
-    await route.continue();
-  });
-  await page.goto(workspace);
-  const play = page.locator('#backing-play');
-  await chooseStyle(page, 'Rock');
-  await play.click();
-  await expect.poll(() => hits).toBe(1);
-  expect(keyboard).toHaveLength(0);
-  await chooseStyle(page, 'Bossa nova');
-  await expect(page.locator('#board .current-note').first()).toBeVisible();
-  await play.click();
-  release();
-  await chooseStyle(page, 'Metal');
-  await play.click();
-  await expect(page.locator('#board .current-note').first()).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Gallop' })).toBeChecked();
-  await play.click();
-  expect(hits).toBe(1);
-});
+// Keep requests visible to the route interceptors used in these three tests.
+const routeTest = test.extend({ serviceWorkers: 'block' });
+routeTest(
+  'changing styles during an on-demand guitar download keeps the latest style active',
+  async ({ page }) => {
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    let hits = 0;
+    const keyboard = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/sounds/keys/')) keyboard.push(request.url());
+    });
+    await page.route('**/sounds/guitar/40-1.wav*', async (route) => {
+      hits++;
+      await gate;
+      await route.continue();
+    });
+    await page.goto(workspace);
+    const play = page.locator('#backing-play');
+    await chooseStyle(page, 'Rock');
+    await play.click();
+    await expect.poll(() => hits).toBe(1);
+    expect(keyboard).toHaveLength(0);
+    await chooseStyle(page, 'Bossa nova');
+    await expect(page.locator('#board .current-note').first()).toBeVisible();
+    await play.click();
+    release();
+    await chooseStyle(page, 'Metal');
+    await play.click();
+    await expect(page.locator('#board .current-note').first()).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Gallop' })).toBeChecked();
+    await play.click();
+    expect(hits).toBe(1);
+  },
+);
 
-test('stop and replay while loading share the same sounds', async ({ page }) => {
+routeTest('stop and replay while loading share the same sounds', async ({ page }) => {
   let release;
   const gate = new Promise((resolve) => {
     release = resolve;
@@ -445,6 +448,8 @@ test('stop and replay while loading share the same sounds', async ({ page }) => 
   await play.click();
   await expect.poll(() => hits).toBe(1);
   await expect(status).toHaveText('Loading sounds…');
+  await expect(page.locator('#backing-load')).toBeVisible();
+  await expect(page.locator('#backing-load')).toHaveAttribute('value', /[1-9]/);
   await play.click();
   await expect(status).toBeHidden();
   await expect(play).toHaveAccessibleName('Play backing track');
@@ -457,18 +462,21 @@ test('stop and replay while loading share the same sounds', async ({ page }) => 
   await expect(status).toBeHidden();
 });
 
-test('a failed on-demand sample download offers a retry in place', async ({ page }) => {
-  await page.route(kick, (route) => route.abort(), { times: 1 });
-  await page.goto(workspace);
-  const play = page.locator('#backing-play');
-  await play.click();
-  await expect(page.locator('#backing-status')).toContainText('try again');
-  await expect(play).toHaveAccessibleName('Play backing track');
-  await play.click();
-  await expect(page.locator('#board .current-note').first()).toBeVisible();
-  await expect(page.locator('#backing-status')).toBeHidden();
-  await play.click();
-});
+routeTest(
+  'a failed on-demand sample download offers a retry in place',
+  async ({ page }) => {
+    await page.route(kick, (route) => route.abort(), { times: 1 });
+    await page.goto(workspace);
+    const play = page.locator('#backing-play');
+    await play.click();
+    await expect(page.locator('#backing-status')).toContainText('try again');
+    await expect(play).toHaveAccessibleName('Play backing track');
+    await play.click();
+    await expect(page.locator('#board .current-note').first()).toBeVisible();
+    await expect(page.locator('#backing-status')).toBeHidden();
+    await play.click();
+  },
+);
 
 test.describe('touch practice', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 740 } });

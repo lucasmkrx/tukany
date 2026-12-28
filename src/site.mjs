@@ -2,7 +2,10 @@
 
 import { copy } from './i18n.mjs';
 import { discoveryCopy } from './discovery-copy.mjs';
-import { LANGUAGES } from './locales.mjs';
+import { countLabel, LANGUAGES, normalizeLanguage, tuningName } from './locales.mjs';
+import { rootName, selection } from './music.mjs';
+import { practiceParams } from './practice-link.mjs';
+import { scaleName } from './workspace.mjs';
 import { escape } from './board.mjs';
 
 export const siteOrigin = 'https://tukany.com';
@@ -12,23 +15,54 @@ export const referencesUrl =
 
 // Resolve against the deployment root so project-path previews work as well.
 export const explorerPath = (lang) => (lang === 'en' ? './' : `./${lang}/`);
+const chartSlugs = { scale: 'scale-chart', tuning: 'tuning-chart' };
 const slugs = {
-  en: { scale: 'scale-chart', tuning: 'tuning-chart' },
+  en: chartSlugs,
   pt: { scale: 'tabela-de-escalas', tuning: 'tabela-de-afinacoes' },
   es: { scale: 'tabla-de-escalas', tuning: 'tabla-de-afinaciones' },
   it: { scale: 'tabella-scale', tuning: 'tabella-accordature' },
   fr: { scale: 'tableau-des-gammes', tuning: 'tableau-des-accordages' },
   de: { scale: 'tonleitertabelle', tuning: 'stimmungen' },
+  ja: chartSlugs,
+  zh: chartSlugs,
+  ko: chartSlugs,
+  id: chartSlugs,
+  ru: chartSlugs,
 };
 export const chartKinds = ['scale', 'tuning'];
 export const chartPath = (lang, kind) => explorerPath(lang) + slugs[lang][kind] + '/';
 export const pageUrl = (lang, kind) =>
   new URL(kind ? chartPath(lang, kind) : explorerPath(lang), siteOrigin).href;
+export const directoryUrl = (lang) => pageUrl(lang) + 'llms.txt';
 
 // HTML and XML must describe the same translations, including the current page.
 export function pageAlternates(kind) {
   const editions = Object.keys(LANGUAGES).map((lang) => [lang, pageUrl(lang, kind)]);
   return [...editions, ['x-default', pageUrl('en', kind)]];
+}
+
+// The same examples appear on the page, in Markdown and in the text catalogs.
+export function practiceExamples(lang) {
+  const t = copy[lang];
+  return [
+    { root: 9, scale: 'minor-pentatonic', pattern: 'two-per-string-1' },
+    { instrument: 'bass', strings: 5, hand: 'left' },
+    { root: 2, scale: 'natural-minor', instrument: 'bass', tuning: 'bass-4-drop-c' },
+  ].map(({ pattern, ...setup }) => {
+    const s = selection(setup);
+    const label = [
+      `${rootName(s)} ${scaleName(s.scaleData, lang)}`,
+      t[s.instrument],
+      pattern && t.pattern + ' 1',
+      s.instrument === 'bass' && countLabel(lang, t, 'strings', s.strings),
+      setup.hand && t[setup.hand],
+      setup.tuning && tuningName(s.tuningData, lang),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const href = pageUrl(lang) + '?' + practiceParams(s, pattern) + '#fretboard';
+    return { label, href };
+  });
 }
 
 export function aboutMarkup(lang, base) {
@@ -39,17 +73,24 @@ export function aboutMarkup(lang, base) {
     return `<a data-chart="${kind}" href="${escape(href)}">${escape(info[kind + 'Link'])}</a>`;
   });
   links.push(`<a href="${referencesUrl}" hreflang="en">${escape(info.references)}</a>`);
+  const examples = practiceExamples(lang).map(({ label, href }) => {
+    const { search, hash } = new URL(href);
+    return `<li><a href="${escape(search + hash)}">${escape(label)}</a></li>`;
+  });
   const answers = info.questions.map(
     ({ id, question, answer }) =>
       `<details id="answer-${id}"><summary>${escape(question)}</summary><p>${escape(answer)}</p></details>`,
   );
-  return `<div><p>${escape(info.overview)}</p><div class="chart-links">${links.join('')}</div></div>
+  return `<div><p>${escape(info.overview)}</p><div class="chart-links">${links.join('')}</div>
+    <h2>${escape(info.examplesHeading)}</h2><ul>${examples.join('')}</ul></div>
     <div>${answers.join('\n')}</div>`;
 }
 
 // Buy Me a Coffee's creator pages currently fall back to English for Portuguese.
-export const coffeeUrl = (lang) =>
-  'https://buymeacoffee.com/lucasmkrx?l=' + (lang === 'pt' ? 'en' : lang);
+export function coffeeUrl(locale) {
+  const lang = normalizeLanguage(locale);
+  return 'https://buymeacoffee.com/lucasmkrx?l=' + (lang === 'pt' ? 'en' : lang);
+}
 
 export function pageDetails(lang, kind, groups = []) {
   const t = copy[lang];
@@ -58,6 +99,7 @@ export function pageDetails(lang, kind, groups = []) {
   const title = kind ? `${info[kind + 'Heading']} · Tukany` : t.pageTitle;
   const description = kind ? info[kind + 'Description'] : t.metaDescription;
   const url = pageUrl(lang, kind);
+  const language = LANGUAGES[lang].tag;
   const author = {
     '@type': 'Person',
     '@id': 'https://lucasgmarques.com/#person',
@@ -103,7 +145,7 @@ export function pageDetails(lang, kind, groups = []) {
     url,
     name: title,
     description,
-    inLanguage: LANGUAGES[lang].tag,
+    inLanguage: language,
     primaryImageOfPage: {
       '@type': 'ImageObject',
       url: socialImageUrl,
@@ -112,6 +154,13 @@ export function pageDetails(lang, kind, groups = []) {
       caption: socialImageAlt,
     },
     isPartOf: { '@id': site['@id'] },
+    ...(lang === 'en'
+      ? {
+          workTranslation: Object.keys(LANGUAGES)
+            .filter((code) => code !== 'en')
+            .map((code) => ({ '@id': pageUrl(code, kind) + '#webpage' })),
+        }
+      : { translationOfWork: { '@id': pageUrl('en', kind) + '#webpage' } }),
     isAccessibleForFree: true,
     author: { '@id': author['@id'] },
     relatedLink: [undefined, ...chartKinds]
@@ -119,15 +168,47 @@ export function pageDetails(lang, kind, groups = []) {
       .map((other) => pageUrl(lang, other)),
     ...(kind
       ? {
-          hasPart: groups.map(({ id, name }) => ({
+          breadcrumb: {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Tukany', item: pageUrl(lang) },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: info[kind + 'Heading'],
+                item: url,
+              },
+            ],
+          },
+          hasPart: groups.map(({ id, name, rows }) => ({
             '@type': 'Table',
             '@id': url + '#group-' + id,
             name,
-            inLanguage: LANGUAGES[lang].tag,
+            inLanguage: language,
+            // Row identities stay valid when the reader transposes the chart.
+            mainEntity: {
+              '@type': 'ItemList',
+              numberOfItems: rows.length,
+              itemListElement: rows.map((row, i) => ({
+                '@type': 'ListItem',
+                position: i + 1,
+                name: row.name,
+                url: url + '#' + row.id,
+              })),
+            },
           })),
           license: 'https://creativecommons.org/licenses/by/4.0/',
         }
-      : { mainEntity: { '@id': entity['@id'] } }),
+      : {
+          mainEntity: { '@id': entity['@id'] },
+          hasPart: info.questions.map(({ id, question, answer }) => ({
+            '@type': 'Question',
+            '@id': url + '#answer-' + id,
+            name: question,
+            inLanguage: language,
+            acceptedAnswer: { '@type': 'Answer', text: answer, inLanguage: language },
+          })),
+        }),
   };
   return {
     url,
@@ -173,6 +254,7 @@ export function syncExplorerPage(lang) {
   document.querySelector('meta[name=description]').content = details.description;
   document.querySelector('link[rel=canonical]').href = details.url;
   document.querySelector('link[type="text/markdown"]').href = details.url + 'index.md';
+  document.querySelector('link[rel="describedby"]').href = directoryUrl(lang);
   document.getElementById('coffee-link').href = coffeeUrl(lang);
   const locales = document.querySelectorAll('meta[property="og:locale:alternate"]');
   locales.forEach((node, i) => (node.content = details.otherLocales[i]));
