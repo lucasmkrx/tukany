@@ -128,11 +128,17 @@ uses a single chord or root note.
 
 ## Sound and connection
 
-The first time you press **Play**, the browser loads the
-[instrument sounds](../THIRD-PARTY-NOTICES.md#backing-track-samples) for your
-chart and style from Tukany. It prepares the opening two bars, then loads
-extra takes in the background. It reuses them while the page stays open. Changing
-the arrangement may take a moment if the browser needs additional sounds.
+Once the explorer loads, Tukany starts downloading the
+[instrument sounds](../THIRD-PARTY-NOTICES.md#backing-track-samples) in the
+background. The full library contains 455 files (about 57 MB). The browser
+saves them for future visits. If your browser blocks storage or reports
+that Data Saver is on, Tukany waits until you press **Play** to request
+the sounds you need.
+
+You can press **Play** right away. The opening bars of your chart get
+priority, so the band can start while other sounds are still downloading.
+The page stays silent until you choose to play. If you clear site data or
+your browser frees up storage, Tukany may need to download sounds again.
 
 Listen for the difference between short and sustained bass notes. In Funk,
 switch from Light to Full to hear harder drum hits and piano accents. Rock and

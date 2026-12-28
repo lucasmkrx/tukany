@@ -66,10 +66,16 @@ for (const path of visualAssets) {
   revisionHash.update(await readFile(new URL(`public/${path}`, root)));
 }
 const sounds = new URL('public/sounds/', root);
+const soundVersions = {};
 for (const path of (await readdir(sounds, { recursive: true }))
   .filter((path) => path.endsWith('.wav'))
   .sort()) {
-  revisionHash.update(path).update(await readFile(new URL(path, sounds)));
+  const bytes = await readFile(new URL(path, sounds));
+  revisionHash.update(path).update(bytes);
+  soundVersions[path.slice(0, -4)] = createHash('sha256')
+    .update(bytes)
+    .digest('hex')
+    .slice(0, 12);
 }
 const revision = revisionHash.digest('hex').slice(0, 12);
 function versionVisualAssets(source) {
@@ -84,10 +90,12 @@ await cp(new URL('LICENSE', root), new URL('LICENSE', dist));
 await mkdir(new URL('src/', dist), { recursive: true });
 // Version the whole module graph, so an updated entry point cannot load stale dependencies.
 for (const [name, source] of modules) {
-  const versioned = versionVisualAssets(source).replace(
-    /(['"])(\.\/[^'"]+\.mjs)\1/g,
-    (_, quote, path) => `${quote}${path}?v=${revision}${quote}`,
-  );
+  const versioned = versionVisualAssets(source)
+    .replace('/* WAV hashes */ {}', () => JSON.stringify(soundVersions))
+    .replace(
+      /(['"])(\.\/[^'"]+\.mjs)\1/g,
+      (_, quote, path) => `${quote}${path}?v=${revision}${quote}`,
+    );
   await writeFile(new URL(`src/${name}`, dist), versioned);
 }
 async function writePage(path, source) {

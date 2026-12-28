@@ -195,11 +195,17 @@ Serve a fresh build with `node scripts/serve.mjs` and check the following:
   and check that it returns. Change the root and scale, then open a custom
   formula. Check that the progression follows the selection and the player
   works in a translated edition. Verify that the sound files come from Tukany.
-- On a fresh page, choose C major and Rock. Check the network panel for
-  sound requests. They should start on **Play** and skip piano samples for
-  this power-chord chart. Stop and replay the same setup. Check that the
-  browser reuses the decoded sounds. Switch to Funk and check that the piano
-  loads and that already available samples stay in memory.
+- In a fresh browser profile, open the explorer and watch the network panel.
+  WAV requests should begin after the page loads. Check that the page stays
+  silent and that the fretboard responds while the sounds download. Press
+  **Play** before the download finishes and check that the opening bars get
+  priority. Switch styles and verify that the band keeps playing.
+- Let the library finish downloading. With browser storage enabled, reload
+  the page and switch styles. Check that cached sounds play without another
+  network transfer. Clear site data and repeat with Data Saver enabled in a
+  browser that reports the setting. Choose C major and Rock. Requests should
+  start on **Play** and skip piano samples for this power-chord chart. Check
+  the same behavior with browser storage blocked.
 - Listen on headphones and a phone speaker. Compare the attack and decay of
   ringing and palm-muted guitar notes in Metal. Try Light and Full in Funk
   and listen for changes in drum strikes, bass plucks and piano accents.
@@ -283,8 +289,8 @@ and generated PDFs. The layout measurement approach is recorded in
   not prescribe which finger every player must use. Unsupported scale/tuning
   combinations and unreachable bass routes keep an explicit note-map fallback;
   the catalog can display more scales than it can offer verified fingerings for.
-- **Audio** — The browser synthesizes individual fretboard notes. Starting the
-  backing band also loads instrument samples. Playback needs a user gesture.
+- **Audio** — The browser synthesizes individual fretboard notes. The explorer
+  can download backing samples in advance. Playback needs a user gesture.
   Browser restrictions, device sleep and background tabs can interrupt it.
 - **PDFs:** large catalogs use more time and memory; cancellation is available.
   Automated checks cover selected structures and examples, not all combinations

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { grandSamples, grandSamplesFor, grandHit } from './backing-grand.mjs';
+import { createSampleStore } from './backing-cache.mjs';
 import { archtopSamples, archtopSamplesFor, archtopHit } from './backing-archtop.mjs';
 import { lineup } from './backing-phrases.mjs';
 import { arrange, chartPitches, guitarString } from './backing-grooves.mjs';
@@ -109,15 +110,23 @@ export function openingSamples(ids, settings) {
   return [...initial];
 }
 
+const recordings = createSampleStore(import.meta.url);
+
+export function preloadSounds(settings) {
+  const chart = chartSamples(settings.bars, settings.groove);
+  return recordings.preload([...openingSamples(chart, settings), ...chart, ...samples]);
+}
+
 export async function loadBank(ctx, ids = samples, bank = new Map(), loads = new Map()) {
-  const revision = new URL(import.meta.url).search;
   const pending = [...new Set(ids)].filter((id) => !bank.has(id));
   async function decode(id) {
-    const url = new URL('../sounds/' + id + '.wav', import.meta.url);
-    url.search = revision;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Missing sample ' + id);
-    bank.set(id, await ctx.decodeAudioData(await res.arrayBuffer()));
+    const data = await recordings.bytes(id);
+    try {
+      bank.set(id, await ctx.decodeAudioData(data));
+    } catch (error) {
+      await recordings.discard(id);
+      throw error;
+    }
   }
   // Stop/play, key changes and retries may overlap. Share pending decodes
   // by recording so a style change doesn't have to wait for an unused sound.

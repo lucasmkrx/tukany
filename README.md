@@ -136,7 +136,9 @@ a list of families and includes an alphabetical index and expandable bookmarks.
   plus a note-map fallback for unsupported shapes.
 - Individual guitar and bass notes synthesized locally.
 - Backing tracks in seven styles with adjustable tempo and volume. Choosing
-  **Bass** leaves the bass part for you to play.
+  **Bass** leaves the bass part for you to play. On the first visit the explorer
+  downloads about 57 MB of [instrument sounds](docs/backing-tracks.md#sound-and-connection)
+  in the background. Music starts only when you press **Play**.
 - Printable family and catalog atlases in the current key, instrument setup, and language.
 
 The [design notes](docs/design.md) explain the research and layout decisions.
@@ -146,15 +148,15 @@ The [design notes](docs/design.md) explain the research and layout decisions.
 Lucas Marques explains how the fretboard, audio player, and printable guides
 share a pitch model in the [Tukany case study](https://lucasgmarques.com/projects/tukany).
 
-| Decision                       | Purpose                                                                | Where to look                                                      |
-| ------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Shared pitch model             | Keep web and PDF notes consistent across tunings and handedness        | [Music engine](src/music.mjs)                                      |
-| Separate drawing geometry      | Mirror coordinates while keeping text and string order readable        | [Web fretboard](src/board.mjs), [PDF layout](src/guide-layout.mjs) |
-| Procedural plucked strings     | Play individual fretboard notes without loading recorded sound samples | [Audio engine](src/string-audio.mjs)                               |
-| Local backing tracks           | Use one progression for the live chord chart and the accompaniment     | [Backing tracks](docs/backing-tracks.md)                           |
-| Validated URL and device state | Make links reproducible while remembering local setups                 | [Workspace state](src/workspace.mjs)                               |
-| Lazy PDF dependencies          | Load PDF tooling when a download is requested                          | [App controller](src/app.mjs), [PDF generator](src/pdf.mjs)        |
-| Revisioned module graph        | Prevent a new entry point from loading stale JavaScript dependencies   | [Static build](scripts/build.mjs)                                  |
+| Decision                       | Purpose                                                              | Where to look                                                      |
+| ------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Shared pitch model             | Keep web and PDF notes consistent across tunings and handedness      | [Music engine](src/music.mjs)                                      |
+| Separate drawing geometry      | Mirror coordinates while keeping text and string order readable      | [Web fretboard](src/board.mjs), [PDF layout](src/guide-layout.mjs) |
+| Procedural plucked strings     | Play individual fretboard notes while the backing sounds download    | [Audio engine](src/string-audio.mjs)                               |
+| Local backing tracks           | Use one progression for the live chord chart and the accompaniment   | [Backing tracks](docs/backing-tracks.md)                           |
+| Validated URL and device state | Make links reproducible while remembering local setups               | [Workspace state](src/workspace.mjs)                               |
+| Lazy PDF dependencies          | Load PDF tooling when a download is requested                        | [App controller](src/app.mjs), [PDF generator](src/pdf.mjs)        |
+| Revisioned module graph        | Prevent a new entry point from loading stale JavaScript dependencies | [Static build](scripts/build.mjs)                                  |
 
 The app draws the fretboard with HTML and CSS, plays notes with Web Audio,
 and serves Font Awesome Free icons locally.

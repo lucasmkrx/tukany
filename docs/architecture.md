@@ -333,15 +333,22 @@ positions without changing the playable scale or keyboard order.
 | Funk and soul  | Electric | Rhodes electric piano and clean electric guitar | Virtuosity  |
 | Rock and metal | Electric | Amplified electric guitar and optional Rhodes   | MuldjordKit |
 
-The [band](../src/backing-band.mjs) waits until the first **Play** to fetch
-sounds for the selected chart and style. The opening bank includes the first
-two bars and a performance for each required pitch and drum articulation.
-During playback it fills in the remaining variations. A note can use a
-matching pitch already in memory until the alternate take arrives.
-The browser keeps decoded audio
-buffers in memory while the page is open. When a new arrangement needs more
-sounds, it fetches only the missing files. A rock or metal chart made entirely
-of power chords skips the electric piano. For more complex chords, the piano
+After the explorer loads, it starts fetching the instrument library in the
+background at low priority. The opening sounds for the current chart come
+first. The [sample cache](../src/backing-cache.mjs) stores the original WAV
+bytes in IndexedDB across visits, with two background downloads at a time.
+If the browser blocks storage or
+reports that Data Saver is on, the explorer skips the background download.
+Playback can request missing files directly without waiting for the whole
+library.
+
+The [band](../src/backing-band.mjs) creates its Web Audio context and begins
+decoding samples on **Play**. The opening bank includes the first two bars
+and a performance for each required pitch and drum articulation. During
+playback it decodes the remaining variations. Until an alternate take is
+ready, the band can use a matching pitch already in memory. Decoded buffers
+stay in memory for the page session. A rock or metal chart made entirely of
+power chords skips the electric piano. For more complex chords, the piano
 can supply notes outside the guitar voicing.
 
 - The [drum sampler](../src/backing-drums.mjs) chooses stereo recordings by
@@ -369,9 +376,11 @@ checks for upcoming beats every 25 ms. It schedules each beat within the next
 while the band plays. The chart uses the audio output timestamp when available
 to account for the delay between scheduling a beat and hearing it.
 
-For a bandwidth estimate, sum the bytes transferred for the requested WAV
-files in [`public/sounds`](../public/sounds) across representative sessions
-and include the rest of the site's traffic. See [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
+The 455 WAV files in [`public/sounds`](../public/sounds) total 56,772,316
+bytes. A thousand complete downloads from empty caches would transfer about
+56.77 GB of audio before HTTP overhead and other site traffic. Account for
+partial downloads, cache reuse and eviction when estimating bandwidth.
+See [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
 
 The build excludes the archived video catalog. The command
 `npm run check:backing-tracks` checks those video links over the network.
@@ -394,14 +403,12 @@ Larger atlases still require more browser memory and time.
 
 ### Cache-consistent releases
 
-The build computes a shared revision for the source modules, appearance bootstrap,
-styles, visual assets and WAV files. The published page uses that revision for
-its scripts, stylesheets, icon font, relative module imports and sample requests.
-An updated entry point therefore requests matching dependencies rather than
-reusing an older unversioned import. All paths remain relative for project hosting.
-
-This is cache busting, not an offline cache. Formatting changes also change the
-revision. CI verifies the published references and tests/builds before deployment.
+The build versions the scripts, stylesheets, icon font and relative module
+imports together. Each WAV file gets its own revision, so an update to the
+interface or another sound leaves its cached copy reusable. All paths remain
+relative for project hosting. The browser can evict cached samples, and the
+explorer still needs a connection to load the page. CI verifies the published
+references and runs the tests and build before deployment.
 
 ## Licensing boundaries
 

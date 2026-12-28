@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './practice-test.mjs';
 
 const url =
   '/?instrument=guitar&strings=6&tuning=guitar-standard&frets=24&root=0&scale=major&range=full';

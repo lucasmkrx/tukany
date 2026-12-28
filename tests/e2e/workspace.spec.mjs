@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './practice-test.mjs';
 import { readFile } from 'node:fs/promises';
 
 const baseState = {

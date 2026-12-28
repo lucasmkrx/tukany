@@ -281,7 +281,8 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
     renderPlay();
     highlight();
     try {
-      // Unlock audio in the original click. Load the samples only on first play.
+      // Only the original click unlocks Web Audio. Decode the current chart
+      // independently of how far the background download has progressed.
       context ??= new AudioContext({ latencyHint: 'interactive' });
       await context.resume();
       if (token !== request) return;
@@ -445,6 +446,19 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
     syncVolume();
   });
   window.addEventListener('pagehide', stop);
+  window.addEventListener(
+    'load',
+    async () => {
+      if (navigator.connection?.saveData || navigator.onLine === false) return;
+      try {
+        const { preloadSounds } = await import('./backing-band.mjs');
+        await preloadSounds(settings());
+      } catch {
+        // Optional warming must never prevent playback or show a loading error.
+      }
+    },
+    { once: true },
+  );
   syncVolume();
   return () => render();
 }

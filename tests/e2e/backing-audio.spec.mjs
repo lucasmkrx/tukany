@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './practice-test.mjs';
 
 test('the browser renders every part, including stereo guitars, and silences bass releases in bass practice', async ({
   page,

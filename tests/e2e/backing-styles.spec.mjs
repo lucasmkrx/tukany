@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './practice-test.mjs';
 
 const styles = ['Blues', 'Bossa nova', 'Funk', 'Jazz swing', 'Metal', 'Rock', 'Soul'];
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { expect, test } from '@playwright/test';
+import { expect, test } from './practice-test.mjs';
 
 const workspace = '/?instrument=guitar&key=A&scale=minor-pentatonic#fretboard';
 const kick = '**/sounds/drums/kick1.wav*';
@@ -60,7 +60,7 @@ test('desktop keeps the settings left of the chord grid at each chart length', a
   }
 });
 
-test('the player follows the chart and fretboard without fetching sounds before play or leaving the site', async ({
+test('Data Saver waits for Play and loads only the selected chart’s sounds from this site', async ({
   page,
   baseURL,
 }) => {
@@ -384,7 +384,7 @@ test('grooves and dynamics follow each style, preserving the active bar and cust
   await expect(meter).not.toHaveAttribute('style', /scaleY/);
 });
 
-test('canceling a guitar download by changing styles does not restart stale audio', async ({
+test('changing styles during an on-demand guitar download keeps the latest style active', async ({
   page,
 }) => {
   let release;
@@ -448,7 +448,7 @@ test('stop and replay while loading share the same sounds', async ({ page }) => 
   await expect(status).toBeHidden();
 });
 
-test('a failed sample download offers a retry in place', async ({ page }) => {
+test('a failed on-demand sample download offers a retry in place', async ({ page }) => {
   await page.route(kick, (route) => route.abort(), { times: 1 });
   await page.goto(workspace);
   const play = page.locator('#backing-play');

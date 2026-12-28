@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from './practice-test.mjs';
 import { chartPath, siteOrigin } from '../../src/site.mjs';
 import { copy } from '../../src/i18n.mjs';
 import { LANGUAGES } from '../../src/locales.mjs';
