@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+import { resumeAudio, suspendWhenIdle } from './audio-idle.mjs';
 import { backingProgressions } from './backing-chart.mjs';
 import { backingSlider, backingSwitch, backingTimeline } from './backing-controls.mjs';
 import { initialBackingStyle, backingPreset } from './backing-styles.mjs';
@@ -226,6 +227,7 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
     pending = failed = false;
     transport?.stop();
     transport = band = null;
+    suspendWhenIdle(context);
     if (chosen !== undefined) {
       preset().take = chosen;
       render();
@@ -329,7 +331,7 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
       // Only the original click opens the device. The offline decoder has
       // no output and shares its prepared buffers with the live player.
       context ??= new AudioContext({ latencyHint: 'interactive' });
-      await Promise.all([context.resume(), loadInstruments()]);
+      await Promise.all([resumeAudio(context), loadInstruments()]);
       if (token !== request) return;
       const ids = await instruments.loadOpening(context, settings(), bank, loads);
       if (token !== request) return;

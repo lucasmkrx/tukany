@@ -163,3 +163,14 @@ out the piano.
 
 The browser builds the accompaniment locally. Playback requires no account or
 microphone. Keep the tab in the foreground while practicing.
+
+### If Safari shows playback but you hear nothing
+
+Play a fretboard note. If you hear it, check the band's **Volume** and mute
+button. If both the note and the band are silent, check the speaker icon on
+the Safari tab. A crossed-out speaker means the tab is muted.
+
+If the tab is unmuted and still silent, copy the practice URL into a new tab
+and press **Play**. This can restore sound even when reloading the old tab
+doesn't help. The URL keeps your fretboard setup. Take note of your band
+settings before switching tabs so you can select them again.

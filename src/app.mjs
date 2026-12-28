@@ -19,6 +19,7 @@ import {
   formulaPlaybackPitches,
   pitchPreference,
 } from './music.mjs';
+import { resumeAudio, suspendWhenIdle } from './audio-idle.mjs';
 import { PluckedStringPlayer } from './string-audio.mjs';
 import { scalesInFamily, initialScaleFamily } from './scale-picker.mjs';
 import { chooseNextIndex } from './choice-navigation.mjs';
@@ -727,7 +728,7 @@ async function audioPlayer() {
     if (!Context) throw new Error('Audio unavailable');
     instrumentAudio = new PluckedStringPlayer(new Context());
   }
-  await instrumentAudio.context.resume();
+  await resumeAudio(instrumentAudio.context);
   return instrumentAudio;
 }
 function renderNoteReadout() {
@@ -779,6 +780,7 @@ function highlightSoundingNote(midi) {
 function stopNoteAudio() {
   noteAudioVersion++;
   instrumentAudio?.stop();
+  suspendWhenIdle(instrumentAudio?.context);
   highlightSoundingNote(null);
 }
 async function soundNote(midi) {
@@ -791,11 +793,12 @@ async function soundNote(midi) {
   status('');
   try {
     const player = await audioPlayer();
-    if (version !== noteAudioVersion || document.hidden) return;
+    if (version !== noteAudioVersion) return;
+    if (document.hidden) return stopNoteAudio();
     player.play(midi, {
       instrument: state.instrument,
       onEnded: () => {
-        if (version === noteAudioVersion) highlightSoundingNote(null);
+        if (version === noteAudioVersion) stopNoteAudio();
       },
     });
     highlightSoundingNote(midi);

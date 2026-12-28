@@ -158,6 +158,11 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
 
 ### Notes and backing tracks
 
+- In Safari on Mac, play a fretboard note over the band. Stop the band,
+  let the note finish, switch tabs for a minute and return. Listen for both
+  the band and another note on replay. Repeat with a quick Stop and Play.
+  The [browser tests](../tests/e2e/audio-idle.spec.mjs) check the audio
+  contexts and band signal, but only listening confirms speaker output.
 - Play formula buttons and fretboard notes by pointer and keyboard. Check the
   inspected string and fret. Check for a black ring on the fretboard and
   a tilted oval in the staff ink around each sounding notehead. Check
