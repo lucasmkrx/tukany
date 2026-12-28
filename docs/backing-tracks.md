@@ -28,11 +28,13 @@ The band returns to the first bar after the last one.
 - Try [A major pentatonic](https://tukany.com/?key=A&scale=major-pentatonic#backing-tracks)
   with **Blues** and **Quick change**. In bar
   two, D7 takes you to D, a note outside this scale. Look for the dashed
-  outline around D on the neck and beside the staff’s key signature. The
-  player shows **Outside the scale**. The markers clear when A7 returns.
-- Hover over a chord symbol to see its notes. Click a fretboard note to
-  hear it. Its ring fades on both the fretboard and staff as the note
-  rings out. The chord root stays lit until the chord changes or you stop.
+  outline around D on the neck and **Outside the scale · D** above the
+  staff. When space permits, a dashed oval also marks D beside the key
+  signature. The markers clear when A7 returns.
+- Hover over a chord symbol to see its notes. Play a note on the staff
+  while the band holds a chord. The underline marks your selection after
+  the note fades. The chord root stays lit until the chord changes or you
+  stop. Scroll or select a note to keep your place as the band plays.
 
 ## Compare two scales on the same root
 

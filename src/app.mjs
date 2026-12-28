@@ -35,13 +35,7 @@ import { copy } from './i18n.mjs';
 import { explorerPath, openLinkedAnswer, syncExplorerPage } from './site.mjs';
 import { LANGUAGES, tuningName as localizedTuningName } from './locales.mjs';
 import { boardMarkup, escape, isAccidentalPitch, pitchColor } from './board.mjs';
-import {
-  borrowedStaffRoot,
-  practiceStaffPoints,
-  staffLayout,
-  staffMarkup,
-  staffPitchName,
-} from './staff.mjs';
+import { enableStaff } from './staff-controller.mjs';
 import { enableBackingTracks } from './backing-player.mjs';
 import { recommendedScales } from './backing-styles.mjs';
 import { enableBoardNavigation } from './board-navigation.mjs';
@@ -72,12 +66,9 @@ let { state, range } = readPracticeLink(setupParams, saved);
 let renderedLanguage;
 let patternInfo = { system: null, patterns: [] },
   patternKey;
-let boardNotes = [];
 
 let family = initialScaleFamily(state.scale),
   instrumentAudio,
-  inspectedNote = null,
-  inspectedPitch = null,
   noteAudioVersion = 0,
   soundingMidi = null,
   exporting,
@@ -85,7 +76,8 @@ let family = initialScaleFamily(state.scale),
   tuningDraft = false;
 const $ = (id) => document.getElementById(id);
 const dropdowns = createDropdowns();
-const renderBackingTracks = enableBackingTracks(() => state, highlightStaffRoot);
+const staff = enableStaff(inspectNote, soundNote);
+const renderBackingTracks = enableBackingTracks(() => state, staff.highlightRoot);
 const options = (items, current) =>
   items
     .map(
@@ -239,101 +231,6 @@ function revealPattern() {
   board.scrollLeft +=
     (left + right - board.clientWidth) / 2 - board.getBoundingClientRect().left;
 }
-const staff = $('staff-notation');
-let staffPoints = [];
-let extraStaffMidi;
-let staffChord = null;
-let staffBars;
-
-function highlightStaffRoot(chord, bars) {
-  staffChord = chord;
-  staffBars = bars;
-  const root = chord?.tones[0];
-  const pitches = new Set();
-  const matches = [];
-  for (const note of staff.querySelectorAll('[data-staff-midi]')) {
-    const pitch = Number(note.dataset.staffMidi) % 12;
-    pitches.add(pitch);
-    note.classList.toggle('current-note', pitch === root);
-    if (pitch === root) matches.push(note);
-  }
-  // Reserve the cue space for the whole progression, so changes of chord
-  // never move the scale or its keyboard targets.
-  const needsCue = chord && bars.some((bar) => !pitches.has(bar.tones[0]));
-  staff.classList.toggle('with-root-cue', Boolean(needsCue));
-  staff.classList.toggle('root-outside-scale', Boolean(chord?.rootOutsideScale));
-  const cue = staff.querySelector('.staff-root-cue');
-  cue.innerHTML =
-    chord && !matches.length ? borrowedStaffRoot(state, chord.notes[0]) : '';
-  if (!staff.contains(document.activeElement)) revealStaffNote(matches);
-}
-
-function renderStaff() {
-  const focusedMidi = staff.contains(document.activeElement)
-    ? document.activeElement.dataset.staffMidi
-    : undefined;
-  const extra =
-    inspectedNote && !staffPoints.some(({ midi }) => midi === inspectedNote.midi);
-  extraStaffMidi = extra ? inspectedNote.midi : undefined;
-  const points = extra ? [...staffPoints, inspectedNote] : staffPoints;
-  const layout = staffLayout({ state, points }, currentPattern());
-  const { lang } = state;
-  $('staff-heading').textContent = copy[lang][layout.clef.label];
-  staff.innerHTML = staffMarkup(layout, lang);
-  // Inspecting an extra note can rebuild just the score during a bar.
-  if (staffChord) highlightStaffRoot(staffChord, staffBars);
-  const low = layout.notes[0]?.name ?? '';
-  const high = layout.notes.at(-1)?.name ?? '';
-  $('staff-range').textContent = low === high ? low : `${low} – ${high}`;
-  if (focusedMidi !== undefined) {
-    const note =
-      staff.querySelector(`[data-staff-midi="${focusedMidi}"]`) ??
-      staff.querySelector('[data-staff-midi][tabindex="0"]');
-    note?.focus({ preventScroll: true });
-  }
-}
-// Choose the octave that needs the least scrolling past the pinned clef.
-function revealStaffNote(notes, align = 'nearest') {
-  if (!notes.length || staff.scrollWidth <= staff.clientWidth) return;
-  const left = staff.querySelector('.staff-clef-column').getBoundingClientRect().right;
-  const right = staff.getBoundingClientRect().right;
-  let offset = Infinity;
-  for (const note of notes) {
-    const bounds = note.getBoundingClientRect();
-    const move =
-      align === 'start' || bounds.left < left + 4
-        ? bounds.left - left - 4
-        : Math.max(0, bounds.right - right + 4);
-    if (Math.abs(move) < Math.abs(offset)) offset = move;
-  }
-  if (offset) staff.scrollLeft += offset;
-}
-function selectStaffNote(midi) {
-  // Keep the current SVG button mounted during staff keyboard/pointer interaction.
-  // A new fretboard or formula selection replaces any temporary extra note.
-  if (
-    !staff.querySelector(`[data-staff-midi="${midi}"]`) ||
-    (extraStaffMidi !== undefined &&
-      extraStaffMidi !== midi &&
-      !staff.contains(document.activeElement))
-  )
-    renderStaff();
-  const note = staff.querySelector(`[data-staff-midi="${midi}"]`);
-  if (!note) return;
-  const previous = staff.querySelector('.is-selected');
-  if (note !== previous) {
-    previous?.classList.remove('is-selected');
-    previous?.setAttribute('aria-pressed', 'false');
-    staff
-      .querySelector('[data-staff-midi][tabindex="0"]')
-      ?.setAttribute('tabindex', '-1');
-    note.classList.add('is-selected');
-    note.setAttribute('aria-pressed', 'true');
-    note.setAttribute('tabindex', '0');
-    $('staff-range').textContent = staffPitchName(midi, state);
-  }
-  revealStaffNote([note]);
-}
 function renderBoard(model) {
   const board = $('board');
   const { width, height } = boardDimensions(state);
@@ -356,7 +253,6 @@ function renderBoard(model) {
     ? document.activeElement.dataset
     : null;
   board.dir = state.hand === 'left' ? 'rtl' : 'ltr';
-  boardNotes = model.points;
   board.innerHTML = boardMarkup(state, {
     model,
     width,
@@ -366,11 +262,7 @@ function renderBoard(model) {
     selectedPattern: currentPattern()?.id,
   });
   const pattern = currentPattern();
-  staffPoints = practiceStaffPoints(model, pattern ? [pattern] : patternInfo.patterns);
-  renderStaff();
-  const first = staff.querySelector('.is-in-pattern');
-  if ((reset || rangeChanged) && first) revealStaffNote([first], 'start');
-  highlightSelection();
+  staff.setModel(model, patternInfo.patterns, pattern);
   if (soundingMidi !== null) highlightSoundingNote(soundingMidi);
   board.dataset.setup = setup;
   // The scroll container starts from the nut side in either orientation.
@@ -390,7 +282,6 @@ function renderBoard(model) {
       .querySelector(`[data-pattern="${active.pattern}"]`)
       ?.focus({ preventScroll: true });
   $('scroll-hint').hidden = width <= board.clientWidth;
-  renderNoteReadout();
 }
 function renderContent() {
   syncPatterns();
@@ -431,7 +322,6 @@ function renderContent() {
 }
 function changeRange(id) {
   range = id;
-  inspectedNote = inspectedPitch = null;
   stopNoteAudio();
   persist();
   status('');
@@ -627,7 +517,6 @@ function render() {
   dropdowns.refresh();
 }
 function update(values, { setup = false } = {}) {
-  inspectedNote = inspectedPitch = null;
   stopNoteAudio();
   const previous = state;
   state = changeSetup(state, values, saved);
@@ -731,8 +620,7 @@ async function audioPlayer() {
   await resumeAudio(instrumentAudio.context);
   return instrumentAudio;
 }
-function renderNoteReadout() {
-  const note = inspectedNote;
+function renderNoteReadout(note) {
   $('note-readout').hidden = !note;
   if (!note) {
     $('note-readout-text').textContent = '';
@@ -752,28 +640,42 @@ function renderNoteReadout() {
   if (!note.visible) details.push(t.noteOutsideRange);
   $('note-readout-text').textContent = details.join(' · ');
 }
-function highlightSelection() {
-  if (inspectedNote) selectStaffNote(inspectedNote.midi);
+function inspectNote(point, reveal = false) {
+  const board = $('board');
+  board.querySelector('.is-inspected')?.classList.remove('is-inspected');
+  if (point) {
+    const button = board.querySelector(
+      `[data-row="${point.row}"][data-fret="${point.fret}"]`,
+    );
+    button?.classList.add('is-inspected');
+    if (button && reveal && board.scrollWidth > board.clientWidth) {
+      // A staff choice can be many frets away. Scroll just the neck, leaving
+      // the page and keyboard focus on the music.
+      const fret = button.getBoundingClientRect();
+      const bounds = board.getBoundingClientRect();
+      board.scrollLeft +=
+        Math.min(0, fret.left - bounds.left - 8) ||
+        Math.max(0, fret.right - bounds.right + 8);
+    }
+  }
   $('formula-degrees')
     .querySelectorAll('button')
     .forEach((button) => {
-      const selected = Number(button.dataset.pitch) === inspectedPitch;
-      button.setAttribute('aria-pressed', String(selected));
+      button.setAttribute(
+        'aria-pressed',
+        String(Number(button.dataset.pitch) === point?.pc),
+      );
     });
+  renderNoteReadout(point && { ...point, visible: isHighlighted(point) });
 }
-function inspectNote(note) {
-  inspectedNote = note;
-  inspectedPitch = note.midi % 12;
-  highlightSelection();
-  renderNoteReadout();
-}
-function highlightSoundingNote(midi) {
+function highlightSoundingNote(midi, point) {
   soundingMidi = midi;
   document.querySelectorAll('.sounding').forEach((el) => el.classList.remove('sounding'));
+  staff.markSounding(midi, point);
   if (midi === null) return;
   document
     .querySelectorAll(
-      `#board [data-midi="${midi}"], #formula-degrees button[data-pitch="${midi % 12}"], #staff-notation [data-staff-midi="${midi}"]`,
+      `#board [data-midi="${midi}"], #formula-degrees button[data-pitch="${midi % 12}"]`,
     )
     .forEach((el) => el.classList.add('sounding'));
 }
@@ -784,6 +686,7 @@ function stopNoteAudio() {
   highlightSoundingNote(null);
 }
 async function soundNote(midi) {
+  const point = staff.selected;
   const repeated = midi === soundingMidi;
   stopNoteAudio();
   // Commit the removal of .sounding before replaying the same pitch.
@@ -801,7 +704,7 @@ async function soundNote(midi) {
         if (version === noteAudioVersion) stopNoteAudio();
       },
     });
-    highlightSoundingNote(midi);
+    highlightSoundingNote(midi, point);
   } catch {
     if (version === noteAudioVersion) {
       stopNoteAudio();
@@ -810,63 +713,15 @@ async function soundNote(midi) {
   }
 }
 function inspectFret(midi, element) {
-  const candidates = boardNotes.filter((point) => point.midi === midi);
-  const note = element
-    ? candidates.find(
-        ({ row, fret }) =>
-          row === Number(element.dataset.row) && fret === Number(element.dataset.fret),
-      )
-    : (candidates.find(isHighlighted) ?? candidates[0]);
-  if (note)
-    inspectNote({
-      ...note,
-      visible: isHighlighted(note),
-    });
+  staff.inspect(
+    midi,
+    element && { row: Number(element.dataset.row), fret: Number(element.dataset.fret) },
+  );
 }
 function playNote(midi, element) {
   inspectFret(midi, element);
   soundNote(midi);
 }
-staff.addEventListener('focusin', (event) => {
-  const note = event.target.closest('[data-staff-midi]');
-  if (note) inspectFret(Number(note.dataset.staffMidi));
-});
-staff.addEventListener('click', (event) => {
-  const note = event.target.closest('[data-staff-midi]');
-  if (!note) return;
-  note.focus({ preventScroll: true });
-  playNote(Number(note.dataset.staffMidi));
-});
-staff.addEventListener('keydown', (event) => {
-  const note = event.target.closest('[data-staff-midi]');
-  if (!note || event.altKey || event.ctrlKey || event.metaKey) return;
-  let next;
-  switch (event.key) {
-    case 'Enter':
-    case ' ':
-      event.preventDefault();
-      if (!event.repeat) playNote(Number(note.dataset.staffMidi));
-      return;
-    case 'ArrowLeft':
-    case 'ArrowDown':
-      next = note.previousElementSibling;
-      break;
-    case 'ArrowRight':
-    case 'ArrowUp':
-      next = note.nextElementSibling;
-      break;
-    case 'Home':
-      next = staff.querySelector('[data-staff-midi]');
-      break;
-    case 'End':
-      next = note.parentElement.lastElementChild;
-      break;
-    default:
-      return;
-  }
-  event.preventDefault();
-  if (next?.matches('[data-staff-midi]')) next.focus({ preventScroll: true });
-});
 $('formula-degrees').addEventListener('click', (event) => {
   const midi = Number(
     event.target.closest('button[data-formula-midi]')?.dataset.formulaMidi,

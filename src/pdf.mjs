@@ -17,7 +17,6 @@ import {
 import { FAMILIES } from './catalog.mjs';
 import {
   guideBoardLayout,
-  singleStringPractice,
   guidePatternLayout,
   guidePlan,
   catalogIndexCapacity,
@@ -25,6 +24,7 @@ import {
 } from './guide-layout.mjs';
 import { copy } from './i18n.mjs';
 import { practicePatterns } from './patterns.mjs';
+import { practiceExercise } from './practice-exercise.mjs';
 import { practiceParams } from './practice-link.mjs';
 import { pageUrl } from './site.mjs';
 import { scaleName } from './workspace.mjs';
@@ -1432,8 +1432,8 @@ export async function createAtlas(
             'Lies die Bundnummern von links nach rechts. Spiele langsam auf und ab, einen Ton pro Schlag.',
           );
   }
-  function exerciseTab(page, s, exercise, staff, top) {
-    const oneString = exercise[0].row === exercise.at(-1).row;
+  function exerciseTab(page, s, { kind, start: first, points }, staff, top) {
+    const oneString = kind === 'string';
     line(page, M, top, R, top, rule, 1);
     const title = oneString
       ? tr(
@@ -1458,7 +1458,7 @@ export async function createAtlas(
         page,
         R,
         top + 16,
-        `${t.string} ${exercise[0].string} · ${midiName(s.tuningData.notes[s.strings - exercise[0].string], tuningSpelling(s))}`,
+        `${t.string} ${first.string} · ${midiName(s.tuningData.notes[s.strings - first.string], tuningSpelling(s))}`,
         10,
         bold,
         ink,
@@ -1482,7 +1482,7 @@ export async function createAtlas(
       });
     [start, end].forEach((x) => line(page, x, firstY, x, lastY, ink, 1));
     // TAB always reads in time order, including on left-handed sheets.
-    exercise.forEach((point, i) => {
+    points.forEach((point, i) => {
       const x = positions[i];
       text(page, x, firstY - 14, point.name, 10.5, bold, ink, 34, 'center');
       rect(page, x - 10, y(point.row) - 6, 20, 12, paper);
@@ -1512,24 +1512,19 @@ export async function createAtlas(
       : patterns.find((p) => p.id === input.range);
     const points = focused && new Set(focused.points.map((p) => `${p.row}:${p.fret}`));
     const model = boardModel(s);
-    const exercise = patterns.length ? null : singleStringPractice(model);
-    chartTypes.add(exercise ? 'tab' : 'patterns');
-    const pattern = focused ?? patterns[0];
-    const start = pattern?.points.find((point) => point.root);
-    // Begin the notation at the exact pitch in the cue. Only include notes
-    // actually present in the position, even for an extended blues shape.
-    const passage =
-      exercise ??
-      pattern.points.filter(({ midi }) => midi >= start.midi && midi <= start.midi + 12);
+    const exercise = practiceExercise(model, patterns, focused);
+    const { pattern, start } = exercise;
+    const withTab = exercise.kind !== 'pattern';
+    chartTypes.add(withTab ? 'tab' : 'patterns');
     const staff = staffLayout({
       state: s,
-      points: passage,
-      keepUnisons: Boolean(exercise),
+      points: exercise.points,
+      keepUnisons: true,
     });
     chartHeader(page, s, focused);
     const width = R - M;
     const boardTop = focused ? 134 : 123;
-    const boardHeight = exercise ? 155 : patterns.length > 3 ? 120 : 141;
+    const boardHeight = withTab ? 155 : patterns.length > 3 ? 120 : 141;
     drawBoard(page, s, {
       top: boardTop,
       height: boardHeight,
@@ -1537,7 +1532,7 @@ export async function createAtlas(
       focusPattern: focused,
     });
     const afterBoard = boardTop + boardHeight + 21;
-    if (exercise) {
+    if (withTab) {
       exerciseTab(page, s, exercise, staff, afterBoard + 10);
     } else {
       const staffHeight = patterns.length > 3 ? 62 : 82;

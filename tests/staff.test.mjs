@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   borrowedStaffRoot,
   practiceStaffPoints,
+  screenStaffSize,
   staffLayout,
   staffMarkup,
   staffPitchName,
@@ -21,6 +22,15 @@ function layoutFor(midis, input = {}) {
       fill: PALETTE[midi % 12] ?? '#ffffff',
     })),
   });
+}
+
+const staffLabels = (markup) =>
+  [...markup.matchAll(/class="staff-label"[^>]*>([^<]+)<\/text>/g)].map(
+    ([, text]) => text,
+  );
+
+function columns(markup) {
+  return markup.split(/<g class="staff-note(?= |")/).slice(1);
 }
 
 test('a borrowed root uses the active clef and key signature without adding a button', () => {
@@ -80,11 +90,10 @@ test('the staff uses only distinct pitches used by the available or selected fin
     );
     const markup = staffMarkup(focus, 'es');
     assert.match(markup, new RegExp(`Patrón ${selected.number}"`));
+    assert.doesNotMatch(markup, /staff-pitch-letter/);
     assert.deepEqual(
-      [...markup.matchAll(/class="staff-pitch-letter"[^>]*>([A-G])<\/text>/g)].map(
-        ([, letter]) => letter,
-      ),
-      focus.notes.map((note) => note.name[0]),
+      staffLabels(markup),
+      focus.notes.map((note) => note.name),
     );
     assert.equal(
       (markup.match(/class="staff-note-target"/g) ?? []).length,
@@ -273,4 +282,147 @@ test('custom tuning extremes and the highest fret fit within the SVG bounds', ()
     assert.ok(y - 10 > top && y + 10 < top + height);
     assert.ok(y + stemEnd > top && y + stemEnd < top + height);
   }
+});
+
+test('labels can show the full written pitch, degree or plain notation', () => {
+  const model = boardModel({ root: 2, scale: 'harmonic-minor' });
+  const layout = staffLayout({
+    state: model.state,
+    points: practiceStaffPoints(model, []),
+  });
+  const names = staffMarkup(layout, 'en');
+  const degrees = staffMarkup(layout, 'en', { labels: 'degrees' });
+  const plain = staffMarkup(layout, 'en', { labels: false });
+  assert.deepEqual(staffLabels(names), [
+    'D4',
+    'E4',
+    'F4',
+    'G4',
+    'A4',
+    'B♭4',
+    'C♯5',
+    'D5',
+  ]);
+  assert.deepEqual(staffLabels(degrees), ['1', '2', '♭3', '4', '5', '♭6', '7', '1']);
+  for (const score of [names, degrees]) {
+    assert.equal(score.match(/class="staff-root-pill"/g).length, 2);
+    assert.match(score, /aria-label="C♯5"/);
+  }
+  assert.doesNotMatch(plain, /staff-label|staff-root-pill|staff-pitch-letter/);
+  assert.match(plain, /data-sign="♯"/);
+  assert.match(plain, /aria-label="C♯5"/);
+});
+
+test('each exercise step keeps its own string, fret, index and target through TAB changes', () => {
+  const { state, points } = boardModel({
+    root: 11,
+    tuning: 'custom',
+    customTuning: 'C2 C#2 D2 C3 C#3 D3',
+    frets: 20,
+  });
+  const steps = points.filter((point) => point.root).reverse();
+  const layout = staffLayout({ state, points: steps, keepUnisons: true });
+  assert.deepEqual(
+    layout.notes.map((note) => note.name),
+    ['B3', 'B3', 'B3', 'B4', 'B4', 'B4'],
+  );
+  assert.deepEqual(
+    layout.notes.map((note) => note.point.fret),
+    [11, 10, 9, 11, 10, 9],
+  );
+  assert.equal(staffLayout({ state, points: steps }).notes.length, 2);
+  assert.deepEqual(
+    staffLayout({ state, points: steps.toReversed(), keepUnisons: true }).notes.map(
+      (note) => note.point.string,
+    ),
+    [1, 2, 3, 4, 5, 6],
+  );
+  const options = { exercise: true, strings: 6, minSpacing: 68 };
+  const before = staffMarkup(layout, 'en', options);
+  const score = staffMarkup(layout, 'en', { ...options, tab: true, activeMidi: 47 });
+  assert.doesNotMatch(before, /staff-tab-/);
+  assert.match(score, /class="staff-tab-title"[^>]*>TAB<\/text>/);
+  assert.equal(score.match(/role="button"/g).length, 6);
+  assert.equal(score.match(/tabindex="0"/g).length, 1);
+  assert.equal(score.match(/aria-pressed="true"/g).length, 1);
+  assert.equal(score.match(/class="staff-note-target"/g).length, 6);
+  const transform = (col) => col.match(/transform="translate\(([^)]+)\)/)[1];
+  assert.deepEqual(columns(score).map(transform), columns(before).map(transform));
+  const strings = [];
+  const frets = [];
+  const labels = [];
+  for (const [index, col] of columns(score).entries()) {
+    assert.equal(layout.notes[index].index, index);
+    assert.equal(layout.notes[index].point, steps[index]);
+    assert.ok(col.includes(`data-staff-index="${index}"`));
+    const [, y] = transform(col).split(' ').map(Number);
+    const [, offset, fret] = col.match(
+      /class="staff-tab-fret"[^>]* y="([^"]+)"[^>]*>(\d+)<\/text>/,
+    );
+    strings.push(y + Number(offset));
+    frets.push(Number(fret));
+    labels.push(y + Number(col.match(/class="staff-label"[^>]* y="([^"]+)"/)[1]));
+  }
+  assert.equal(new Set(labels).size, 1);
+  assert.ok(strings.every((y, i) => y > labels[i] && (!i || y < strings[i - 1])));
+  assert.deepEqual(frets, [11, 10, 9, 11, 10, 9]);
+});
+
+test('compact clef keeps the accessible signature while making room for the notes', () => {
+  const layout = layoutFor([49, 51, 53, 54, 56, 58, 60, 61], { root: 1, tonic: 'C#' });
+  const normal = staffMarkup(layout, 'en');
+  const compact = staffMarkup(layout, 'en', { compactSignature: true, coarse: true });
+  assert.match(normal, /class="staff-clef-column" width="157.5"/);
+  assert.match(compact, /class="staff-clef-column" width="54"/);
+  assert.match(compact, /role="toolbar" aria-label="[^"]*F♯ C♯ G♯ D♯ A♯ E♯ B♯/);
+  assert.doesNotMatch(compact, /class="staff-key-signature"/);
+  assert.deepEqual(staffLabels(compact), staffLabels(normal));
+  assert.equal(staffLabels(compact)[6], 'B♯4');
+  const small = screenStaffSize(layout, 258, true);
+  assert.equal(small.compactSignature, true);
+  assert.equal(small.inlineCue, false);
+  const expanded = staffMarkup(layout, 'en', { ...small, showSignature: true });
+  assert.match(expanded, /class="staff-notes-svg"[\s\S]*class="staff-key-signature"/);
+  assert.deepEqual(staffLabels(expanded), staffLabels(compact));
+  const large = screenStaffSize(layout, 700, true);
+  assert.equal(large.compactSignature, false);
+  assert.equal(large.inlineCue, true);
+});
+
+test('temporary notes remain identifiable and targets never overlap, including double flats', () => {
+  const model = boardModel({ root: 7, allNotes: true });
+  const layout = staffLayout({
+    state: model.state,
+    points: model.points.filter(({ midi }) => midi <= 42),
+  });
+  const markup = staffMarkup(layout, 'en', { extraMidi: 41, activeMidi: 41 });
+  const [, extra, next] = columns(markup);
+  assert.match(extra, /is-outside is-extra is-selected/);
+  assert.match(extra, /aria-pressed="true"/);
+  assert.match(extra, /data-sign="♮"/);
+  assert.match(extra, /class="staff-underline"/);
+  assert.match(extra, /class="staff-pluck"/);
+  assert.match(next, /data-sign="♯"/);
+  const altered = layoutFor([44, 45, 46, 47, 48], { root: 8, scale: 'chromatic' });
+  assert.deepEqual(altered.notes[1].glyphs, ['♭', '♭']);
+  const original = structuredClone(altered);
+  for (const coarse of [true, false]) {
+    const score = staffMarkup(altered, 'en', screenStaffSize(altered, 258, coarse));
+    let previousRight = altered.headerWidth;
+    for (const [i, col] of columns(score).entries()) {
+      const x = Number(col.match(/transform="translate\(([^ ]+) /)[1]);
+      const [, dx, width, height] = col
+        .match(
+          /class="staff-note-target" x="([^"]+)" y="[^"]+" width="([^"]+)" height="([^"]+)"/,
+        )
+        .map(Number);
+      assert.ok(x + dx > previousRight);
+      assert.ok(width * 1.5 >= (coarse ? 44 : 33));
+      assert.ok(height * 1.5 >= (coarse ? 44 : 36));
+      previousRight = x + dx + width;
+      // The first three targets must fit alongside the clef on a 320px phone.
+      if (i === 2) assert.ok(previousRight * 1.5 <= 258);
+    }
+  }
+  assert.deepEqual(altered, original);
 });

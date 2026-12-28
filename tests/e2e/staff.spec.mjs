@@ -30,6 +30,14 @@ async function expectStaffColors(page, monochromeInk) {
   const staffInk = await page
     .locator('.staff-score')
     .evaluate((score) => getComputedStyle(score).color);
+  const paper = await page
+    .locator('.staff-clef-column')
+    .evaluate((svg) => getComputedStyle(svg).backgroundColor);
+  const contrast = (color) => {
+    const a = luminance(color) + 0.05;
+    const b = luminance(paper) + 0.05;
+    return Math.max(a, b) / Math.min(a, b);
+  };
   const pitches = await page
     .locator('#staff-notation [data-staff-midi]')
     .evaluateAll((notes) =>
@@ -37,7 +45,7 @@ async function expectStaffColors(page, monochromeInk) {
         const midi = note.dataset.staffMidi;
         const head = getComputedStyle(note.querySelector('.staff-notehead'));
         const stem = getComputedStyle(note.querySelector('.staff-stem'));
-        const letters = [...note.querySelectorAll('.staff-pitch-letter')];
+        const letters = [...note.querySelectorAll('.staff-label')];
         const fret = document.querySelector(
           `#board [data-midi="${midi}"]:not(.muted):not(.outside)`,
         );
@@ -50,7 +58,7 @@ async function expectStaffColors(page, monochromeInk) {
             .classList.contains('accidental-pitch'),
           stemColor: stem.fill,
           stemStroke: stem.stroke,
-          writtenLetter: note.querySelector('title').textContent[0],
+          writtenLetter: note.querySelector('title').textContent,
           letters: letters.map((letter) => letter.textContent),
           letterColor: letters.length ? getComputedStyle(letters[0]).fill : null,
           opacity:
@@ -65,11 +73,17 @@ async function expectStaffColors(page, monochromeInk) {
     const active = !monochromeInk && pitch.fretColor;
     const expectedInk = monochromeInk ?? pitch.fretColor;
     expect(pitch.headStroke, `notehead border at MIDI ${pitch.midi}`).toBe(
-      active && pitch.accidental ? (dark ? 'rgb(34, 33, 36)' : black) : 'none',
+      active
+        ? pitch.accidental
+          ? dark
+            ? 'rgb(34, 33, 36)'
+            : black
+          : staffInk
+        : 'none',
     );
-    expect(pitch.letters, `pitch label at MIDI ${pitch.midi}`).toEqual(
-      active ? [pitch.writtenLetter] : [],
-    );
+    expect(pitch.letters, `pitch label at MIDI ${pitch.midi}`).toEqual([
+      pitch.writtenLetter,
+    ]);
     if (expectedInk) {
       expect(pitch.fill, `notehead color at MIDI ${pitch.midi}`).toBe(expectedInk);
       expect(pitch.stemColor, `neutral stem at MIDI ${pitch.midi}`).toBe(staffInk);
@@ -84,13 +98,15 @@ async function expectStaffColors(page, monochromeInk) {
       ).toBeGreaterThan(0);
       expect(pitch.opacity, `inactive MIDI ${pitch.midi} is faded`).toBeLessThan(1);
     }
-    if (!active) continue;
-    const light = luminance(pitch.letterColor) + 0.05;
-    const background = luminance(pitch.fill) + 0.05;
-    const contrast = Math.max(light, background) / Math.min(light, background);
-    expect(contrast, `letter contrast at MIDI ${pitch.midi}`).toBeGreaterThanOrEqual(
-      dark ? 7 : 5,
-    );
+    expect(
+      contrast(pitch.letterColor),
+      `label contrast at MIDI ${pitch.midi}`,
+    ).toBeGreaterThanOrEqual(4.5);
+    const outline = pitch.headStroke === 'none' ? 0 : contrast(pitch.headStroke);
+    expect(
+      Math.max(contrast(pitch.fill), outline),
+      `note boundary at MIDI ${pitch.midi}`,
+    ).toBeGreaterThanOrEqual(3);
   }
 }
 
@@ -159,12 +175,9 @@ test('selected patterns outline white notes and keep stems neutral in either the
       await expect(sharpFret).toHaveCSS('--rim-color', '#000');
       await expect(sharpFret).toHaveCSS('--rim-width', '1px');
       await expect(sharpDot).toHaveCSS('box-shadow', /rgb\(0, 0, 0\).*1px.*inset/);
-      await expect(sharpNote.locator('.staff-pitch-letter')).toHaveCSS(
-        'fill',
-        'rgb(37, 35, 35)',
-      );
+      await expect(sharpNote.locator('.staff-label')).toHaveCSS('fill', ink);
     }
-    await expect(sharpNote.locator('.staff-pitch-letter')).toHaveText('F');
+    await expect(sharpNote.locator('.staff-label')).toHaveText('F♯3');
     await expect(sharpNote.locator('.staff-accidental')).toHaveCount(0);
     await expect(page.locator('#staff-notation [data-staff-midi="40"]')).toHaveCount(0);
     await expectStaffColors(page);
@@ -249,17 +262,20 @@ test('the exact octave stays selected after the staff and fretboard rings fade',
   const target = selected.locator('.staff-note-target');
   const ring = selected.locator('.staff-note-ring');
   const clear = 'rgba(0, 0, 0, 0)';
+  const range = await page.locator('#staff-range').innerText();
   await expect(selected).toHaveCount(0);
   await page.locator('#board [data-midi="48"]').first().click();
   await expect(selected).toHaveAttribute('data-staff-midi', '48');
   await expect(selected.locator('title')).toHaveText('C4');
-  await expect(page.locator('#staff-range')).toHaveText('C4');
+  await expect(page.locator('#staff-details')).toContainText('Written C4');
   const highE = page.locator('#board [data-row="0"][data-fret="0"]');
   const original = await highE.evaluate((note) => getComputedStyle(note).backgroundColor);
   await highE.click();
   await expect(selected).toHaveAttribute('data-staff-midi', '64');
   await expect(selected).toHaveClass(/\bsounding\b/);
-  await expect(target).toHaveCSS('fill', clear);
+  await expect(target).not.toHaveCSS('fill', clear);
+  await expect(selected.locator('.staff-underline')).toHaveCSS('fill', black);
+  await expect(page.locator('#staff-range')).toHaveText(range);
   await expect(ring).toHaveCSS('stroke', black);
   await expect(highE).toHaveClass(/\bsounding\b/);
   await expect(highE).toHaveCSS('background-color', original);
@@ -277,7 +293,7 @@ test('the exact octave stays selected after the staff and fretboard rings fade',
     color: black,
     shadows: ['none', 'none'],
   });
-  await expect(page.locator('#staff-range')).toHaveText('E5');
+  await expect(page.locator('#staff-details')).toContainText('Written E5');
   await expectStaffColors(page, black);
 
   // A second pluck during the quiet tail must restart both rings.
@@ -301,20 +317,24 @@ test('the exact octave stays selected after the staff and fretboard rings fade',
   await expect(selected).toHaveAttribute('data-staff-midi', '64');
   await expect(selected).toHaveAttribute('aria-pressed', 'true');
   await expect(selected).not.toHaveClass(/\bsounding\b/);
-  await expect(target).toHaveCSS('fill', clear);
+  await expect(target).not.toHaveCSS('fill', clear);
+  await expect(selected.locator('.staff-underline')).toHaveCSS('fill', black);
+  await expect(page.locator('#staff-range')).toHaveText(range);
   await expect(ring).toHaveCSS('stroke', 'none');
   expect((await fretRing()).border).toBe('none');
 
   await highE.press('ArrowRight');
   await expect(selected).toHaveAttribute('data-staff-midi', '65');
-  await expect(target).toHaveCSS('fill', clear);
+  await expect(target).not.toHaveCSS('fill', clear);
+  await expect(selected.locator('.staff-underline')).toHaveCSS('fill', black);
+  await expect(page.locator('#staff-range')).toHaveText(range);
   await expect(ring).toHaveCSS('stroke', 'none');
-  await expect(page.locator('#staff-range')).toHaveText('F5');
+  await expect(page.locator('#staff-details')).toContainText('Written F5');
 
   await page.locator('#formula-degrees [data-pitch="4"]').click();
   await expect(selected).toHaveAttribute('data-staff-midi', '52');
   await expect(ring).toHaveCSS('stroke', black);
-  await expect(page.locator('#staff-range')).toHaveText('E4');
+  await expect(page.locator('#staff-details')).toContainText('Written E4');
 });
 
 test('the staff follows bass tuning and scrolls within a phone viewport', async ({
@@ -382,7 +402,7 @@ test('staff notes play their sounding octave and sync the fretboard with pointer
   await expect(d4).toBeFocused();
   await expect(d4).toHaveAttribute('tabindex', '0');
   await expect(c4).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#staff-range')).toHaveText('D4');
+  await expect(page.locator('#staff-details')).toContainText('Written D4');
   await expect(d4).not.toHaveClass(/\bsounding\b/);
   await d4.press('Enter');
   await expect(d4).toHaveClass(/\bsounding\b/);
@@ -393,4 +413,191 @@ test('staff notes play their sounding octave and sync the fretboard with pointer
   await c4.press('Space');
   await expect(c4).toHaveClass(/\bsounding\b/);
   await expect(staff.locator('[tabindex="0"]')).toHaveCount(1);
+});
+
+test('Overview remembers the exact C4 position across the board, staff, formula and display controls', async ({
+  page,
+}) => {
+  await page.goto('/?key=C');
+  const details = page.locator('#staff-details');
+  const c = page.locator('[data-staff-midi="48"]');
+  const chosen = page.locator('#board [data-row="5"][data-fret="8"]');
+  await chosen.click();
+  await c.click();
+  await expect(details).toContainText('Written C4');
+  await expect(details).toContainText('Sounds C3');
+  await expect(details).toContainText('Root (1)');
+  await expect(details).toContainText('String 6 · Fret 8');
+  await expect(c).toHaveAccessibleDescription(/Sounds C3.*String 6 · Fret 8/);
+  await c.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Space');
+  await expect(chosen).toHaveClass(/is-inspected/);
+  await page.locator('#formula-degrees [data-pitch="0"]').click();
+  await expect(page.locator('#note-readout-text')).toContainText('string 6 · fret 8');
+  await page.locator('#instrument-toggle').click();
+  await page.locator('#hand label:has(input[value="left"])').click();
+  await page.keyboard.press('Escape');
+  await page.locator('#theme-toggle').click();
+  await expect(chosen).toHaveClass(/is-inspected/);
+  await page.locator('#staff-alternates').click();
+  const options = page.locator('#staff-positions');
+  await expect(options.getByRole('button', { pressed: true })).toHaveText(
+    'String 6 · Fret 8',
+  );
+  await options.getByText('String 5 · Fret 3').click();
+  await expect(page.locator('#staff-alternates')).toBeFocused();
+  await expect(options).toBeHidden();
+  await expect(details).toContainText('String 5 · Fret 3');
+  await expect(page.locator('#board .is-inspected')).toHaveAttribute('data-fret', '3');
+  await expect(c).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#labels label:has(input[value="degrees"])').click();
+  await expect(c.locator('.staff-label')).toHaveText('1');
+  await page.locator('#staff-labels').uncheck();
+  await expect(page.locator('.staff-label')).toHaveCount(0);
+  await expect(c).toHaveAccessibleName('C4');
+  await expect(details).toContainText('String 5 · Fret 3');
+});
+
+test('temporary F natural leaves the base range and count unchanged and retires on the next pluck', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/?key=G&notes=all');
+  const range = page.locator('#staff-range');
+  const original = await range.textContent();
+  const count = await page.locator('.staff-note').count();
+  await page.locator('#board [data-midi="41"]').first().click();
+  await expect(range).toHaveText(original);
+  await expect(page.locator('#staff-visible')).toContainText('of ' + count);
+  await expect(page.locator('#staff-details')).toContainText('Outside the scale');
+  await expect(page.locator('.staff-note.is-extra .staff-accidental')).toHaveAttribute(
+    'data-sign',
+    '♮',
+  );
+  const sharp = page.locator('[data-staff-midi="42"]');
+  await expect(sharp.locator('.staff-accidental')).toHaveAttribute('data-sign', '♯');
+  await sharp.locator('.staff-notehead').click();
+  await expect(sharp).toBeFocused();
+  await expect(sharp).toHaveClass(/sounding/);
+  await expect(page.locator('.staff-note.is-extra')).toHaveCount(0);
+  await expect(sharp.locator('.staff-accidental')).toHaveCount(0);
+});
+
+test('paging in both directions keeps a note in common and restores a manually scrolled overview', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/?key=C');
+  const viewport = page.locator('#staff-notation');
+  const earlier = page.locator('#staff-earlier');
+  const later = page.locator('#staff-later');
+  const range = async () =>
+    (await page.locator('#staff-visible').textContent()).match(/\d+/g).map(Number);
+  await expect(earlier).toBeDisabled();
+  let [first, last, total] = await range();
+  expect(first).toBe(1);
+  for (let pageIndex = 0; pageIndex < 12 && (await later.isEnabled()); pageIndex++) {
+    await later.click();
+    const [start, end] = await range();
+    expect(start).toBeLessThanOrEqual(last);
+    expect(end).toBeGreaterThan(last);
+    first = start;
+    last = end;
+  }
+  expect(last).toBe(total);
+  await expect(later).toBeDisabled();
+  const scroll = await viewport.evaluate((el) => el.scrollLeft);
+  await page.getByRole('radio', { name: 'Exercise', exact: true }).check();
+  await page.getByRole('radio', { name: 'Overview', exact: true }).check();
+  expect(await viewport.evaluate((el) => el.scrollLeft)).toBeCloseTo(scroll, 0);
+  for (let pageIndex = 0; pageIndex < 12 && (await earlier.isEnabled()); pageIndex++) {
+    await earlier.click();
+    const [start, end] = await range();
+    expect(end).toBeGreaterThanOrEqual(first);
+    expect(start).toBeLessThan(first);
+    first = start;
+  }
+  expect(first).toBe(1);
+  await expect(earlier).toBeDisabled();
+});
+
+test.describe('a narrow touch screen', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 844 } });
+  test('seven sharps leave three complete targets during Blues, and the band respects a manual pan', async ({
+    page,
+  }) => {
+    await page.goto('/?key=C%23&scale=major-pentatonic');
+    const staff = page.locator('#staff-notation');
+    const shown = () =>
+      staff.evaluate((el) => {
+        const { right } = el.getBoundingClientRect();
+        const left = el.querySelector('.staff-clef-column').getBoundingClientRect().right;
+        return [...el.querySelectorAll('.staff-note-target')].filter((note) => {
+          const rect = note.getBoundingClientRect();
+          return (
+            rect.left >= left &&
+            rect.right <= right &&
+            rect.width >= 44 &&
+            rect.height >= 44
+          );
+        }).length;
+      });
+    const signature = page.locator('#staff-signature');
+    await expect(signature).toHaveText('7 sharps');
+    expect(await shown()).toBeGreaterThanOrEqual(3);
+    await signature.tap();
+    await expect(page.locator('#staff-signs')).toHaveText('F♯ C♯ G♯ D♯ A♯ E♯ B♯');
+    await expect(staff.locator('.staff-notes-svg .staff-key-signature path')).toHaveCount(
+      7,
+    );
+    await signature.tap();
+    const bars = page.locator('#backing-bars button');
+    await bars.nth(1).tap();
+    const play = page.locator('#backing-play');
+    await play.tap();
+    await expect(page.locator('#staff-chord')).toContainText('F♯');
+    await expect(staff.locator('.borrowed-root')).toHaveCount(0);
+    expect(await shown()).toBeGreaterThanOrEqual(3);
+    await page.locator('#staff-later').tap();
+    const offset = await staff.evaluate((el) => el.scrollLeft);
+    expect(offset).toBeGreaterThan(0);
+    await bars.first().tap();
+    await expect(page.locator('#staff-chord')).toContainText('C♯');
+    expect(await staff.evaluate((el) => el.scrollLeft)).toBe(offset);
+    await play.tap();
+    const notes = staff.locator('.staff-note');
+    await notes.first().press('End');
+    await expect(notes.last()).toBeFocused();
+    const box = await staff.boundingBox();
+    const target = await notes.last().boundingBox();
+    expect(target.x + target.width).toBeLessThanOrEqual(box.x + box.width);
+    await page.keyboard.press('Home');
+    await expect(notes.first()).toBeFocused();
+    await page.setViewportSize({ width: 720, height: 844 });
+    await expect(signature).toBeHidden();
+    await expect(
+      staff.locator('.staff-clef-column .staff-key-signature path'),
+    ).toHaveCount(7);
+    await expect(notes.first()).toBeFocused();
+  });
+});
+
+test('a pluck on the current chord root has a separate mark in reduced motion', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?key=C');
+  const play = page.locator('#backing-play');
+  await play.click();
+  const root = page.locator('.staff-note.current-note').first();
+  await expect(root).toBeVisible();
+  await root.click();
+  const selected = page.locator('.staff-note.is-selected');
+  await expect(selected.locator('.staff-pluck')).toHaveCSS('fill', black);
+  await expect(selected.locator('.staff-pluck')).toHaveCSS('animation-name', 'none');
+  await expect(selected.locator('.staff-note-ring')).toHaveCSS('stroke', black);
+  await play.click();
+  await expect(selected.locator('.staff-pluck')).toHaveCSS('fill', 'none');
+  await expect(selected.locator('.staff-underline')).toHaveCSS('fill', black);
 });

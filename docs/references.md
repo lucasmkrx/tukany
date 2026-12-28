@@ -124,17 +124,18 @@ notes one octave above sounding pitch. For example, a fret that sounds C3
 appears as C4. The clefs are Bravura outlines, positioned
 using the [SMuFL scoring metrics](https://smufl.formats.music/latest/specification/scoring-metrics-glyph-registration.html).
 
-The interactive staff shows each sounding pitch used by the available patterns
-once, in ascending order. Selecting a pattern narrows the staff to its pitches.
-When a setup has no patterns, the staff shows one playable octave of the scale
-where possible. Inspecting a fret outside that set temporarily includes its
-exact pitch.
+**Overview** shows each sounding pitch used by the available patterns once,
+in ascending order. Selecting a pattern narrows the staff to its pitches.
+With no patterns, the staff shows one playable octave where possible.
+Inspecting a fret outside that set temporarily includes its exact pitch.
+The caption keeps the original range and note count.
 
-The printed staff starts at the root named in the practice cue. In the
+**Exercise** follows the positions in the one-page practice chart. In the
 [left-handed C major chart](assets/pdf-reference.png), string 6 at fret 8
-sounds C3. The exercise starts on written C4. In a TAB exercise, two strings
-can produce the same pitch. The staff keeps both notes so that each fret
-number has its own notehead.
+sounds C3. The exercise starts on written C4. Tablature (TAB) reads left to
+right for either hand. The top line represents string 1. Each number gives
+the fret to play, with 0 for an open string. Two strings can produce the same
+pitch, so the exercise keeps a separate notehead for each position.
 
 The key signature uses the lines and spaces for the active clef. A signature
 alters a letter in every octave. An inline accidental changes that letter at

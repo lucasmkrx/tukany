@@ -83,16 +83,27 @@ note map with an explanation.
 
 ### Read and hear the notes
 
-Tap a fret, staff note, or degree in the scale formula to hear it and highlight
-where it appears. On the staff, arrow keys move between notes and Enter or Space
-plays the focused note. The staff below the fretboard uses treble clef for
-guitar and bass clef for bass. It shows each pitch used by the available patterns
-once, written one octave above sounding pitch. Selecting a pattern narrows the
-staff to that fingering and colors its noteheads to match the fretboard.
-Setups without patterns show one playable octave of the scale. Selecting a fret
-marks its exact pitch on the staff, temporarily adding that note when necessary.
-The key signature appears after the clef. In D harmonic minor, for example, the
-signature supplies B♭ and the staff writes C♯ beside the raised seventh.
+Tap a fret, staff note or formula degree to hear it. Try
+[C major on guitar](https://tukany.com/?key=C#fretboard). Play fret 8 on
+string 6. The staff shows **Written C4 · Sounds C3** and keeps the string
+and fret below the music. Guitar uses treble clef and bass uses bass clef.
+Both sound one octave lower than written.
+
+- **Overview** shows each pitch once across the available patterns. Select a
+  pattern to see just that fingering. Without patterns, the staff shows one
+  playable octave when possible. Choose **Other positions** to find the same
+  pitch on another string, such as string 5, fret 3 for that C.
+- **Exercise** follows the passage in the one-page practice chart. Read each
+  fret number under its note, or choose **Hide TAB** to practice reading the
+  staff alone. Returning to Overview restores your previous selection.
+
+Use the arrow keys to move between notes, Home or End to jump to either end,
+and Enter or Space to play. On small screens, scroll sideways or use the
+buttons below the music. **Show labels** follows the fretboard’s **Notes**
+or **Degrees** setting. Clear it to hide the labels.
+
+Look beside the clef or above the music for the key signature. In D harmonic
+minor, the signature supplies B♭ and the staff writes C♯ beside the raised seventh.
 See the [staff notation conventions](docs/references.md#staff-notation).
 
 Note names follow the scale’s written degrees. The circle of fifths offers 12
@@ -164,6 +175,8 @@ page take you back to the contents or catalog index.
 - Remembered instrument setups, keyboard controls, and shareable URLs.
 - Scale-derived fingering patterns that highlight exact string and fret positions,
   plus a note-map fallback for unsupported shapes.
+- Interactive staff notation with written and sounding pitches, alternate
+  positions and optional tablature for exercises.
 - Individual guitar and bass notes synthesized locally.
 - Backing tracks in seven styles. On the first visit the explorer can download
   about 57 MB of [instrument sounds](docs/backing-tracks.md#sound-and-connection)

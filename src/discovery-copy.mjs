@@ -19,7 +19,7 @@ export const discoveryCopy = {
         id: 'patterns',
         question: 'Which scale patterns can I practice?',
         answer:
-          'On a six-string guitar in standard tuning, try five CAGED positions for major and natural minor, or two notes per string for pentatonic scales. On bass, follow a highlighted route from the root to its octave.',
+          'On a six-string guitar in standard tuning, try five CAGED positions for major and natural minor, or two notes per string for pentatonic scales. On bass, follow a highlighted route from the root to its octave. Choose Exercise above the staff to see where to start and follow the notes on your practice chart.',
       },
       {
         id: 'tuning',
@@ -73,7 +73,7 @@ export const discoveryCopy = {
         id: 'patterns',
         question: 'Quais desenhos de escala posso praticar?',
         answer:
-          'Na guitarra de seis cordas com afinação padrão, experimente as cinco posições do sistema CAGED para as escalas maior e menor natural ou toque duas notas por corda nas pentatônicas. No baixo, siga o caminho destacado da tônica até a oitava.',
+          'Na guitarra de seis cordas com afinação padrão, experimente as cinco posições do sistema CAGED para as escalas maior e menor natural ou toque duas notas por corda nas pentatônicas. No baixo, siga o caminho destacado da tônica até a oitava. Selecione Exercício acima da pauta para ver onde começar e acompanhar as notas da ficha de prática.',
       },
       {
         id: 'tuning',
@@ -127,7 +127,7 @@ export const discoveryCopy = {
         id: 'patterns',
         question: '¿Qué patrones de escalas puedo practicar?',
         answer:
-          'En una guitarra de seis cuerdas con afinación estándar, prueba las cinco posiciones del sistema CAGED para las escalas mayor y menor natural o toca dos notas por cuerda en las pentatónicas. En el bajo, sigue el recorrido resaltado desde la tónica hasta la octava.',
+          'En una guitarra de seis cuerdas con afinación estándar, prueba las cinco posiciones del sistema CAGED para las escalas mayor y menor natural o toca dos notas por cuerda en las pentatónicas. En el bajo, sigue el recorrido resaltado desde la tónica hasta la octava. Elige Ejercicio encima del pentagrama para ver dónde empezar y seguir las notas de la ficha de práctica.',
       },
       {
         id: 'tuning',
@@ -182,7 +182,7 @@ export const discoveryCopy = {
         id: 'patterns',
         question: 'Quali diteggiature posso esercitare?',
         answer:
-          'Su una chitarra a sei corde in accordatura standard, prova le cinque posizioni del sistema CAGED per le scale maggiore e minore naturale oppure suona due note per corda nelle pentatoniche. Sul basso segui il percorso evidenziato dalla tonica fino all’ottava.',
+          'Su una chitarra a sei corde in accordatura standard, prova le cinque posizioni del sistema CAGED per le scale maggiore e minore naturale oppure suona due note per corda nelle pentatoniche. Sul basso segui il percorso evidenziato dalla tonica fino all’ottava. Scegli Esercizio sopra il pentagramma per vedere da dove iniziare e seguire le note della scheda di studio.',
       },
       {
         id: 'tuning',
@@ -237,7 +237,7 @@ export const discoveryCopy = {
         id: 'patterns',
         question: 'Quelles positions de gamme puis-je travailler ?',
         answer:
-          'Sur une guitare à six cordes en accordage standard, essayez les cinq positions du système CAGED pour les gammes majeure et mineure naturelle, ou jouez deux notes par corde pour les pentatoniques. À la basse, suivez le tracé en couleur de la tonique à l’octave.',
+          'Sur une guitare à six cordes en accordage standard, essayez les cinq positions du système CAGED pour les gammes majeure et mineure naturelle, ou jouez deux notes par corde pour les pentatoniques. À la basse, suivez le tracé en couleur de la tonique à l’octave. Choisissez Exercice au-dessus de la portée pour repérer le point de départ et suivre les notes de la fiche de pratique.',
       },
       {
         id: 'tuning',
@@ -292,7 +292,7 @@ export const discoveryCopy = {
         id: 'patterns',
         question: 'Welche Griffmuster kann ich üben?',
         answer:
-          'Auf der sechssaitigen Gitarre in Standardstimmung kannst du die fünf CAGED-Positionen für Dur und natürliches Moll üben. Bei der Pentatonik spielst du zwei Töne pro Saite. Auf dem Bass folgst du den markierten Tönen vom Grundton bis zur Oktave.',
+          'Auf der sechssaitigen Gitarre in Standardstimmung kannst du die fünf CAGED-Positionen für Dur und natürliches Moll üben. Bei der Pentatonik spielst du zwei Töne pro Saite. Auf dem Bass folgst du den markierten Tönen vom Grundton bis zur Oktave. Wähle über den Noten „Übung“, um den Startpunkt und die Noten aus deinem Übungsblatt zu sehen.',
       },
       {
         id: 'tuning',

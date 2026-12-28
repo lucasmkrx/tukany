@@ -118,6 +118,20 @@ Motion is brief feedback for selection, button activation, and sounding notes.
 It does not stretch or move the neck. Reduced-motion preferences disable those
 animations and transitions while retaining the same visible states.
 
+### Reading the staff
+
+A player can find the same C on string 6 at fret 8 or string 5 at fret 3.
+**Overview** lets them compare those positions. **Exercise** fixes the
+string and fret for each note so they can follow the printed passage.
+The underlined selection and its written pitch, sounding pitch and location
+stay together after the sound fades. Players can hide labels and TAB
+independently as they learn the passage.
+
+The clef stays visible while the notes scroll. When the key signature or
+chord cue would crowd the notes, a text summary above the music keeps that
+information visible. Paging buttons give players a way to reach the rest of
+the notes without dragging.
+
 ### Choosing a download
 
 The two main choices keep the player's scale. **Practice chart** fits one
