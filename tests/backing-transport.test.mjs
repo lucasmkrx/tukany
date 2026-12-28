@@ -125,6 +125,29 @@ test('the visual beat follows output latency until a hardware timestamp is avail
   assert.equal(clock.position().beat, 1);
 });
 
+test('invalid device timing falls back to the running audio clock without inventing beats', (t) => {
+  const { context, clock, schedule } = setup();
+  t.mock.method(performance, 'now', () => 5000);
+  context.outputLatency = 0.1;
+  schedule(0);
+  context.getOutputTimestamp = () => ({ performanceTime: 5000, contextTime: 0 });
+  context.currentTime = 0.15;
+  assert.equal(clock.position(), undefined);
+  context.currentTime = 0.2;
+  assert.equal(clock.position().beat, 0);
+  schedule(0.5);
+  context.getOutputTimestamp = () => ({ performanceTime: 80000, contextTime: 0.5 });
+  context.currentTime = 0.61;
+  assert.equal(clock.position(), undefined);
+  context.currentTime = 0.7;
+  assert.equal(clock.position().beat, 1);
+  for (const invalid of [NaN, Infinity, 1e6, -1]) {
+    context.outputLatency = invalid;
+    assert.equal(clock.outputTime(), context.currentTime);
+    assert.equal(clock.position(), undefined);
+  }
+});
+
 test('a live groove and dynamics change affects the next beat without restarting the chart', () => {
   const { context, clock, schedule } = setup(2);
   schedule(0);

@@ -26,15 +26,17 @@ function colors(element) {
   return { background, contrast };
 }
 
-test('backing controls and charts follow the page theme without resetting the selected bar', async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/?key=A&scale=major-pentatonic#fretboard');
-  const style = page.locator('#backing-style-trigger');
-  const bars = page.locator('#backing-bars button');
-  for (const theme of ['light', 'dark']) {
+for (const theme of ['light', 'dark']) {
+  test(`backing controls and chords stay readable across all seven styles in ${theme} mode`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/?key=A&scale=major-pentatonic#fretboard');
+    const style = page.locator('#backing-style-trigger');
+    const bars = page.locator('#backing-bars button');
     if (theme === 'dark') {
+      await style.click();
+      await page.getByRole('option', { name: 'Soul', exact: true }).click();
       await bars.nth(2).click();
       await page.locator('#theme-toggle').click();
       await expect(style).toHaveText('Soul');
@@ -66,8 +68,8 @@ test('backing controls and charts follow the page theme without resetting the se
         expect(contrast, `${theme} ${name} bar`).toBeGreaterThanOrEqual(4.5);
       }
     }
-  }
-});
+  });
+}
 
 test('the initial style fits the mode and changing modes preserves the edited preset', async ({
   page,

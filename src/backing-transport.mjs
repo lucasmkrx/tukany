@@ -56,13 +56,17 @@ export function backingTransport(
   }
   // Audio hardware may still be playing the previous beat at currentTime.
   function outputTime() {
+    const now = context.currentTime;
     const stamp = context.getOutputTimestamp?.();
-    return stamp?.performanceTime
-      ? Math.min(
-          context.currentTime,
-          stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000,
-        )
-      : context.currentTime - (context.outputLatency || 0);
+    // Some output devices return a zero position with a fresh timestamp,
+    // or timestamps from another clock. Neither should freeze the chart.
+    if (stamp?.performanceTime > 0 && stamp.contextTime > 0) {
+      const heard =
+        stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000;
+      if (Math.abs(heard - now) <= 1) return Math.min(now, heard);
+    }
+    const latency = context.outputLatency;
+    return latency > 0 && latency <= 1 ? now - latency : now;
   }
   function position(heard = outputTime()) {
     let latest;
@@ -104,10 +108,13 @@ export function startBacking(context, band, settings, show, onFailure, drawMeter
   let interval,
     frame,
     lastDraw = 0;
-  function paint(now) {
-    const heard = clock.outputTime();
+  function syncPosition(heard) {
     const mark = clock.position(heard);
     if (mark) show(mark.bar, mark.beat, mark.pass, mark.take);
+  }
+  function paint(now) {
+    const heard = clock.outputTime();
+    syncPosition(heard);
     if (drawMeter && now - lastDraw >= 50) {
       drawMeter(clock.beatProgress(heard));
       lastDraw = now;
@@ -117,6 +124,9 @@ export function startBacking(context, band, settings, show, onFailure, drawMeter
   function tick() {
     try {
       clock.schedule();
+      // Frames can be throttled independently of audio. Each mark is
+      // consumed once, by whichever callback first sees the audible beat.
+      syncPosition();
     } catch (error) {
       onFailure(error);
     }
