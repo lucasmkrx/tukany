@@ -7,9 +7,10 @@ export function enableSlideSwitch(group) {
   const radios = control.querySelectorAll('input[type="radio"]');
   let gesture;
 
-  function sideAt(x) {
+  function positionAt(x) {
     const { left, width } = control.getBoundingClientRect();
-    return Number(x >= left + width / 2);
+    const index = Math.floor(((x - left) / width) * radios.length);
+    return Math.max(0, Math.min(radios.length - 1, index));
   }
 
   function clear(event) {
@@ -31,7 +32,7 @@ export function enableSlideSwitch(group) {
         return;
       }
     }
-    control.dataset.preview = String(sideAt(event.clientX));
+    control.dataset.preview = String(positionAt(event.clientX));
   }
 
   control.addEventListener('pointerdown', (event) => {
@@ -51,7 +52,7 @@ export function enableSlideSwitch(group) {
     const select = !gesture.scrolling && event.button === 0;
     clear(event);
     if (select) {
-      const radio = radios[sideAt(event.clientX)];
+      const radio = radios[positionAt(event.clientX)];
       radio.focus({ preventScroll: true });
       radio.click();
     }

@@ -12,7 +12,6 @@ export const staffTop = 24;
 const staffBottom = staffTop + 4 * lineGap;
 const staffStart = 6;
 const engravingScale = 1.5;
-const selectionMarkerHeight = 5;
 const clefWidth = 42;
 const signatureSpacing = 9;
 const clefs = {
@@ -107,7 +106,8 @@ export function staffLayout({ state, points }, pattern) {
       const accidental = signs === previous ? '' : signs || '♮';
       alterations.set(step, signs);
       const glyphs = [...accidental.replaceAll('♯♯', '𝄪')];
-      const x = nextX + Math.max(0, glyphs.length * 8 - 4);
+      // Reserve space between the accidental and either adjacent note ring.
+      const x = nextX + glyphs.length * 8;
       nextX = x + 23;
       const inPattern = focused?.has(midi) ?? false;
       return {
@@ -140,7 +140,7 @@ export function staffLayout({ state, points }, pattern) {
     headerWidth,
     width: Math.max(headerWidth + 83, nextX - 7),
     top,
-    height: bottom - top + selectionMarkerHeight + 2,
+    height: bottom - top + 7,
     patternNumber: pattern?.number,
   };
 }
@@ -181,6 +181,44 @@ function keySignatureMarkup(signature, clef) {
   return `<g class="staff-key-signature" data-clef="${clef.id}" fill="none" stroke="currentColor" stroke-width="1.3">${paths.join('')}</g>`;
 }
 
+// The outline follows the tilt and size of the head. Draw it over stems
+// and ledger lines, but behind the pitch and its letter.
+function notehead(fill, inPattern = false, accidental = false) {
+  const rx = inPattern ? 6.8 : 5.3;
+  const ry = inPattern ? 4.1 : 3.5;
+  return `<g transform="rotate(-23)">
+    <ellipse class="staff-note-ring" rx="${rx + 2.2}" ry="${ry + 2.2}" fill="none" pointer-events="none"/>
+    <ellipse class="staff-notehead${accidental ? ' accidental-pitch' : ''}" rx="${rx}" ry="${ry}" fill="${fill}"/>
+  </g>`;
+}
+
+function noteStem(stemEnd, inPattern = false) {
+  const headEdge = inPattern ? 6.2 : 5;
+  const x = stemEnd < 0 ? headEdge - 1 : -headEdge;
+  return `<rect class="staff-stem" x="${x}" y="${Math.min(0, stemEnd)}" width="1" height="${Math.abs(stemEnd)}" fill="currentColor"/>`;
+}
+
+// Keep a borrowed root in the middle octave beside the signature. It is
+// a cue only, so it never changes the spacing or keyboard order of the scale.
+export function borrowedStaffRoot(state, name) {
+  const clef = clefs[state.instrument];
+  const signature = staffKeySignature(staffSpellingState(state));
+  const base = clef.bottomStep + 1;
+  const step = base + mod(letters.indexOf(name[0]) - base, 7);
+  const signatureSign = signature.find((pitch) => pitch[0] === name[0])?.slice(1) ?? '';
+  const sign = name.slice(1);
+  const accidental = sign === signatureSign ? '' : sign || '♮';
+  const marks = [...accidental.replaceAll('♯♯', '𝄪')].map(
+    (glyph, i) =>
+      `<path d="${accidentalPaths[glyph]}" transform="translate(${-15 - 8 * i} 0)" stroke="currentColor" stroke-width="1.2" fill="none"/>`,
+  );
+  return `<g class="current-note borrowed-root" transform="translate(0 ${staffY(step, clef)})">
+    ${marks.join('')}
+    ${noteStem((step < clef.bottomStep + 4 ? -3.5 : 3.5) * lineGap)}
+    ${notehead('currentColor')}
+  </g>`;
+}
+
 function staffNote(
   {
     midi,
@@ -196,7 +234,6 @@ function staffNote(
     inPattern,
     muted,
   },
-  markerY,
   tabStop,
 ) {
   const ledgers = ledger.length
@@ -204,7 +241,7 @@ function staffNote(
     : '';
   const accidentals = glyphs.map(
     (sign, i) =>
-      `<path class="staff-accidental" data-sign="${sign}" d="${accidentalPaths[sign]}" transform="translate(${-12 - (glyphs.length - 1 - i) * 8} 0)" fill="none" stroke="currentColor" stroke-width="1.3"/>`,
+      `<path class="staff-accidental" data-sign="${sign}" d="${accidentalPaths[sign]}" transform="translate(${-15 - (glyphs.length - 1 - i) * 8} 0)" fill="none" stroke="currentColor" stroke-width="1.3"/>`,
   );
   const classes = [
     'staff-note',
@@ -214,18 +251,19 @@ function staffNote(
   ]
     .filter(Boolean)
     .join(' ');
-  const headEdge = inPattern ? 6.2 : 5;
-  const stemX = stemEnd < 0 ? headEdge - 1 : -headEdge;
-  const stem = `<rect class="staff-stem" x="${stemX}" y="${Math.min(0, stemEnd)}" width="1" height="${Math.abs(stemEnd)}" fill="currentColor"/>`;
+  const stem = noteStem(stemEnd, inPattern);
   const pc = mod(midi);
-  const head = `<ellipse class="staff-notehead${isAccidentalPitch(pc) ? ' accidental-pitch' : ''}" rx="${inPattern ? 6.8 : 5.3}" ry="${inPattern ? 4.1 : 3.5}" transform="rotate(-23)" fill="${inPattern ? pitchColor(pc, fill) : 'currentColor'}"/>`;
+  const head = notehead(
+    inPattern ? pitchColor(pc, fill) : 'currentColor',
+    inPattern,
+    isAccidentalPitch(pc),
+  );
   const letter = inPattern
     ? `<text class="staff-pitch-letter" text-anchor="middle" y="2.45" fill="${pitchLabelColor(lightText)}">${name[0]}</text>`
     : '';
-  const marker = `<path class="staff-selection-marker" d="M0 ${markerY - y}l4 ${selectionMarkerHeight}h-8z" fill="currentColor"/>`;
   const target =
     '<rect class="staff-note-target" x="-11" y="-12" width="22" height="24" rx="3" fill="transparent"/>';
-  return `<g class="${classes}" data-staff-midi="${midi}" role="button" tabindex="${tabStop ? 0 : -1}" aria-label="${name}" aria-pressed="false" transform="translate(${x} ${y})"><title>${name}</title>${target}${ledgers}${accidentals.join('')}${stem}${head}${letter}${marker}</g>`;
+  return `<g class="${classes}" data-staff-midi="${midi}" role="button" tabindex="${tabStop ? 0 : -1}" aria-label="${name}" aria-pressed="false" transform="translate(${x} ${y})"><title>${name}</title>${target}${ledgers}${accidentals.join('')}${stem}${head}${letter}</g>`;
 }
 
 export function staffMarkup(
@@ -238,17 +276,18 @@ export function staffMarkup(
     label.push(`${copy[lang].pattern} ${patternNumber}`);
   }
   const noteWidth = width - headerWidth;
-  const markerY = top + height - selectionMarkerHeight - 2;
+  const clefColumn = headerWidth + 39;
   const entry = notes.find((note) => note.inPattern) ?? notes[0];
   return `<div class="staff-score" role="toolbar" aria-label="${label.join(' · ')}" aria-describedby="keyboard-notes">
-    <svg xmlns="http://www.w3.org/2000/svg" class="staff-clef-column" width="${headerWidth * engravingScale}" height="${height * engravingScale}" viewBox="0 ${top} ${headerWidth} ${height}" aria-hidden="true">
-      ${staffLines(staffStart, headerWidth)}
+    <svg xmlns="http://www.w3.org/2000/svg" class="staff-clef-column" width="${headerWidth * engravingScale}" style="--cue-width:${clefColumn * engravingScale}px" height="${height * engravingScale}" viewBox="0 ${top} ${clefColumn} ${height}" preserveAspectRatio="xMinYMid slice" aria-hidden="true">
+      ${staffLines(staffStart, clefColumn)}
       ${clefMarkup(clef)}
       ${keySignatureMarkup(signature, clef)}
+      <g class="staff-root-cue" transform="translate(${clefColumn - 11} 0)"></g>
     </svg>
     <svg xmlns="http://www.w3.org/2000/svg" class="staff-notes-svg" width="${noteWidth * engravingScale}" height="${height * engravingScale}" viewBox="${headerWidth} ${top} ${noteWidth} ${height}">
       <g aria-hidden="true">${staffLines(headerWidth, width - 5)}</g>
-      ${notes.map((note) => staffNote(note, markerY, note === entry)).join('')}
+      ${notes.map((note) => staffNote(note, note === entry)).join('')}
     </svg>
   </div>`;
 }

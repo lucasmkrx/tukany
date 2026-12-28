@@ -1,20 +1,31 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { explorerPage } from './homepage.mjs';
+import { chartPage } from './charts.mjs';
+import { textCatalog } from './llms.mjs';
 import { sitemap } from './sitemap.mjs';
-import { explorerPath } from '../src/site.mjs';
+import { chartKinds, chartPath, explorerPath } from '../src/site.mjs';
 import { LANGUAGES } from '../src/locales.mjs';
 import { cp, mkdir, rm, writeFile, readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 const root = new URL('../', import.meta.url),
   dist = new URL('dist/', root);
+// Keep the historical video catalog available to the maintenance CLI only.
+const archived = new Set([
+  'backing-tracks.mjs',
+  'backing-track-catalog.mjs',
+  'guitar-practice-tracks.mjs',
+  'bass-practice-tracks.mjs',
+  'arpeggio-practice-tracks.mjs',
+]);
 const modules = await Promise.all(
   (await readdir(new URL('src/', root)))
-    .filter((name) => name.endsWith('.mjs'))
+    .filter((name) => name.endsWith('.mjs') && !archived.has(name))
     .sort()
     .map(async (name) => [name, await readFile(new URL(`src/${name}`, root), 'utf8')]),
 );
 const css = await readFile(new URL('public/styles.css', root), 'utf8');
+const chartCss = await readFile(new URL('public/charts.css', root), 'utf8');
 const theme = await readFile(new URL('public/theme.js', root), 'utf8');
 const manifest = await readFile(new URL('public/site.webmanifest', root), 'utf8');
 const visualAssets = [
@@ -48,10 +59,17 @@ const visualAssets = [
 const revisionHash = createHash('sha256')
   .update(JSON.stringify(modules))
   .update(css)
+  .update(chartCss)
   .update(theme)
   .update(manifest);
 for (const path of visualAssets) {
   revisionHash.update(await readFile(new URL(`public/${path}`, root)));
+}
+const sounds = new URL('public/sounds/', root);
+for (const path of (await readdir(sounds, { recursive: true }))
+  .filter((path) => path.endsWith('.wav'))
+  .sort()) {
+  revisionHash.update(path).update(await readFile(new URL(path, sounds)));
 }
 const revision = revisionHash.digest('hex').slice(0, 12);
 function versionVisualAssets(source) {
@@ -72,19 +90,28 @@ for (const [name, source] of modules) {
   );
   await writeFile(new URL(`src/${name}`, dist), versioned);
 }
-const template = (await readFile(new URL('public/index.html', root), 'utf8'))
-  .replace('./src/app.mjs', `./src/app.mjs?v=${revision}`)
-  .replace('theme.js"', `theme.js?v=${revision}"`)
-  .replace('./site.webmanifest', `./site.webmanifest?v=${revision}`)
-  .replace('./styles.css', `./styles.css?v=${revision}`);
-for (const lang of Object.keys(LANGUAGES)) {
-  const directory = new URL(explorerPath(lang), dist);
+async function writePage(path, source) {
+  const directory = new URL(path, dist);
   await mkdir(directory, { recursive: true });
-  const html = versionVisualAssets(explorerPage(template, lang));
+  const depth = path.split('/').length - 2;
+  const prefix = depth ? '../'.repeat(depth) : './';
+  const html = versionVisualAssets(source)
+    .replace(
+      /(\.\/(?:src\/[\w-]+\.mjs|theme\.js|site\.webmanifest|styles\.css|charts\.css))"/g,
+      `$1?v=${revision}"`,
+    )
+    .replace(/\b(href|src|data-flag)="\.\//g, `$1="${prefix}`);
   await writeFile(new URL('index.html', directory), html);
+}
+const template = await readFile(new URL('public/index.html', root), 'utf8');
+for (const lang of Object.keys(LANGUAGES)) {
+  await writePage(explorerPath(lang), explorerPage(template, lang));
+  for (const kind of chartKinds)
+    await writePage(chartPath(lang, kind), chartPage(lang, kind));
 }
 await writeFile(new URL('site.webmanifest', dist), versionVisualAssets(manifest));
 await writeFile(new URL('sitemap.xml', dist), sitemap());
+await writeFile(new URL('llms-full.txt', dist), textCatalog());
 await writeFile(new URL('styles.css', dist), versionVisualAssets(css));
 await writeFile(new URL('.nojekyll', dist), '');
 console.log(

@@ -4,14 +4,15 @@ import { SCALES, TUNINGS, mod } from './catalog.mjs';
 import { normalizeLanguage, tuningName } from './locales.mjs';
 export { SCALES, TUNINGS, mod };
 export const PALETTE = {
-  0: '#cf3039',
-  2: '#ed7d1a',
-  4: '#f7d038',
-  5: '#16834b',
-  7: '#1b6fc2',
-  9: '#5852bc',
-  11: '#963dbc',
+  0: '#c03136',
+  2: '#f28620',
+  4: '#f7d137',
+  5: '#007042',
+  7: '#006db4',
+  9: '#673fb8',
+  11: '#ad2f92',
 };
+export const needsLightLabel = (pc) => [0, 5, 7, 9, 11].includes(pc);
 export const SHARPS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 export const FLATS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 const LETTERS = 'CDEFGAB';
@@ -282,7 +283,7 @@ export function boardModel(input, { lo = 0, hi } = {}) {
         name: index >= 0 ? spellings[index] : noteName(pc, chromaticPreference),
         degree: index >= 0 ? prettyDegree(s.scaleData.formula[index]) : '',
         fill: PALETTE[pc] ?? '#ffffff',
-        lightText: [0, 5, 7, 9, 11].includes(pc),
+        lightText: needsLightLabel(pc),
       });
     }
   });

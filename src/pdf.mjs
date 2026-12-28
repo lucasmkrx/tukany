@@ -9,6 +9,7 @@ import {
   noteName,
   prettyDegree,
   fretFill,
+  needsLightLabel,
   PALETTE,
   SCALES,
   pitchPreference,
@@ -345,7 +346,7 @@ export async function createAtlas(
           r * 1.05,
           label.includes('/') ? r : label.length > 2 ? r * 0.78 : 20,
         ),
-        fill = dim ? muted : [0, 5, 7, 9, 11].includes(pc) ? rgb(1, 1, 1) : ink;
+        fill = dim ? muted : needsLightLabel(pc) ? rgb(1, 1, 1) : ink;
       if (label.includes('/'))
         label
           .split('/')

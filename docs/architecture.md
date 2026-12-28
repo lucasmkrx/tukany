@@ -18,6 +18,11 @@ flowchart TD
     Layout --> PDF[Vector PDF atlas]
     Board --> Synth[Plucked-string synthesis]
     Synth --> Audio[Web Audio]
+    Music --> Chart[Backing progression]
+    Chart --> Band[Instrument parts]
+    Band --> Audio
+    Chart --> Display[Chord chart]
+    Audio -->|Playback time| Display
     State --> Saved[Updated URL and optional device storage]
 ```
 
@@ -59,11 +64,11 @@ script. This keeps the deployed product compatible with GitHub Pages and avoids
 requiring a server for state, playback, or export. The build renders the same
 explorer template in six languages and shares the JavaScript, styles, fonts, and
 PDFs across them. Each edition has its own URL, localized HTML, and canonical
-link. A crawler can read the page title and follow language links before the
-app starts. [Public URLs and discovery files](discovery.md)
-
-Tukany selects backing tracks locally from a catalog of YouTube video IDs.
-Selecting a track loads YouTube’s embedded player below the fretboard. [Track selection and catalog maintenance](backing-tracks.md)
+link. The [chart builder](../scripts/charts.mjs) writes complete HTML tables of
+scale formulas and open-string pitches in each language. The scale chart
+uses the same [transposition and practice links](../src/scale-chart.mjs)
+at build time and when the player changes the root. Only the explorer loads
+the interactive fretboard and playback modules. [Public URLs and discovery files](discovery.md)
 
 The tradeoff is manual coordination of DOM state and rendering. As the interface
 grows, browser-flow tests and careful controller boundaries become more valuable.
@@ -151,8 +156,8 @@ Left-handed updates the fretboard geometry, range labels, and PDF output.
 Native radio groups expose the available string and fret counts directly.
 The full-width tuning picker includes the open pitches from lowest to highest.
 Choosing a custom tuning reveals its pitch fields in place.
-One shared listbox serves tuning, language, and scale family. Keyboard, pointer,
-and touch selections use the same change handlers.
+One shared listbox serves tuning, language, scale family and backing style.
+Keyboard, pointer and touch selections use the same change handlers.
 
 The formula below the fretboard title pairs each degree with its spelled note in
 a playable button.
@@ -231,7 +236,7 @@ The page groups these controls by their musical task and stacks the groups on
 phones. The rationale and research sources are recorded in [design.md](design.md).
 Assistive-technology compatibility still needs broader validation.
 
-### Procedural instrument audio
+### Individual note playback
 
 The string model uses Karplus–Strong synthesis, an averaging loop, a fractional
 delay correction, damping, and body coloration. A shaped harmonic pluck supplies
@@ -249,10 +254,128 @@ The formula buttons in the fretboard header also control playback. Activating a 
 highlights its pitch class across the visible neck and shows its interval and
 location. Board notes retain their actual string and fret in the detail readout.
 
-This avoids recorded sample downloads and sample-library licensing. It introduces
-DSP complexity and produces a synthesized timbre rather than the range of a
-recorded instrument. The tests measure pitch and envelope properties, not
-perceptual realism. References are recorded in [references.md](references.md).
+Individual notes can play before the backing instruments load. The tests
+measure pitch and envelope properties. Listening tests are still needed to
+assess how natural the instruments sound. See [audio references](references.md#audio-synthesis).
+
+### Backing band and chord chart
+
+The [inline player](../src/backing-player.mjs) sits between the fretboard and
+the staff. The selected root, scale and style determine the
+[progression](../src/backing-chart.mjs). Its bars supply both the visible
+chord symbols and the [instrumental parts](../src/backing-grooves.mjs).
+Bass mode leaves out the bass line. The [modal palettes](../src/backing-modes.mjs)
+pair scale positions with specific chord qualities and a form for each style.
+Arpeggios and custom formulas without a progression use a single harmony.
+See [Playing with the backing band](backing-tracks.md).
+
+The [style suggestions](../src/backing-styles.mjs) set the initial style
+from the selected scale, arpeggio or custom intervals. The menu keeps all
+seven styles in alphabetical order and shows them together when the
+viewport allows. Changing scales preserves the active style. The scale
+selector stars recommendations for that style and groups them under
+**Best for…** in the family menu. Browsing the group leaves the active
+scale intact.
+
+Each style offers three grooves. [Starting settings](backing-research.md)
+depend on the active scale when the style is first chosen. The player keeps the selected groove and
+intensity for each style in memory. Each groove starts with a suggested tempo
+and keeps its own BPM setting for the current page session. Changing groove,
+tempo or intensity preserves the current playback position. The arranger
+uses the groove to place accents and the intensity to vary playing dynamics
+and note density. The volume control adjusts the master gain.
+
+The [backing controls](../src/backing-controls.mjs) use the same draggable
+radio groups for groove, intensity and progression. Tempo and volume use
+native range inputs with clickable marks. Pointer adjustments snap to nearby
+marks. Keyboard changes retain single-unit precision. Both sliders share the
+instrument editor’s [popover placement and keyboard handling](../src/dropdown.mjs).
+
+The [phrase arranger](../src/backing-phrases.mjs) groups two laps of a
+four-bar chart into one eight-bar section. Longer charts keep their full
+eight or twelve bars. The verse, chorus and their reprises share a two-bar
+turnaround at the end of each section. The [drums](../src/backing-percussion.mjs)
+and [guitar riffs](../src/backing-riffs.mjs) follow those boundaries. Chord
+inversions minimize voice movement around the whole chart, including the
+last-to-first transition. The bass chooses a route to the next root using
+the current chord tones. Walking and Bebop can use a final pickup from
+the selected scale within two semitones of the next root. The chart lists
+those candidates separately so the sample bank can prepare them without
+changing the chord labels or root cues.
+
+The segmented progress bar follows the audible beat through the verse,
+build, turnaround, chorus and final turnaround. One cycle spans four passes
+of a four-bar chart or two passes of an eight- or twelve-bar chart. The
+chart wraps on each pass. The progress bar starts over when the band
+returns to the verse with a variation. Each section button maps its first
+bar to a chart position and pass within the current variation. This lets
+the two turnarounds share the same chords and start on different passes.
+
+The **Progression** switch offers three charts when the harmony changes. Each
+style remembers its selected position. Choosing a chart during playback
+prepares the opening sounds while the current chart continues. A later
+selection cancels an earlier one until its first beat is scheduled. The
+[transport](../src/backing-transport.mjs) switches on a downbeat, keeping
+the same audio clock and effects. The displayed chart and chord root follow
+the audible beat. The fretboard and staff match each octave by pitch class.
+The chart checks the root against the selected scale before drawing any
+highlights. A root outside that scale gets a dashed outline, even when
+**Show other notes** is on. A note missing only from the current fingering
+keeps a solid outline. [Temporary fret markers](../src/board.mjs) and the
+[staff cue](../src/staff.mjs) beside the key signature fill in missing
+positions without changing the playable scale or keyboard order.
+
+| Style          | Bass     | Chord instruments                               | Drum kit    |
+| -------------- | -------- | ----------------------------------------------- | ----------- |
+| Blues          | Electric | Grand piano and clean electric guitar           | Virtuosity  |
+| Jazz swing     | Upright  | Grand piano                                     | Virtuosity  |
+| Bossa nova     | Upright  | Acoustic archtop guitar                         | Virtuosity  |
+| Funk and soul  | Electric | Rhodes electric piano and clean electric guitar | Virtuosity  |
+| Rock and metal | Electric | Amplified electric guitar and optional Rhodes   | MuldjordKit |
+
+The [band](../src/backing-band.mjs) waits until the first **Play** to fetch
+sounds for the selected chart and style. The opening bank includes the first
+two bars and a performance for each required pitch and drum articulation.
+During playback it fills in the remaining variations. A note can use a
+matching pitch already in memory until the alternate take arrives.
+The browser keeps decoded audio
+buffers in memory while the page is open. When a new arrangement needs more
+sounds, it fetches only the missing files. A rock or metal chart made entirely
+of power chords skips the electric piano. For more complex chords, the piano
+can supply notes outside the guitar voicing.
+
+- The [drum sampler](../src/backing-drums.mjs) chooses stereo recordings by
+  strike strength and alternates takes. The rock and metal kit alternates
+  left and right kick drums.
+- The [pitched sampler](../src/backing-sampler.mjs) transposes nearby
+  recordings to the chart pitches. Electric bass parts use soft, regular,
+  strong and staccato plucks, with separate releases for held notes.
+  Upright bass uses two plucks at each of three strengths. The Rhodes uses
+  up to four strike strengths. Clean guitar answers use short amplified notes.
+- The [grand piano](../src/backing-grand.mjs) selects one of three stereo
+  strikes. The [archtop guitar](../src/backing-archtop.mjs) alternates takes
+  at two pick strengths. Both instruments were recorded every minor third.
+- The [rock and metal guitar](../src/backing-guitar.mjs) selects recordings
+  by string, pitch and articulation. Each player has a consistent stereo
+  position. Repeated strokes alternate frets and use recorded palm mutes.
+  Connected strums ring up to the next pick. Each side passes through two
+  oversampled drive stages and a measured speaker cabinet impulse response.
+
+A small spectrum display reads the master output while the band plays.
+It stays still when the listener prefers reduced motion.
+The [transport](../src/backing-transport.mjs)
+checks for upcoming beats every 25 ms. It schedules each beat within the next
+140 ms against the Web Audio clock. That short window allows tempo adjustments
+while the band plays. The chart uses the audio output timestamp when available
+to account for the delay between scheduling a beat and hearing it.
+
+For a bandwidth estimate, sum the bytes transferred for the requested WAV
+files in [`public/sounds`](../public/sounds) across representative sessions
+and include the rest of the site's traffic. See [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
+
+The build excludes the archived video catalog. The command
+`npm run check:backing-tracks` checks those video links over the network.
+For the current player, see the [test guide](testing.md).
 
 ### PDF layout and cancellation
 
@@ -272,8 +395,8 @@ Larger atlases still require more browser memory and time.
 ### Cache-consistent releases
 
 The build computes a shared revision for the source modules, appearance bootstrap,
-styles, and visual assets. The published page uses that revision for its scripts,
-stylesheets, icon font, and relative module imports.
+styles, visual assets and WAV files. The published page uses that revision for
+its scripts, stylesheets, icon font, relative module imports and sample requests.
 An updated entry point therefore requests matching dependencies rather than
 reusing an older unversioned import. All paths remain relative for project hosting.
 
@@ -282,10 +405,12 @@ revision. CI verifies the published references and tests/builds before deploymen
 
 ## Licensing boundaries
 
-Code uses MPL 2.0. Original educational content uses CC BY 4.0. Third-party
-font and library licenses are documented in [the notices](../THIRD-PARTY-NOTICES.md). No recorded samples
-are bundled. YouTube hosts the backing tracks and serves the embedded player
-when the user plays a track in Tukany.
+Code uses MPL 2.0. Original educational content uses CC BY 4.0. The bass,
+clean and acoustic guitars, FreePats bridge pickup, cabinet responses and
+Virtuosity Drums use CC0. Guitar-TECHS, MuldjordKit and the Rhodes samples
+use CC BY 4.0. The grand piano uses CC BY 3.0.
+[Sample credits](../THIRD-PARTY-NOTICES.md#backing-track-samples) identify
+the sources, edits and attribution for shared recordings.
 
 ## Extending the system
 

@@ -6,8 +6,8 @@ the tuning or handedness recalculates the fretboard and any PDF you export.
 
 ## Current homepage
 
-- [Light desktop](desktop.png) shows C major on a right-handed, six-string guitar in E standard. C is selected on the circle of fifths. The formula below the fretboard title pairs the seven degrees with their notes. The 21-fret neck shows all five CAGED patterns, and the treble staff covers the pitches they use.
-- [Dark desktop](desktop-dark.png) shows the same setup and layout after switching themes. Both full-page captures measure 1360 × 2225 pixels.
+- [Light desktop](desktop.png) shows C major on a right-handed, six-string guitar in E standard. C is selected on the circle of fifths. Stars mark suggested scales for Blues. The formula below the fretboard title pairs the seven degrees with their notes. The 21-fret neck shows all five CAGED patterns. Below it, the backing track settings sit beside a 12-bar blues chart. The first chord is C major, with C, E and G above the chart. The progress bar below it starts at the verse.
+- [Dark desktop](desktop-dark.png) shows the same setup and layout after switching themes. Both full-page captures measure 1360 × 2521 pixels and include the chart links and practice questions below the PDF controls.
 
 ## Printable output
 

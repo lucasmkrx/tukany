@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {
+  boardDimensions,
   boardModel,
   layoutBoard,
   noteName,
@@ -39,6 +40,36 @@ const labelLines = (label) =>
     .split('/')
     .map((line) => `<span>${escape(line)}</span>`)
     .join('');
+
+function noteStyle(layout, rows, top, n, label) {
+  const rowGap = (layout.bottom - layout.top) / Math.max(1, rows.length - 1);
+  const [left, right] = layout.edges(n.fret);
+  const radius = Math.min(16, (right - left) * 0.41, rowGap / 2 - 3.2);
+  const size = radius * (label.includes('/') ? 0.76 : label.length > 2 ? 0.85 : 1.05);
+  const bounds = box(
+    layout.center(n.fret) - radius,
+    top + layout.y(n.row) - radius,
+    radius * 2,
+    radius * 2,
+  );
+  return `${bounds};--pitch-fill:${pitchColor(n.pc, n.fill)};--pitch-ink:${pitchLabelColor(n.lightText)};font-size:${size}px`;
+}
+
+// A pentatonic scale can omit a chord root. Show its positions temporarily,
+// without adding playable buttons or changing the fretboard's keyboard order.
+export function borrowedRootMarkup(state, chord, boardHeight) {
+  const model = boardModel({ ...state, allNotes: true });
+  const layout = layoutBoard(model, boardDimensions(model.state));
+  const top = boardHeight - layout.height;
+  const label = chord.notes[0];
+  return model.points
+    .filter((n) => n.pc === chord.tones[0])
+    .map((n) => {
+      const style = noteStyle(layout, model.rows, top, n, label);
+      return `<span class="note current-note outside borrowed-root" aria-hidden="true" style="${style}">${escape(label)}</span>`;
+    })
+    .join('');
+}
 
 function neckMarkup(model, layout, top, t) {
   const { lo, hi, rows } = model;
@@ -119,25 +150,15 @@ export function boardMarkup(state, options = {}) {
     new Set(options.focusPoints.map((point) => `${point.row}:${point.fret}`));
   const inPattern = (note) => !focus || focus.has(`${note.row}:${note.fret}`);
   const entry = points.find(inPattern) ?? points[0];
-  const rowGap = (l.bottom - l.top) / Math.max(1, rows.length - 1);
   const notes = points.map((n) => {
-    const [left, right] = l.edges(n.fret);
-    const radius = Math.min(16, (right - left) * 0.41, rowGap / 2 - 3.2);
     const muted = !inPattern(n);
     const label = model.state.labels === 'degrees' ? n.degree : n.name;
-    const size = radius * (label.includes('/') ? 0.76 : label.length > 2 ? 0.85 : 1.05);
     const classes = ['note'];
     if (isAccidentalPitch(n.pc)) classes.push('accidental-pitch');
     if (n.root) classes.push('root-note');
     if (!n.inScale) classes.push('outside');
     if (muted) classes.push('muted');
-    const bounds = box(
-      l.center(n.fret) - radius,
-      ranges.height + l.y(n.row) - radius,
-      radius * 2,
-      radius * 2,
-    );
-    const style = `${bounds};--pitch-fill:${pitchColor(n.pc, n.fill)};--pitch-ink:${pitchLabelColor(n.lightText)};font-size:${size}px`;
+    const style = noteStyle(l, rows, ranges.height, n, label);
     const attributes = `class="${classes.join(' ')}" style="${style}"`;
     const content = label ? labelLines(label) : '';
     const description = [

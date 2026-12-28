@@ -35,16 +35,17 @@ import { explorerPath, syncExplorerPage } from './site.mjs';
 import { LANGUAGES, tuningName as localizedTuningName } from './locales.mjs';
 import { boardMarkup, escape, isAccidentalPitch, pitchColor } from './board.mjs';
 import {
+  borrowedStaffRoot,
   practiceStaffPoints,
   staffLayout,
   staffMarkup,
   staffPitchName,
 } from './staff.mjs';
-import { enableBackingTracks } from './backing-track-finder.mjs';
+import { enableBackingTracks } from './backing-player.mjs';
+import { recommendedScales } from './backing-styles.mjs';
 import { enableBoardNavigation } from './board-navigation.mjs';
 import { enableSlideSwitch } from './slide-switch.mjs';
-import { createDropdowns, enableInstrumentDropdown } from './dropdown.mjs';
-import { createAtlas } from './pdf.mjs';
+import { createDropdowns, enableSettingsPopover } from './dropdown.mjs';
 import { intervalName } from './intervals.mjs';
 import { practicePatterns } from './patterns.mjs';
 import { patternSummary } from './pattern-summary.mjs';
@@ -82,7 +83,7 @@ let family = initialScaleFamily(state.scale),
   tuningDraft = false;
 const $ = (id) => document.getElementById(id);
 const dropdowns = createDropdowns();
-const renderBackingTracks = enableBackingTracks(() => state);
+const renderBackingTracks = enableBackingTracks(() => state, highlightStaffRoot);
 const options = (items, current) =>
   items
     .map(
@@ -152,28 +153,50 @@ function replaceExplorerURL(params) {
 function saveURL() {
   replaceExplorerURL(practiceParams(state, range));
 }
-function scaleChoiceMarkup(scale) {
+function scaleChoiceMarkup(scale, recommended) {
   const id = scale.id;
   const selected = state.scale === id;
+  const star = recommended ? '<i class="fa-solid fa-star" aria-hidden="true"></i>' : '';
   const check = selected
     ? '<span class="scale-choice-check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>'
     : '';
   return `<button type="button" class="scale-choice" data-scale="${id}" aria-pressed="${selected}"
-      aria-labelledby="scale-name-${id}" aria-describedby="scale-formula-${id}">
-      <span class="scale-choice-name" id="scale-name-${id}">${escape(scale.name[state.lang])}</span>
+      aria-labelledby="scale-name-${id}" aria-describedby="scale-formula-${id}${recommended ? ' scale-recommendation' : ''}">
+      <span class="scale-choice-name" id="scale-name-${id}">${escape(scale.name[state.lang])}${star}</span>
       <span class="scale-choice-formula" id="scale-formula-${id}">${escape(scale.formula.map(prettyDegree).join(' '))}</span>
       ${check}
     </button>`;
 }
 
 function renderScalePicker() {
+  const t = copy[state.lang];
+  const style = $('backing-style');
+  const best = recommendedScales(style.value);
+  const label = t.bestForStyle.replace('{style}', style.selectedOptions[0].label);
+  const families = [
+    ['common', t.commonScales],
+    ['recommended', label],
+    ...Object.entries(FAMILIES).map(([id, names]) => [id, names[state.lang]]),
+  ];
+  if (state.scale === 'custom') families.push(['custom', t.custom]);
+  $('scale-family').innerHTML = options(families, family);
   const results = $('scale-results');
   const focused =
     results.contains(document.activeElement) && document.activeElement.dataset.scale;
   const choices =
-    family === 'custom' ? [selection(state).scaleData] : scalesInFamily(family);
-  results.setAttribute('aria-label', copy[state.lang].scale);
-  results.innerHTML = choices.map(scaleChoiceMarkup).join('');
+    family === 'recommended'
+      ? best
+      : family === 'custom'
+        ? [selection(state).scaleData]
+        : scalesInFamily(family);
+  const legend = $('scale-recommendation');
+  legend.textContent = label;
+  legend.parentElement.hidden =
+    family === 'recommended' || !choices.some((s) => best.includes(s));
+  results.setAttribute('aria-label', t.scale);
+  results.innerHTML = choices
+    .map((scale) => scaleChoiceMarkup(scale, best.includes(scale)))
+    .join('');
   const buttons = [...results.querySelectorAll('[data-scale]')];
   const entry =
     buttons.find((button) => button.dataset.scale === focused) ??
@@ -217,6 +240,31 @@ function revealPattern() {
 const staff = $('staff-notation');
 let staffPoints = [];
 let extraStaffMidi;
+let staffChord = null;
+let staffBars;
+
+function highlightStaffRoot(chord, bars) {
+  staffChord = chord;
+  staffBars = bars;
+  const root = chord?.tones[0];
+  const pitches = new Set();
+  const matches = [];
+  for (const note of staff.querySelectorAll('[data-staff-midi]')) {
+    const pitch = Number(note.dataset.staffMidi) % 12;
+    pitches.add(pitch);
+    note.classList.toggle('current-note', pitch === root);
+    if (pitch === root) matches.push(note);
+  }
+  // Reserve the cue space for the whole progression, so changes of chord
+  // never move the scale or its keyboard targets.
+  const needsCue = chord && bars.some((bar) => !pitches.has(bar.tones[0]));
+  staff.classList.toggle('with-root-cue', Boolean(needsCue));
+  staff.classList.toggle('root-outside-scale', Boolean(chord?.rootOutsideScale));
+  const cue = staff.querySelector('.staff-root-cue');
+  cue.innerHTML =
+    chord && !matches.length ? borrowedStaffRoot(state, chord.notes[0]) : '';
+  if (!staff.contains(document.activeElement)) revealStaffNote(matches);
+}
 
 function renderStaff() {
   const focusedMidi = staff.contains(document.activeElement)
@@ -230,6 +278,8 @@ function renderStaff() {
   const { lang } = state;
   $('staff-heading').textContent = copy[lang][layout.clef.label];
   staff.innerHTML = staffMarkup(layout, lang);
+  // Inspecting an extra note can rebuild just the score during a bar.
+  if (staffChord) highlightStaffRoot(staffChord, staffBars);
   const low = layout.notes[0]?.name ?? '';
   const high = layout.notes.at(-1)?.name ?? '';
   $('staff-range').textContent = low === high ? low : `${low} – ${high}`;
@@ -240,15 +290,21 @@ function renderStaff() {
     note?.focus({ preventScroll: true });
   }
 }
-// Keep the note between the pinned clef and the right edge of the staff.
-function revealStaffNote(note, align = 'nearest') {
-  if (!note || staff.scrollWidth <= staff.clientWidth) return;
+// Choose the octave that needs the least scrolling past the pinned clef.
+function revealStaffNote(notes, align = 'nearest') {
+  if (!notes.length || staff.scrollWidth <= staff.clientWidth) return;
   const left = staff.querySelector('.staff-clef-column').getBoundingClientRect().right;
   const right = staff.getBoundingClientRect().right;
-  const bounds = note.getBoundingClientRect();
-  if (align === 'start' || bounds.left < left + 4)
-    staff.scrollLeft += bounds.left - left - 4;
-  else if (bounds.right > right - 4) staff.scrollLeft += bounds.right - right + 4;
+  let offset = Infinity;
+  for (const note of notes) {
+    const bounds = note.getBoundingClientRect();
+    const move =
+      align === 'start' || bounds.left < left + 4
+        ? bounds.left - left - 4
+        : Math.max(0, bounds.right - right + 4);
+    if (Math.abs(move) < Math.abs(offset)) offset = move;
+  }
+  if (offset) staff.scrollLeft += offset;
 }
 function selectStaffNote(midi) {
   // Keep the current SVG button mounted during staff keyboard/pointer interaction.
@@ -274,7 +330,7 @@ function selectStaffNote(midi) {
     note.setAttribute('tabindex', '0');
     $('staff-range').textContent = staffPitchName(midi, state);
   }
-  revealStaffNote(note);
+  revealStaffNote([note]);
 }
 function renderBoard(model) {
   const board = $('board');
@@ -310,8 +366,8 @@ function renderBoard(model) {
   const pattern = currentPattern();
   staffPoints = practiceStaffPoints(model, pattern ? [pattern] : patternInfo.patterns);
   renderStaff();
-  if (reset || rangeChanged)
-    revealStaffNote(staff.querySelector('.is-in-pattern'), 'start');
+  const first = staff.querySelector('.is-in-pattern');
+  if ((reset || rangeChanged) && first) revealStaffNote([first], 'start');
   highlightSelection();
   if (soundingMidi !== null) highlightSoundingNote(soundingMidi);
   board.dataset.setup = setup;
@@ -368,6 +424,7 @@ function renderContent() {
     ? `<strong>${escape(summary.title)}</strong><span>${escape(summary.detail)}</span>`
     : '';
   renderBoard(model);
+  renderBackingTracks();
   $('degrees-hint').hidden = s.labels !== 'degrees';
 }
 function changeRange(id) {
@@ -385,7 +442,7 @@ function togglePattern(id) {
   changeRange(range === id ? 'full' : id);
   $('board').querySelector(`[data-pattern="${id}"]`)?.focus({ preventScroll: true });
 }
-enableInstrumentDropdown($('instrument-toggle'), $('instrument-settings'));
+enableSettingsPopover($('instrument-toggle'), $('instrument-settings'));
 $('board').addEventListener('click', (event) => {
   const marker = event.target.closest('[data-pattern]');
   if (marker) togglePattern(marker.dataset.pattern);
@@ -422,8 +479,11 @@ function renderTuningLabels() {
       }
     });
 }
+// Keep a named tuning's open-string spelling consistent with the tuning chart.
+const tuningPreference = (s) =>
+  s.tuning === 'custom' ? pitchPreference(s) : s.tuningData.preferred;
 function renderTuningFields(s) {
-  const preference = pitchPreference(s) === 'flat' ? 'flat' : 'sharp';
+  const preference = tuningPreference(s);
   $('tuning-fields').innerHTML = s.tuningData.notes
     .map(
       (midi, i) => `<div class="tuning-string">
@@ -446,7 +506,7 @@ function renderTuningFields(s) {
 }
 function renderTuning(s) {
   const t = copy[s.lang];
-  const preference = pitchPreference(s);
+  const preference = tuningPreference(s);
   $('tuning-name').textContent = tuningName(s.tuningData);
   $('open-string-pitches').innerHTML = s.tuningData.notes
     .map((midi) => `<span>${midiName(midi, preference)}</span>`)
@@ -525,12 +585,6 @@ function render() {
   });
   $('degrees-hint').textContent = arpeggio ? t.chordDegreesHint : t.degreesHint;
   $('language').value = state.lang;
-  const families = [
-    ['common', t.commonScales],
-    ...Object.entries(FAMILIES).map(([id, names]) => [id, names[state.lang]]),
-  ];
-  if (state.scale === 'custom') families.push(['custom', t.custom]);
-  $('scale-family').innerHTML = options(families, family);
   const stringCounts = $('string-counts');
   if (stringCounts.dataset.instrument !== state.instrument) {
     stringCounts.innerHTML = numberKeys('strings', STRING_COUNTS[state.instrument]);
@@ -554,7 +608,6 @@ function render() {
   );
   const scaleTitle = `${note} ${scale}`;
   $('fretboard-heading').textContent = scaleTitle;
-  renderBackingTracks();
   renderScalePicker();
   renderContent();
   renderExport();
@@ -635,7 +688,7 @@ function updateTuningPitch(field) {
 function shiftTuningPitch(field, step) {
   const midi = Number(field.dataset.midi) + step;
   if (midi < 0 || midi > 127) return;
-  const preference = pitchPreference(state) === 'flat' ? 'flat' : 'sharp';
+  const preference = tuningPreference(selection(state));
   field.value = midiName(midi, preference);
   updateTuningPitch(field);
   $('tuning-step-status').textContent =
@@ -688,14 +741,6 @@ function renderNoteReadout() {
 }
 function highlightSelection() {
   if (inspectedNote) selectStaffNote(inspectedNote.midi);
-  $('board')
-    .querySelectorAll('[data-midi]')
-    .forEach((note) =>
-      note.classList.toggle(
-        'selected-pitch',
-        inspectedPitch !== null && Number(note.dataset.midi) % 12 === inspectedPitch,
-      ),
-    );
   $('formula-degrees')
     .querySelectorAll('button')
     .forEach((button) => {
@@ -725,7 +770,11 @@ function stopNoteAudio() {
   highlightSoundingNote(null);
 }
 async function soundNote(midi) {
+  const repeated = midi === soundingMidi;
   stopNoteAudio();
+  // Commit the removal of .sounding before replaying the same pitch.
+  // Otherwise the browser can reuse the previous, already faded animation.
+  if (repeated) void $('board').offsetWidth;
   const version = noteAudioVersion;
   status('');
   try {
@@ -833,14 +882,13 @@ $('root-notes').addEventListener('change', ({ target }) =>
 );
 $('labels').addEventListener('change', (event) => update({ labels: event.target.value }));
 function tuningChoices() {
-  const preference = pitchPreference(state);
   const choices = TUNINGS.filter(
     (tuning) =>
       tuning.instrument === state.instrument && tuning.strings === state.strings,
   ).map((tuning) => ({
     value: tuning.id,
     label: tuningName(tuning),
-    detail: tuning.notes.map((midi) => midiName(midi, preference)).join(' '),
+    detail: tuning.notes.map((midi) => midiName(midi, tuning.preferred)).join(' '),
     selected: tuning.id === state.tuning,
   }));
   choices.push({
@@ -918,6 +966,10 @@ $('scale-family').addEventListener('change', (event) => {
   family = event.target.value;
   renderScalePicker();
 });
+$('backing-style').addEventListener('change', () => {
+  renderScalePicker();
+  dropdowns.refresh();
+});
 $('apply-tuning').addEventListener('click', applyTuning);
 $('cancel-tuning').addEventListener('click', cancelTuning);
 $('instrument-form').addEventListener('submit', (event) => event.preventDefault());
@@ -957,7 +1009,7 @@ async function downloadAtlas(card) {
   renderExport();
   $('export-status').textContent = copy[state.lang].exporting;
   try {
-    await ensurePdf();
+    const [{ createAtlas }] = await Promise.all([import('./pdf.mjs'), ensurePdf()]);
     controller.signal.throwIfAborted();
     const bytes = await createAtlas(snapshot, {
       scope,

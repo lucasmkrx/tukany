@@ -3,13 +3,6 @@
 <html lang="en-US" data-page-language="en">
   <head>
     <!-- page-metadata -->
-    <link rel="icon" href="./favicon.ico" type="image/x-icon" />
-    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" sizes="any" />
-    <link rel="mask-icon" href="./assets/pinned-tab.svg" color="#D85A16" />
-    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" sizes="180x180" />
-    <link rel="manifest" href="./site.webmanifest" />
-    <script src="./theme.js"></script>
-    <link rel="stylesheet" href="./styles.css" />
     <noscript
       ><style>
         .skip,
@@ -137,6 +130,10 @@
               <span class="select-field">
                 <select id="scale-family" aria-controls="scale-results"></select>
                 <i class="icon fa-solid fa-chevron-down" aria-hidden="true"></i>
+              </span>
+              <span class="scale-recommendation">
+                <i class="fa-solid fa-star" aria-hidden="true"></i>
+                <span id="scale-recommendation"></span>
               </span>
             </div>
             <div
@@ -374,9 +371,267 @@
                 >
               </div>
               <p id="degrees-hint" class="sr-only" hidden data-i18n="degreesHint"></p>
+              <p id="scroll-hint" class="scroll-hint" hidden data-i18n="scrollHint"></p>
             </div>
-            <p id="scroll-hint" class="scroll-hint" hidden data-i18n="scrollHint"></p>
           </div>
+          <section
+            class="backing-tracks"
+            id="backing-tracks"
+            aria-labelledby="backing-heading"
+          >
+            <div class="backing-layout">
+              <div class="backing-settings">
+                <div class="backing-controls">
+                  <button
+                    type="button"
+                    id="backing-play"
+                    aria-label="Play backing track"
+                    data-i18n-aria="playBacking"
+                  >
+                    <i class="icon fa-solid fa-play" aria-hidden="true"></i>
+                  </button>
+                  <div class="backing-title">
+                    <div class="backing-name">
+                      <h3 id="backing-heading" data-i18n="backingTracks">
+                        Backing track
+                      </h3>
+                      <span id="backing-meter" aria-hidden="true"></span>
+                    </div>
+                    <div class="backing-cue">
+                      <p id="backing-context"></p>
+                      <p id="backing-status" role="status" hidden></p>
+                      <span id="backing-section"></span>
+                      <span id="backing-line" hidden>
+                        <span id="backing-root-label" data-i18n="chordRoot"
+                          >Chord root</span
+                        >
+                        <b id="backing-pitch"></b>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="backing-options">
+                    <div class="backing-style select-control">
+                      <label for="backing-style" data-i18n="backingStyle">Style</label>
+                      <span class="select-field">
+                        <select id="backing-style">
+                          <option value="blues">Blues</option>
+                          <option value="bossa">Bossa nova</option>
+                          <option value="funk">Funk</option>
+                          <option value="swing">Jazz swing</option>
+                          <option value="metal">Metal</option>
+                          <option value="rock">Rock</option>
+                          <option value="soul">Soul</option>
+                        </select>
+                        <i aria-hidden="true" class="icon fa-solid fa-chevron-down"></i>
+                      </span>
+                    </div>
+                    <div class="backing-speed">
+                      <label
+                        class="backing-caption"
+                        id="backing-tempo-label"
+                        for="backing-tempo-trigger"
+                        data-i18n="backingTempoLabel"
+                        >Tempo</label
+                      >
+                      <button
+                        type="button"
+                        class="backing-adjust"
+                        id="backing-tempo-trigger"
+                        aria-labelledby="backing-tempo-label backing-tempo-value"
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        aria-controls="backing-tempo-popup"
+                        popovertarget="backing-tempo-popup"
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                          <path d="M4 21 8.5 3h5L18 21ZM6 16h10M11 16l9-12M15 6l5 4" />
+                        </svg>
+                        <span id="backing-tempo-value">88 BPM</span>
+                        <i aria-hidden="true" class="icon fa-solid fa-chevron-down"></i>
+                      </button>
+                      <div
+                        id="backing-tempo-popup"
+                        class="backing-popup"
+                        popover
+                        role="dialog"
+                        aria-labelledby="backing-tempo-label"
+                      >
+                        <div class="backing-popup-title">
+                          <span data-i18n="backingTempoLabel">Tempo</span>
+                          <div class="backing-tempo">
+                            <button
+                              type="button"
+                              id="backing-slower"
+                              aria-label="Decrease tempo"
+                              data-i18n-aria="backingSlower"
+                            >
+                              <i aria-hidden="true" class="icon fa-solid fa-minus"></i>
+                            </button>
+                            <input
+                              id="backing-bpm"
+                              type="number"
+                              inputmode="numeric"
+                              min="40"
+                              max="220"
+                              value="88"
+                              aria-label="Tempo in BPM"
+                              data-i18n-aria="backingTempo"
+                            />
+                            <span aria-hidden="true">BPM</span>
+                            <button
+                              type="button"
+                              id="backing-faster"
+                              aria-label="Increase tempo"
+                              data-i18n-aria="backingFaster"
+                            >
+                              <i aria-hidden="true" class="icon fa-solid fa-plus"></i>
+                            </button>
+                          </div>
+                        </div>
+                        <input
+                          class="backing-slider"
+                          id="backing-tempo-slider"
+                          type="range"
+                          min="40"
+                          max="220"
+                          value="88"
+                          aria-label="Tempo in BPM"
+                          data-i18n-aria="backingTempo"
+                        />
+                        <div class="backing-steps"></div>
+                      </div>
+                    </div>
+                    <div class="backing-level">
+                      <label
+                        class="backing-caption"
+                        id="backing-volume-label"
+                        for="backing-volume-trigger"
+                        data-i18n="backingVolumeLabel"
+                        >Volume</label
+                      >
+                      <button
+                        type="button"
+                        class="backing-adjust"
+                        id="backing-volume-trigger"
+                        aria-labelledby="backing-volume-label backing-volume-value"
+                        aria-haspopup="dialog"
+                        aria-expanded="false"
+                        aria-controls="backing-volume-popup"
+                        popovertarget="backing-volume-popup"
+                      >
+                        <i aria-hidden="true" class="icon fa-solid fa-volume-high"></i>
+                        <span id="backing-volume-value">100%</span>
+                        <i aria-hidden="true" class="icon fa-solid fa-chevron-down"></i>
+                      </button>
+                      <div
+                        id="backing-volume-popup"
+                        class="backing-popup"
+                        popover
+                        role="dialog"
+                        aria-labelledby="backing-volume-label"
+                      >
+                        <div class="backing-popup-title">
+                          <span data-i18n="backingVolumeLabel">Volume</span>
+                          <button
+                            type="button"
+                            id="backing-mute"
+                            aria-pressed="false"
+                            data-i18n-aria="backingMute"
+                            aria-label="Mute backing track"
+                          >
+                            <i
+                              aria-hidden="true"
+                              class="icon fa-solid fa-volume-high"
+                            ></i>
+                            <span>100%</span>
+                          </button>
+                        </div>
+                        <input
+                          class="backing-slider"
+                          id="backing-volume"
+                          type="range"
+                          min="0"
+                          max="100"
+                          value="100"
+                          aria-label="Backing track volume"
+                          data-i18n-aria="backingVolume"
+                        />
+                        <div class="backing-steps"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="backing-switches">
+                  <div
+                    class="setup-switch"
+                    id="backing-groove"
+                    role="radiogroup"
+                    aria-labelledby="backing-groove-label"
+                  >
+                    <span
+                      class="backing-caption"
+                      id="backing-groove-label"
+                      data-i18n="backingGroove"
+                      >Groove</span
+                    >
+                  </div>
+                  <div
+                    class="setup-switch"
+                    id="backing-intensity"
+                    role="radiogroup"
+                    aria-labelledby="backing-intensity-label"
+                  >
+                    <span
+                      class="backing-caption"
+                      id="backing-intensity-label"
+                      data-i18n="backingIntensity"
+                      >Intensity</span
+                    >
+                  </div>
+                  <div
+                    class="setup-switch"
+                    id="backing-progressions"
+                    role="radiogroup"
+                    aria-labelledby="backing-progression-label"
+                  >
+                    <span
+                      class="backing-caption"
+                      id="backing-progression-label"
+                      data-i18n="backingProgressionLabel"
+                      >Progression</span
+                    >
+                  </div>
+                </div>
+              </div>
+              <div class="backing-chart">
+                <div class="backing-readout">
+                  <strong id="backing-chord"></strong>
+                  <span id="backing-notes"></span>
+                  <span id="backing-count"></span>
+                </div>
+                <div
+                  id="backing-bars"
+                  role="group"
+                  data-i18n-aria="backingProgression"
+                  aria-label="Chord progression"
+                ></div>
+                <div
+                  id="backing-progress"
+                  role="group"
+                  data-i18n-aria="backingProgress"
+                  aria-label="Song progress"
+                >
+                  <span
+                    class="sr-only"
+                    role="progressbar"
+                    data-i18n-aria="backingProgress"
+                    aria-label="Song progress"
+                    aria-valuemin="0"
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </section>
           <section
             class="staff-panel"
             id="instrument-staff"
@@ -390,57 +645,6 @@
               </p>
             </header>
             <div id="staff-notation" role="group" aria-labelledby="staff-heading"></div>
-          </section>
-          <section
-            class="backing-tracks"
-            id="backing-tracks"
-            aria-labelledby="backing-heading"
-          >
-            <header class="backing-heading">
-              <div>
-                <h3 id="backing-heading">
-                  <i class="icon fa-solid fa-headphones" aria-hidden="true"></i
-                  ><span data-i18n="backingTracks">Backing tracks</span>
-                </h3>
-                <p id="backing-context"></p>
-              </div>
-              <a
-                id="backing-search"
-                href="https://www.youtube.com/results?search_query=C+major+guitar+backing+track"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-describedby="backing-search-hint"
-              >
-                <span data-i18n="searchYouTube">Search YouTube</span>
-                <i
-                  class="icon fa-solid fa-arrow-up-right-from-square"
-                  aria-hidden="true"
-                ></i>
-              </a>
-              <span hidden id="backing-search-hint" data-i18n="opensNewTab"
-                >Opens in a new tab</span
-              >
-            </header>
-            <p id="backing-fallback" role="status" hidden data-i18n="backingFallback">
-              No arrangement matches this selection. Play along with the sustained root.
-            </p>
-            <ul id="backing-list" aria-labelledby="backing-heading"></ul>
-            <div id="backing-playback" hidden>
-              <div class="backing-player-heading">
-                <strong id="backing-current"></strong>
-                <button
-                  type="button"
-                  id="backing-close"
-                  class="text-button"
-                  data-i18n-aria="closeBacking"
-                  aria-label="Close player"
-                >
-                  <i class="icon fa-solid fa-xmark" aria-hidden="true"></i>
-                </button>
-              </div>
-              <div id="backing-screen"></div>
-              <p id="backing-player-status" role="status" hidden></p>
-            </div>
           </section>
           <span class="sr-only" id="keyboard-notes" data-i18n="keyboardNotes"></span>
           <p id="status" class="status" role="status" aria-live="polite"></p>
@@ -511,6 +715,8 @@
           <p id="export-status" class="hint" role="status" aria-live="polite"></p>
         </section>
       </div>
+      <div id="about"><!-- about-tukany --></div>
+      <noscript><!-- fallback-languages --></noscript>
     </main>
     <footer class="site-footer">
       <div class="footer-inner">
@@ -550,6 +756,14 @@
               >
                 <i class="icon fa-solid fa-circle-info" aria-hidden="true"></i>
                 <span data-i18n="iconCredits">Icon credits</span>
+              </a>
+            </li>
+            <li>
+              <a
+                href="https://github.com/lucasmkrx/tukany/blob/main/THIRD-PARTY-NOTICES.md#backing-track-samples"
+              >
+                <i class="icon fa-solid fa-headphones" aria-hidden="true"></i>
+                <span data-i18n="soundCredits">Sound credits</span>
               </a>
             </li>
           </ul>

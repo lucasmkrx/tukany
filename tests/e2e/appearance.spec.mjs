@@ -212,7 +212,7 @@ async function expectSwitchLabelsCentered(page) {
     labels.map((label) => {
       const face = label.getBoundingClientRect();
       const text = label
-        .querySelector('.switch-option [data-i18n]')
+        .querySelector('.switch-option > span:not([aria-hidden])')
         .getBoundingClientRect();
       return text.top + text.height / 2 - (face.top + face.height / 2);
     }),
@@ -692,7 +692,7 @@ test('reduced motion disables control and fretboard animations during interactio
   await page.goto(url());
   await page.locator('#theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  // Exercise strike styling without depending on an audio output device in CI.
+  // Exercise the note ring without depending on an audio output device in CI.
   // Audio synthesis has separate coverage.
   await page
     .locator('#board .note')
@@ -705,7 +705,7 @@ test('reduced motion disables control and fretboard animations during interactio
       document.querySelector('.note.sounding'),
       document.querySelector('.scale-choice[aria-pressed="true"]'),
     ].map((element) => getComputedStyle(element));
-    targets.push(getComputedStyle(document.querySelector('.note.sounding'), '::after'));
+    targets.push(getComputedStyle(document.querySelector('.note.sounding'), '::before'));
     return targets.map((style) => ({
       animation: style.animationName,
       transitions: style.transitionDuration.split(',').map((value) => parseFloat(value)),

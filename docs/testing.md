@@ -25,6 +25,14 @@ pull requests and pushes. All browser checks must pass before a push to `main`
 can deploy to GitHub Pages. Browser failures retain traces, screenshots, and an
 HTML report.
 
+On macOS 27, if Playwright's Firefox exits with `Could not find profile folder`
+before opening the page, give the test run a temporary application data
+directory. [Playwright issue 42768](https://github.com/microsoft/playwright/issues/42768)
+
+```sh
+CFFIXED_USER_HOME="$(mktemp -d)" npm run test:browser
+```
+
 ## What the automated tests establish
 
 | Area                          | Evidence                                                                                                                                                      | Test source                                                                                              |
@@ -46,17 +54,25 @@ HTML report.
 | Workspace preferences         | Recall instrument/string setups and custom tunings; explicit URL fields override saved preferences                                                            | [workspace.test.mjs](../tests/workspace.test.mjs)                                                        |
 | PDF geometry and navigation   | Check neck bounds, octave routes, contents pagination, page sizes, fonts, and real internal destinations                                                      | [guide-layout.test.mjs](../tests/guide-layout.test.mjs), [pdf.test.mjs](../tests/pdf.test.mjs)           |
 | Audio                         | Tune seven pitches at 44.1 and 48 kHz within 3 cents and check harmonic balance, decay, caching, and pluck stopping                                           | [string-audio.test.mjs](../tests/string-audio.test.mjs)                                                  |
+| Backing tracks                | Verify chord spelling and voicings for every root, scale and style, plus bar timing, rhythmic variation and sample paths                                      | [Charts](../tests/backing-chart.test.mjs), [Grooves](../tests/backing-grooves.test.mjs)                  |
+| Drums, bass and piano         | Check stereo drum hits, alternate takes, response to strike strength, pitch mapping and bass articulation                                                     | [Drums](../tests/backing-drums.test.mjs), [Sampler](../tests/backing-sampler.test.mjs)                   |
+| Guitar and sample loading     | Check picking, palm muting, cabinet files, reuse of decoded samples and retry after a failed fetch                                                            | [Guitar](../tests/backing-guitar.test.mjs), [Band](../tests/backing-band.test.mjs)                       |
+| Acoustic instruments          | Check stereo grand piano tuning, microphone balance and archtop pick layers                                                                                   | [Grand](../tests/backing-grand.test.mjs), [Archtop](../tests/backing-archtop.test.mjs)                   |
+| Browser audio                 | Render each part and all seven styles at 48 kHz, check stereo output and peaks, and verify silent bass releases during bass practice                          | [Audio renders](../tests/e2e/backing-audio.spec.mjs)                                                     |
+| Backing playback              | Check beat scheduling and the inline player controls                                                                                                          | [Clock](../tests/backing-transport.test.mjs), [Player](../tests/e2e/backing-tracks.spec.mjs)             |
 | Browser flows                 | Chromium, Firefox, and WebKit checks cover exact patterns, mobile layouts, jump focus, drafts/preferences, key spelling, audio, and PDF cancellation/download | [workspace.spec.mjs](../tests/e2e/workspace.spec.mjs)                                                    |
 | Appearance preferences        | Light on first visit, saved themes, independence from OS appearance, unavailable storage, keyboard switching, dark mobile layouts, and reduced motion         | [appearance.spec.mjs](../tests/e2e/appearance.spec.mjs)                                                  |
 | Published assets              | Check that the entry point, appearance bootstrap, icon font, stylesheet, and module imports use one revision                                                  | [build.test.mjs](../tests/build.test.mjs)                                                                |
-| Search discovery              | Check the language editions, canonical URLs, crawler policy, and sitemap                                                                                      | [discovery-files.test.mjs](../tests/discovery-files.test.mjs), [build.test.mjs](../tests/build.test.mjs) |
+| Search discovery              | Check localized HTML, chart links, canonical URLs, crawler access, sitemap and plain-text catalog                                                             | [discovery-files.test.mjs](../tests/discovery-files.test.mjs), [build.test.mjs](../tests/build.test.mjs) |
+| Reference charts              | Check transposition, preset spellings, language switching, practice links and content without JavaScript                                                      | [discovery.spec.mjs](../tests/e2e/discovery.spec.mjs)                                                    |
 
 Some checks enumerate the full finite catalog; others use representative cases.
 The bracket tests cover every named scale and arpeggio on all five supported guitar
 and bass string counts. They check the fret endpoints, minimum row count, and matching
 row assignments in both orientations for first-octave and full-neck pattern placements.
-The tests do not independently certify the cultural naming of every scale,
-perceptual realism of synthesized audio, or every possible custom tuning.
+The tests do not independently certify the cultural naming of every scale
+or every possible custom tuning. Judging how natural the individual notes
+and backing band sound still requires listening.
 
 ## Manual release checklist
 
@@ -112,8 +128,82 @@ Serve a fresh build with `node scripts/serve.mjs` and check the following:
   motion stops while selection and sounding notes remain visible. Downloaded
   PDFs should retain their light reference palette.
 - Play formula buttons and fretboard notes by pointer and keyboard. Check the
-  pitch-class highlights and the inspected string/fret detail. Changing the
-  pattern should stop the current note.
+  inspected string and fret. Check for a black ring on the fretboard and
+  a tilted oval in the staff ink around each sounding notehead. Check
+  both colored and white notes. Let the sound end
+  without moving focus. The ring should clear while the pitch readout stays.
+  Changing the pattern should stop the current note.
+- Open C Dorian on guitar. Between the fretboard and staff, select Funk and
+  press Play. Listen through a complete repeat and compare the chord changes
+  with the highlighted bars and beats. Check that the note names above the
+  chart change with the chord. The chart should sit beside the settings on
+  desktop and below them on phones. Check that the outline around C
+  on the fretboard and staff stays through both Cm7 bars and moves to F
+  on beat one of F9. The note colors, rims and pattern dimming should remain
+  unchanged in both themes.
+- Switch between light and dark themes during playback. The backing
+  panel, chord grid, style menu and tempo and volume sliders should
+  follow the theme without resetting the bar or the settings.
+- Open E Phrygian on a fresh page and check that Metal is selected. On a
+  desktop, open **Style** and verify that all seven options fit without
+  scrolling in alphabetical order from Blues to Soul. Choose Blues and
+  change to Dorian. Check that the order stays fixed and Blues keeps its
+  tempo and groove. On a short screen, check that every option is reachable.
+- Choose Funk and check that Dorian has both a star and the selection
+  checkmark. Browse **Best for Funk** in **Scale family**. Change styles
+  and verify that the recommendations update while the fretboard still
+  shows E Dorian. Choose another scale and check that the style stays put.
+- Open C bebop major on a fresh page and check that Jazz swing starts on
+  Bebop at 160 BPM. Open C whole tone and check that Two-feel starts at
+  116 BPM and all three progressions are available. On C major seventh
+  arpeggio, check for Soft Bossa nova at 96 BPM with Light intensity and
+  one fixed harmony. See the [listening checks for each style](backing-research.md).
+- Try Jazz swing and confirm the chord root stays steady as the bass
+  walks. Switch to Bass and check that the root cues remain. Try A minor
+  pentatonic in Rock. Check for dashed F markers on the neck and beside
+  the clef in bar two. With **Show other notes** enabled, F should stay
+  fully visible until the next chord and return to its faded state on stop.
+- Choose **Chorus** before pressing **Play**. Jump to each **Turnaround**
+  while playing, once with the pointer and once with the keyboard. The
+  first should lead into the chorus and the second into the verse.
+- Play a four-bar chart for four passes. Follow the progress bar through
+  the verse, build, two-bar turnaround, chorus and final two-bar turnaround.
+  The chorus should start on pass three. Check that the bar returns to the
+  verse on pass five as the band varies the accompaniment. For eight- and
+  twelve-bar charts, check that the chorus starts on pass two and the verse
+  returns on pass three.
+- In C major with Rock, slide **Progression** from the first to the third
+  position. Listen for uninterrupted playback as
+  the chart grows to eight bars on a downbeat. Check that the new root appears
+  with it and the tempo is unchanged. Use the left arrow twice to switch back.
+- Open A minor blues with Blues. Check that **Classic** holds Am7 for four
+  bars, **Quick change** moves to Dm7 in bar two, and **Turnaround** ends
+  with Em7 and Am7. Switch to an arpeggio and verify that the switch hides.
+- While playing, slide Funk from Pocket to Sparse. Tap the BPM value and
+  drag near 120. Check that the slider snaps to 120 and the right arrow
+  moves it to 121. Switch between all three intensity levels. Check that the
+  tempo and position hold as the density and accents change.
+- Tap the volume percentage and drag near 25%. Verify that the slider snaps
+  to 25% and the rhythm continues. Use the speaker to mute and restore the mix. Press Escape
+  to return to the volume button. At 320 px, check both popups fit and the
+  top string stays visible when the player is at the bottom of the screen.
+- Switch back to Pocket and check its previous tempo. Choose a different
+  intensity, try the other six styles and return to Funk. Confirm that Pocket,
+  its tempo and the selected intensity return. Check the groove and intensity
+  labels at phone width in all six languages.
+- Switch to bass and check that the bass line drops out. Switch back to guitar
+  and check that it returns. Change the root and scale, then open a custom
+  formula. Check that the progression follows the selection and the player
+  works in a translated edition. Verify that the sound files come from Tukany.
+- On a fresh page, choose C major and Rock. Check the network panel for
+  sound requests. They should start on **Play** and skip piano samples for
+  this power-chord chart. Stop and replay the same setup. Check that the
+  browser reuses the decoded sounds. Switch to Funk and check that the piano
+  loads and that already available samples stay in memory.
+- Listen on headphones and a phone speaker. Compare the attack and decay of
+  ringing and palm-muted guitar notes in Metal. Try Light and Full in Funk
+  and listen for changes in drum strikes, bass plucks and piano accents.
+  Check for clicks, abrupt changes in volume and audible gaps at the repeat.
 - Open a translated edition with JavaScript disabled. Check its heading,
   language links, and canonical URL in the HTML source. After deployment,
   fetch the production sitemap and open the edition from it. [Release verification and submission](discovery.md#verify-a-release)
@@ -185,23 +275,24 @@ and generated PDFs. The layout measurement approach is recorded in
   Melodic minor uses its ascending/jazz form in both directions.
 - **Spelling:** Note names follow the written degree formula. An explicit tonic
   spelling takes priority over the automatic enharmonic choice.
-- **Practice guidance:** track matching uses the musical information in the
-  catalog. To check a new entry, confirm the key and tempo against the creator’s
-  description and verify that playback advances inside Tukany.
+- **Practice guidance** — Each backing progression is a practice example.
+  Some scales and custom formulas use a simpler repeating vamp. The same
+  scale can fit other chord sequences.
 - **Patterns:** compact major/minor positions match the chosen CAGED reference;
   numbering conventions can differ between teaching systems. These note sets do
   not prescribe which finger every player must use. Unsupported scale/tuning
   combinations and unreachable bass routes keep an explicit note-map fallback;
   the catalog can display more scales than it can offer verified fingerings for.
-- **Audio:** plucked strings are synthesized, not recorded instrument samples.
-  Audio needs a user gesture and may be unavailable under browser/device restrictions.
+- **Audio** — The browser synthesizes individual fretboard notes. Starting the
+  backing band also loads instrument samples. Playback needs a user gesture.
+  Browser restrictions, device sleep and background tabs can interrupt it.
 - **PDFs:** large catalogs use more time and memory; cancellation is available.
   Automated checks cover selected structures and examples, not all combinations
   of export settings.
-- **State and privacy:** preferences are stored on the device when storage is
-  available. URLs intentionally expose the musical configuration for sharing;
-  the app has no application backend or analytics. Browsing backing tracks
-  happens locally. Selecting a track connects to YouTube to load the embedded player.
-  Hosting and repository services have their own policies.
+- **State and privacy** — Preferences stay on the device when storage is
+  available. Shared URLs include the musical configuration. The app has no
+  application backend or analytics. Backing tracks play in the browser using
+  sound files from the same site. Hosting and repository services have their
+  own policies.
 - **Outcomes:** there are no published adoption, usability-study, learning-gain,
   or performance benchmark results.

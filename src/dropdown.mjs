@@ -45,14 +45,18 @@ function placeDropdown(
   popup.style.top = `${opensAbove ? aboveEnd - popup.offsetHeight : belowStart}px`;
 }
 
-export function enableInstrumentDropdown(trigger, panel) {
+// Both the instrument editor and the backing sliders use a native popover.
+// Keep it attached to its trigger even when a phone keyboard changes the viewport.
+export function enableSettingsPopover(trigger, panel) {
   const tuningEditor = panel.querySelector('#custom-tuning');
   let layoutWidth;
   function place() {
     if (!panel.matches(':popover-open')) return;
     const root = document.documentElement;
     let rect = trigger.getBoundingClientRect();
-    const field = panel.querySelector('[data-string-pitch]:focus');
+    const field = panel.querySelector(
+      '[data-string-pitch]:focus, input[type="number"]:focus',
+    );
     const reflowed = layoutWidth !== root.clientWidth;
     layoutWidth = root.clientWidth;
     // Rotating a phone can move the entire fretboard header above the viewport.
@@ -67,7 +71,14 @@ export function enableInstrumentDropdown(trigger, panel) {
     const viewport = visibleViewport();
     panel.style.maxWidth = `${Math.max(0, viewport.width - 2 * gap)}px`;
     const height = panel.scrollHeight + panel.offsetHeight - panel.clientHeight;
-    placeDropdown(panel, rect, height, viewport, true, tuningEditor.hidden ? 88 : height);
+    placeDropdown(
+      panel,
+      rect,
+      height,
+      viewport,
+      true,
+      tuningEditor?.hidden ? 88 : height,
+    );
     // A phone keyboard can cover the focused pitch without resizing the page.
     if (field) {
       const input = field.getBoundingClientRect();
@@ -87,9 +98,10 @@ export function enableInstrumentDropdown(trigger, panel) {
     if (open) {
       place();
       if (document.activeElement === panel || !panel.contains(document.activeElement)) {
-        const focus = tuningEditor.hidden
-          ? panel.querySelector('input:checked')
-          : tuningEditor.querySelector('#custom-tuning-title');
+        const focus =
+          tuningEditor && !tuningEditor.hidden
+            ? tuningEditor.querySelector('#custom-tuning-title')
+            : panel.querySelector('input:checked, input[type="range"]');
         focus.focus({ preventScroll: true });
       }
     }
@@ -109,7 +121,7 @@ export function enableInstrumentDropdown(trigger, panel) {
     )
       panel.hidePopover();
   });
-  new ResizeObserver(place).observe(panel.querySelector('form'));
+  new ResizeObserver(place).observe(panel.querySelector('form') ?? panel);
   window.addEventListener('resize', place);
   window.addEventListener('scroll', place, { passive: true });
   window.visualViewport?.addEventListener('resize', place);
@@ -156,9 +168,12 @@ export function createDropdowns() {
     }
     const width = Math.min(viewport.width - 2 * gap, Math.max(208, rect.width));
     popup.style.width = `${width}px`;
-    const frame = popup.offsetHeight - list.clientHeight;
-    const wanted = Math.min(304, list.scrollHeight + frame);
-    placeDropdown(popup, rect, wanted, viewport);
+    const height = list.scrollHeight + popup.offsetHeight - list.clientHeight;
+    // Keep every style visible together, even if the menu has to overlap
+    // the trigger on a short screen. Longer catalogs scroll as usual.
+    if (active.trigger.id === 'backing-style-trigger')
+      placeDropdown(popup, rect, height, viewport, false, height);
+    else placeDropdown(popup, rect, Math.min(304, height), viewport);
   }
 
   function focusOption(option) {
@@ -277,6 +292,7 @@ export function createDropdowns() {
         Array.from(select.options, (item) => ({
           value: item.value,
           label: item.label,
+          detail: item.dataset.detail,
           lang: item.lang,
           flag: item.dataset.flag,
           selected: item.selected,

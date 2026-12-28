@@ -18,8 +18,9 @@ These are directions for future work, not scheduled commitments or completed fea
 
 - Add reviewed contextual explanations and chord-tone practice workflows without
   implying that a root/scale label alone determines what fits a backing track.
-- Evaluate the improved synthesized guitar and bass with players and different
-  speakers/headphones before adding more sound controls or sample downloads.
+- Have players compare the backing styles and individual fretboard sounds on
+  phone speakers, headphones and external speakers. Measure the delay from the
+  first press of Play to the first audible beat on mobile connections.
 
 New catalog entries and tunings should include exact intervals or sounding pitches
 and a reliable source. See [Contributing](../CONTRIBUTING.md).

@@ -650,6 +650,11 @@ test('the formula ascends from the root even when the selected pattern starts lo
 test('PDF downloads share a saved paper size and support cancellation', async ({
   page,
 }) => {
+  const generatorRequests = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/src/pdf.mjs')
+      generatorRequests.push(request.url());
+  });
   let release;
   const libraryGate = new Promise((resolve) => (release = resolve));
   await page.route('**/vendor/fontkit.umd.min.js', async (route) => {
@@ -673,6 +678,7 @@ test('PDF downloads share a saved paper size and support cancellation', async ({
   await expect(sheet).toContainText('A Menor armónica');
   await expect(family).toContainText('9 páginas');
   await expect(catalog).toContainText('70 páginas');
+  expect(generatorRequests).toHaveLength(0);
   await family.click();
   await expect(family).toContainText('Cancelar');
   await expect(catalog).toBeDisabled();
@@ -680,6 +686,7 @@ test('PDF downloads share a saved paper size and support cancellation', async ({
   await family.click();
   release();
   await expect(page.locator('#export-status')).toContainText('cancel');
+  expect(generatorRequests).toHaveLength(1);
   await expect(catalog).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent('download'), family.click()]);
   expect(await download.failure()).toBeNull();

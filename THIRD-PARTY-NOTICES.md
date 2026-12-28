@@ -17,6 +17,33 @@ The favicons and home-screen icons use the supplied [Tukany toucan](public/asset
 
 The support button uses the [official Buy Me a Coffee cup](public/assets/buy-me-a-coffee.svg) from its [website button embed](https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js). Its lettering uses [Cookie by Ania Kruk](https://fonts.google.com/specimen/Cookie), distributed under the [SIL Open Font License 1.1](public/assets/fonts/OFL-Cookie.txt).
 
+## Backing track samples
+
+The backing band uses individual notes, drum hits and measured guitar cabinet
+responses. The linked notes identify the original files and the edits made
+for browser playback. When sharing a rendered track, include the credits below
+for any Guitar-TECHS, MuldjordKit or Salamander Grand Piano recordings in the mix.
+
+### Drums
+
+- [Rock and metal kit](public/sounds/drums/README.md#rock-and-metal) from [MuldjordKit](https://github.com/sfzinstruments/DrumGizmo.MuldjordKit) by Lars Muldjord. [Drum samples provided by DrumGizmo.org](https://drumgizmo.org/). The SFZ edition uses FLAC conversions by kinwie. Tukany mixed the microphone channels to stereo, adjusted tuning and dynamics, trimmed and faded the hits. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Acoustic kit for the other styles](public/sounds/drums/README.md#blues-swing-funk-soul-and-bossa) from [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) by Versilian Studios and Karoryfer Samples, performed by Austin McMahon. The stereo mixes combine overhead and room microphones with close microphones for kick and snare. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+### Bass and guitar
+
+- [Fingerstyle bass](public/sounds/bass/README.md) from [Black And Blue Basses](https://github.com/sfzinstruments/karoryfer.black-and-blue-basses) by Karoryfer Samples. The plucks, staccato notes and string releases come from the black five-string hollowbody. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- [Upright bass](public/sounds/upright/README.md) from [Meatbass](https://shop.karoryfer.com/pages/free-meatbass) by Karoryfer Samples. The plucked notes of a 1958 Otto Rubner double bass were tuned, filtered, resampled and level matched. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- [Acoustic archtop guitar](public/sounds/archtop/README.md) from [Shinyguitar](https://github.com/sfzinstruments/karoryfer.shinyguitar) by Karoryfer Lecolds, played by D. Smolken. Two takes at each of two pick strengths were filtered, tuned, resampled and faded. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- [Clean electric guitar](public/sounds/clean/README.md) from [FreePats Electric Guitar FSBS (clean)](https://github.com/freepats/electric-guitar-FSBS-clean). The amplified notes were trimmed, filtered, tuned, resampled and level matched. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- [Fretted electric guitar and palm mutes](public/sounds/guitar/README.md#fretted-notes-and-palm-mutes) from [Guitar-TECHS v1](https://zenodo.org/records/14963133) by Hegel Emmanuel Pedroza Villalobos, Termeh Taheri, Wallace Abreu, Ryan Corey and Iran R. Roman. Tukany isolated, filtered, tuned, balanced, layered and faded direct-input notes from players P1 and P2. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [Pedroza et al., Guitar-TECHS, ICASSP 2025](https://guitar-techs.github.io/).
+- [Bridge pickup layer and low C](public/sounds/guitar/README.md#bridge-pickup) from [FreePats Electric Guitar FSBS (direct)](https://github.com/freepats/electric-guitar-FSBS-direct). Two takes per note were trimmed, tuned, filtered and level matched. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- [Cabinet impulse responses](public/sounds/guitar/README.md#cabinet-impulse-responses) from the [Emerald](https://www.jester-dyne-productions.com/emerald-ir-pack/) and [Brutal](https://www.jester-dyne-productions.com/brutal-ir-pack/) packs by Bastian Karschewski of Jester Dyne Productions. Four measurements were shortened, faded and matched for polarity and level. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+### Keyboards
+
+- [Acoustic grand piano](public/sounds/grand/README.md) based on [Salamander Grand Piano V3](https://sfzinstruments.github.io/pianos/salamander/) by Alexander Holm. The Yamaha C5 stereo recordings were trimmed, retuned, resampled and faded with adjustments to microphone timing and balance. [CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/).
+- [Electric piano](public/sounds/keys/README.md) based on [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeffrey Learman, recorded on his 1977 Rhodes Mark I Stage 73. The samples were trimmed, tuned, resampled, faded and adjusted for level. The recordings and these edits are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [source license](https://github.com/sfzinstruments/jlearman.jRhodes3d/blob/4508215a0ec6613a2af19d6f4dc7b329e0e7bba0/LICENSE) permits using the instrument to make music under CC0.
+
 ## Language selector flags
 
 The language selector’s flag SVGs come from

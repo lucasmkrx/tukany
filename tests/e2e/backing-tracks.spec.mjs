@@ -2,321 +2,879 @@
 
 import { expect, test } from '@playwright/test';
 
-const workspace = '/?lang=en&instrument=guitar&root=9&scale=minor-pentatonic';
+const workspace = '/?instrument=guitar&key=A&scale=minor-pentatonic#fretboard';
+const kick = '**/sounds/drums/kick1.wav*';
+const black = 'rgb(0, 0, 0)';
 
-async function recordExternalRequests(context, baseURL) {
-  const requests = [];
-  await context.route(
-    (url) => url.origin !== new URL(baseURL).origin,
-    (route) => {
-      if (new URL(route.request().url()).pathname === '/iframe_api') {
-        return route.fulfill({
-          contentType: 'application/javascript',
-          body: `window.YT = {Player: class {
-            constructor(frame, options) {
-              window.reportTestPlaybackError = (code) => options.events.onError({data: code});
-            }
-            destroy() {}
-          }};
-          window.onYouTubeIframeAPIReady();`,
-        });
-      }
-      requests.push(route.request().url());
-      return route.fulfill({
-        contentType: 'text/html',
-        body: '<!doctype html><title>YouTube video</title>',
-      });
-    },
-  );
-  return requests;
+async function chooseStyle(page, name) {
+  await page.locator('#backing-style-trigger').click();
+  await page.getByRole('option', { name, exact: true }).click();
 }
 
-test('YouTube search uses the current selection and opens a separate tab during playback', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  const requests = await recordExternalRequests(context, baseURL);
-  await page.goto(workspace);
-  const search = page.getByRole('link', { name: /search youtube/i });
-  await expect(search).toBeVisible();
-  await expect(search).toHaveAttribute('target', '_blank');
-  const rel = (await search.getAttribute('rel')).split(/\s+/);
-  expect(rel).toEqual(expect.arrayContaining(['noopener', 'noreferrer']));
-  const firstQuery = new URL(await search.getAttribute('href')).searchParams.get(
-    'search_query',
+function noteAppearance(notes) {
+  return notes.evaluateAll((nodes) =>
+    nodes.map((n) => {
+      const { backgroundColor, color, opacity, boxShadow } = getComputedStyle(n);
+      return { backgroundColor, color, opacity, boxShadow };
+    }),
   );
-  expect(firstQuery).toMatch(/\bA\b/i);
-  expect(firstQuery).toMatch(/minor pentatonic/i);
-  expect(firstQuery).toMatch(/guitar/i);
-  expect(firstQuery).toMatch(/backing track/i);
+}
 
-  await page.getByRole('radio', { name: 'D', exact: true }).check();
-  await page.locator('[data-scale="major"]').click();
-  await page.locator('#instrument-toggle').click();
-  await page.getByRole('radio', { name: 'Bass', exact: true }).check();
-  const url = new URL(await search.getAttribute('href'));
-  expect(url.origin + url.pathname).toBe('https://www.youtube.com/results');
-  const query = url.searchParams.get('search_query');
-  expect(query).toMatch(/\bD\b/i);
-  expect(query).toMatch(/major/i);
-  expect(query).toMatch(/bassless/i);
-  expect(query).toMatch(/backing track/i);
-  expect(requests).toEqual([]);
+async function expectFretRing(note, active = true) {
+  const ring = await note.evaluate((node) => {
+    const { borderTopStyle, borderTopColor, borderTopWidth, boxShadow } =
+      getComputedStyle(node, '::before');
+    return { borderTopStyle, borderTopColor, borderTopWidth, boxShadow };
+  });
+  expect(ring.boxShadow).toBe('none');
+  expect(ring.borderTopStyle).toBe(active ? 'solid' : 'none');
+  if (active) {
+    expect(ring.borderTopColor).toBe(black);
+    expect(parseFloat(ring.borderTopWidth)).toBeGreaterThan(0);
+  }
+}
 
-  const workspaceURL = page.url();
-  const track = page.locator('#backing-list').getByRole('button').first();
-  await track.click();
-  const player = page.locator('#backing-player');
-  const frame = await player.elementHandle();
-  const playerURL = await player.getAttribute('src');
-  const [results] = await Promise.all([context.waitForEvent('page'), search.click()]);
-  await expect(results).toHaveURL(url.href);
-  expect(await results.evaluate(() => window.opener === null)).toBe(true);
-  await expect(page).toHaveURL(workspaceURL);
-  await expect(track).toHaveAttribute('aria-current', 'true');
-  await expect(player).toHaveAttribute('src', playerURL);
-  expect(await frame.evaluate((node) => node.isConnected)).toBe(true);
+test('desktop keeps the settings left of the chord grid at each chart length', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto(workspace);
+  const chart = page.locator('#backing-bars');
+  const bars = chart.getByRole('button');
+  for (const [style, length, columns] of [
+    ['Blues', 12, 4],
+    ['Bossa nova', 8, 4],
+    ['Rock', 4, 2],
+  ]) {
+    await chooseStyle(page, style);
+    await expect(bars).toHaveCount(length);
+    const grid = await chart.boundingBox();
+    for (const name of ['groove', 'tempo-trigger']) {
+      const control = await page.locator(`#backing-${name}`).boundingBox();
+      expect(control.x + control.width).toBeLessThanOrEqual(grid.x);
+    }
+    const count = await bars.evaluateAll(
+      (nodes) => new Set(nodes.map((node) => node.offsetLeft)).size,
+    );
+    expect(count).toBe(columns);
+  }
 });
 
-test('choosing a track plays it in place and retains it while changing diagram labels', async ({
+test('the player follows the chart and fretboard without fetching sounds before play or leaving the site', async ({
   page,
-  context,
   baseURL,
 }) => {
-  const requests = await recordExternalRequests(context, baseURL);
+  const external = [];
+  const sounds = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.origin !== new URL(baseURL).origin) external.push(url.href);
+    if (url.pathname.startsWith('/sounds/')) sounds.push(url);
+  });
   await page.goto(workspace);
-  await expect(page.locator('#backing-context')).toHaveText(
-    'A Minor pentatonic · Guitar',
-  );
-  const panel = page.getByRole('region', { name: 'Backing tracks' });
-  await expect(panel.locator('select, [aria-haspopup="listbox"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Play in\b/i })).toHaveCount(0);
-  const choices = page.locator('#backing-list').getByRole('button');
-  const choice = choices.filter({ hasText: 'Organ trio · minor blues' });
-  await expect(choice.locator('.backing-tags > span')).toHaveText(['Blues', '60 BPM']);
-  const metal = choices.filter({ hasText: 'A Minor Heavy Metal' });
-  await expect(metal.locator('.backing-tags > span')).toHaveText(['Metal', '150 BPM']);
-  await expect(choices.locator('.backing-tags > span')).toHaveCount(
-    2 * (await choices.count()),
-  );
-  const embed = page.locator('iframe#backing-player[src*="/embed/"]');
-  await expect(embed).toHaveCount(0);
-  expect(requests).toEqual([]);
-
-  const originalURL = page.url();
-  const notes = page.locator('#board .note');
-  const diagram = await notes.allTextContents();
-  expect(diagram.length).toBeGreaterThan(0);
-  await choice.press('Enter');
-  await expect(embed).toBeVisible();
-  await expect(page.locator('#backing-list')).toBeVisible();
-  await expect(metal).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Back to tracks', includeHidden: true }),
-  ).toHaveCount(0);
-  await expect(page.locator('#backing-current')).toHaveText('Organ trio · minor blues');
-  const src = new URL(await embed.getAttribute('src'));
-  expect(src.origin).toBe('https://www.youtube.com');
-  expect(src.pathname).toMatch(/^\/embed\/[\w-]{11}$/);
-  expect(src.searchParams.get('autoplay')).toBe('1');
-  expect(src.searchParams.get('rel')).toBe('0');
-  expect(src.searchParams.get('origin')).toBe(new URL(originalURL).origin);
-  await expect.poll(() => requests).toEqual([src.href]);
-  expect(context.pages()).toHaveLength(1);
-  expect(page.url()).toBe(originalURL);
-  expect(await notes.allTextContents()).toEqual(diagram);
-
-  const originalPlayer = await embed.elementHandle();
+  const panel = page.getByRole('region', { name: 'Backing track' });
+  const play = panel.locator('#backing-play');
+  const bars = panel
+    .getByRole('group', { name: 'Chord progression' })
+    .getByRole('button');
+  const active = panel.locator('#backing-bars [aria-current="step"]');
+  const roots = page.locator('#board .current-note');
+  await expect(page.locator('iframe, a[href*="youtube.com"]')).toHaveCount(0);
+  await expect(page.locator('#backing-context')).toHaveText('A Minor pentatonic');
+  await expect(bars).toHaveCount(12);
+  await expect(bars.nth(1)).toHaveAccessibleName('Bar 2 · Dm7');
+  await expect(bars.nth(1)).toHaveAttribute('title', /D F A C/);
+  await bars.nth(1).click();
+  await expect(active).toHaveText('Dm7');
+  await expect(panel.locator('#backing-chord')).toHaveText('Dm7');
+  await expect(panel.locator('#backing-notes')).toHaveText('D F A C');
+  await expect(panel.locator('#backing-count')).toHaveText('Bar 2 / 12');
+  await expect(roots).toHaveCount(0);
+  expect(sounds).toHaveLength(0);
+  await play.press('Enter');
+  await expect(play).toHaveAccessibleName('Stop backing track');
+  await expect(roots.first()).toBeVisible();
+  await expect(page.locator('#backing-pitch')).toHaveText('D');
+  await expect(active).toHaveAttribute('style', /--played: (25|50|75|100)%/);
+  expect(sounds.some((url) => url.pathname.includes('/grand/'))).toBe(true);
+  expect(sounds.some((url) => url.pathname.includes('/clean/'))).toBe(true);
+  expect(sounds.some((url) => url.pathname.includes('/bass/'))).toBe(true);
+  expect(sounds.some((url) => url.pathname.includes('/drums/'))).toBe(true);
+  expect(sounds.some((url) => url.pathname.includes('/guitar/'))).toBe(false);
+  await expect(bars.nth(2)).toHaveAttribute('aria-current', 'step');
+  await expect(panel.locator('#backing-notes')).toHaveText('A C E G');
+  await bars.nth(8).click();
+  await expect(active).toHaveText('Em7');
+  await expect(page.locator('#backing-pitch')).toHaveText('E');
   await page.getByRole('radio', { name: 'Degrees', exact: true }).check();
-  await expect(notes.first()).toBeVisible();
-  await expect(embed).toHaveAttribute('src', src.href);
-  expect(await originalPlayer.evaluate((node) => node.isConnected)).toBe(true);
-  expect(requests).toEqual([src.href]);
-
+  await expect(roots.first()).toBeVisible();
+  await chooseStyle(page, 'Metal');
+  await expect(bars).toHaveText(['A5', 'G5', 'F5', 'G5']);
   await page.getByRole('radio', { name: 'D', exact: true }).check();
-  await expect(embed).toHaveCount(0);
-  await page.locator('#scale-family-trigger').click();
-  await page.getByRole('option', { name: 'Major & modes', exact: true }).click();
-  await page.locator('[data-scale="dorian"]').click();
+  await expect(bars.first()).toHaveText('D5');
   await page.locator('#instrument-toggle').click();
   await page.getByRole('radio', { name: 'Bass', exact: true }).check();
-  await expect(page.locator('#backing-context')).toHaveText('D Dorian · Bass');
-  const funky = choices.filter({ hasText: 'Funky Fresh Groove' });
-  await expect(funky.locator('.backing-tags > span')).toHaveText([
-    'Funk',
-    'Tempo unlisted',
-  ]);
-  expect(requests).toEqual([src.href]);
-  await funky.click();
-  await expect(embed).toBeVisible();
-  await expect(embed).not.toHaveAttribute('src', src.href);
-  await expect.poll(() => requests.length).toBe(2);
-
-  await page.goto('/?lang=en&instrument=guitar&root=5&scale=locrian');
-  const locrian = choices.filter({ hasText: 'Locrian light rock' });
-  await expect(locrian.locator('.backing-tags > span')).toHaveText(['Rock', '100 BPM']);
-  await locrian.click();
-  await expect(embed).toBeVisible();
-  await expect.poll(() => requests.length).toBe(3);
-
-  await page.goto(
-    '/?lang=en&instrument=guitar&root=5&scale=custom&formula=1%20b2%20%234',
+  await expect(page.locator('#backing-context')).toHaveText(
+    'D Minor pentatonic · No bass',
   );
-  await expect(choices).toHaveCount(1);
-  await expect(choices.locator('.backing-tags > span')).toHaveText([
-    'Drone',
-    'Unmetered',
-  ]);
-  await expect(embed).toHaveCount(0);
-  expect(requests).toHaveLength(3);
+  await expect(roots.first()).toBeVisible();
+  await expect(page.locator('#backing-pitch')).toHaveText('D');
+  await expect(
+    page.locator('#staff-notation [data-staff-midi="38"].current-note .staff-note-ring'),
+  ).toHaveCSS('stroke', black);
+  await expect(play).toHaveAccessibleName('Stop backing track');
+  await play.press('Space');
+  await expect(play).toHaveAccessibleName('Play backing track');
+  await expect(play).toBeFocused();
+  await expect(roots).toHaveCount(0);
+  await expect(bars.first()).toHaveAttribute('aria-current', 'step');
+  const paths = sounds.map((url) => url.pathname);
+  expect(new Set(paths).size).toBe(paths.length);
+  expect(paths).toContain('/sounds/guitar/metal-left.wav');
+  expect(paths).toContain('/sounds/guitar/metal-right.wav');
+  expect(paths).not.toContain('/sounds/guitar/rock-left.wav');
+  expect(sounds.every((url) => url.searchParams.has('v'))).toBe(true);
+  expect(external).toEqual([]);
 });
 
-test('selecting a different track replaces the player and selecting it again closes it', async ({
+test('song progress follows bar jumps and the audible chorus across the end of the chart', async ({
   page,
-  context,
-  baseURL,
 }) => {
-  const requests = await recordExternalRequests(context, baseURL);
-  await page.goto('/?lang=en&instrument=guitar&root=0&scale=major');
-  const choices = page.locator('#backing-list').getByRole('button');
-  const player = page.locator('iframe#backing-player');
-  await choices.first().click();
-  await expect(player).toHaveAttribute('src', /\/embed\//);
-  const original = await player.getAttribute('src');
-  await expect.poll(() => requests).toEqual([original]);
-  const originalFrame = await player.elementHandle();
-  await expect(choices.first()).toHaveAttribute('aria-current', 'true');
-  await choices.nth(1).press('Enter');
-  await expect(player).toHaveCount(1);
-  await expect(player).not.toHaveAttribute('src', original);
-  expect(await originalFrame.evaluate((node) => node.isConnected)).toBe(false);
-  await expect(page.locator('#backing-list [aria-current="true"]')).toHaveCount(1);
-  await expect(choices.nth(1)).toHaveAttribute('aria-current', 'true');
-  await expect(choices.first()).toHaveAttribute('aria-expanded', 'false');
-  await expect(choices.nth(1)).toHaveAccessibleName(/^Close player · /);
-  await expect(choices.nth(1)).toHaveAttribute('aria-expanded', 'true');
-  const selected = new URL(await player.getAttribute('src'));
-  expect(selected.origin).toBe('https://www.youtube.com');
-  expect(selected.pathname).toMatch(/^\/embed\/[\w-]{11}$/);
-  await expect.poll(() => requests).toEqual([original, selected.href]);
-  const secondFrame = await player.elementHandle();
-  await choices.nth(1).press('Space');
-  await expect(player).toHaveCount(0);
-  expect(await secondFrame.evaluate((node) => node.isConnected)).toBe(false);
-  await expect(page.locator('#backing-playback')).toBeHidden();
-  await expect(choices.nth(1)).toHaveAttribute('aria-expanded', 'false');
-  await expect(choices.nth(1)).toHaveAccessibleName(/^Play · /);
-  await expect(page.locator('#backing-list [aria-current]')).toHaveCount(0);
-  await expect(choices.nth(1)).toBeFocused();
-  expect(requests).toEqual([original, selected.href]);
-  await choices.nth(1).click();
-  await expect(player).toHaveAttribute('src', selected.href);
-  await expect.poll(() => requests).toEqual([original, selected.href, selected.href]);
-});
-
-test('a YouTube embed restriction gives an in-app recovery and a fresh retry', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  const requests = await recordExternalRequests(context, baseURL);
   await page.goto(workspace);
-  const tracks = page.locator('#backing-list').getByRole('button');
-  await tracks.first().click();
-  const player = page.locator('#backing-player');
-  const src = await player.getAttribute('src');
-  await expect.poll(() => requests).toEqual([src]);
-  await page.waitForFunction(() => typeof window.reportTestPlaybackError === 'function');
-  await page.evaluate(() => window.reportTestPlaybackError(101));
-  await expect(page.locator('#backing-player-status')).toContainText('unavailable');
-  await tracks.first().click();
-  await expect(player).toHaveCount(0);
-  await expect(page.locator('#backing-player-status')).toBeHidden();
-  expect(requests).toEqual([src]);
-  await tracks.first().click();
-  await expect(player).toBeVisible();
-  await expect(page.locator('#backing-player-status')).toBeHidden();
-  await expect.poll(() => requests).toEqual([src, src]);
+  const sections = page.getByRole('group', { name: 'Song progress' });
+  const progress = page.getByRole('progressbar', { name: 'Song progress' });
+  const active = sections.locator('[aria-current]');
+  const play = page.locator('#backing-play');
+  const bars = page.locator('#backing-bars button');
+  await expect(sections.getByRole('button')).toHaveText([
+    'Verse',
+    'Build',
+    'Turnaround',
+    'Chorus',
+    'Turnaround',
+  ]);
+  await expect(progress).toHaveAttribute('aria-valuemax', '96');
+  await expect(progress).toHaveAttribute('aria-valuenow', '0');
+  await bars.nth(5).click();
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Build · Bar 2 / 6');
+  await expect(progress).toHaveAttribute('aria-valuenow', '20');
+  await expect(sections.locator('.past')).toHaveCount(1);
+  await bars.last().click();
+  await expect(active).toHaveText('Turnaround');
+  await expect(progress).toHaveAttribute('aria-valuenow', '44');
+  await play.click();
+  await expect
+    .poll(() =>
+      active.evaluate((node) => parseFloat(node.style.getPropertyValue('--progress'))),
+    )
+    .toBeGreaterThan(50);
+  await expect(active).toHaveText('Chorus');
+  await expect(sections.locator('.past')).toHaveCount(3);
+  await expect(bars.first()).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('#backing-section')).toHaveText('Chorus');
+  await bars.last().click();
+  await expect(sections.locator('.past')).toHaveCount(4);
+  await expect(active).toHaveText('Turnaround');
+  await play.click();
+  await expect(active).toHaveText('Verse');
+  await expect(progress).toHaveAttribute('aria-valuenow', '0');
+  await chooseStyle(page, 'Rock');
+  await expect(progress).toHaveAttribute('aria-valuemax', '64');
+  await expect(bars).toHaveCount(4);
+  await bars.last().click();
+  await play.click();
+  await expect(active).toHaveText('Build');
+  await expect(progress).toHaveAttribute('aria-valuetext', 'Build · Bar 1 / 2');
+  await play.click();
 });
 
-test('tonic-chord practice stays labeled and playable when the optional YouTube API is blocked', async ({
+test('section buttons cue and seek the correct chart pass, including both turnarounds', async ({
   page,
-  context,
-  baseURL,
 }) => {
-  await recordExternalRequests(context, baseURL);
-  await context.route('https://www.youtube.com/iframe_api', (route) => route.abort());
-  await page.goto('/?lang=en&instrument=bass&root=0&scale=bebop-dominant');
-  const tracks = page.locator('#backing-list').getByRole('button');
-  const chord = tracks.filter({ hasText: 'C7 · Tonic chord' });
-  await expect(chord.locator('.backing-tags > span')).toHaveText([
-    'Solo piano',
-    '78 BPM',
-  ]);
-  await expect(page.locator('#backing-fallback')).toContainText('Practice over C7');
-  await expect(tracks).toHaveCount(2);
-  await chord.click();
-  await expect(page.locator('#backing-player')).toHaveAttribute(
-    'src',
-    /\/embed\/iGlDt6mFU6k/,
-  );
-  await expect(tracks).toHaveCount(2);
-  await page.getByRole('button', { name: 'Close player', exact: true }).click();
-  await expect(chord).toBeFocused();
-  await expect(page.locator('#backing-fallback')).toBeVisible();
+  await page.goto(workspace);
+  const sections = page.getByRole('group', { name: 'Song progress' });
+  const button = (name) => sections.getByRole('button', { name, exact: true });
+  const progress = sections.getByRole('progressbar');
+  const bars = page.locator('#backing-bars button');
+  const play = page.locator('#backing-play');
+  for (const [style, length] of [
+    ['Blues', 12],
+    ['Bossa nova', 8],
+    ['Rock', 4],
+  ]) {
+    await chooseStyle(page, style);
+    const span = Math.max(8, length);
+    await button('Turnaround 1').click();
+    await expect(progress).toHaveAttribute('aria-valuenow', String((span - 2) * 4));
+    await expect(bars.nth(length - 2)).toHaveAttribute('aria-current', 'step');
+    await button('Turnaround 2').click();
+    await expect(progress).toHaveAttribute('aria-valuenow', String((2 * span - 2) * 4));
+    await expect(bars.nth(length - 2)).toHaveAttribute('aria-current', 'step');
+    await button('Chorus').press('Enter');
+    await expect(button('Chorus')).toBeFocused();
+    await expect(progress).toHaveAttribute('aria-valuenow', String(span * 4));
+    await expect(bars.first()).toHaveAttribute('aria-current', 'step');
+    await expect(play).toHaveAccessibleName('Play backing track');
+  }
+  await play.click();
+  await expect(progress).toHaveAttribute('aria-valuenow', /^3[3-5]$/);
+  await expect(button('Chorus')).toHaveAttribute('aria-current', 'step');
+  await button('Build').click();
+  await expect(progress).toHaveAttribute('aria-valuenow', /^1[7-9]$/);
+  await expect(button('Build')).toHaveAttribute('aria-current', 'step');
+  await expect(bars.first()).toHaveAttribute('aria-current', 'step');
+  await play.click();
+});
+
+test('style presets remember edits and volume is independent of tempo', async ({
+  page,
+}) => {
+  await page.goto(workspace);
+  const tempo = page.locator('#backing-tempo-trigger');
+  const level = page.locator('#backing-volume-trigger');
+  const bpm = page.locator('#backing-bpm');
+  const mute = page.locator('#backing-mute');
+  const volume = page.locator('#backing-volume');
+  await expect(tempo).toHaveText('88 BPM');
+  await expect(level).toHaveText('100%');
+  await tempo.click();
+  await expect(bpm).toHaveValue('88');
+  await page.locator('#backing-faster').click();
+  await expect(bpm).toHaveValue('89');
+  await page.keyboard.press('Escape');
+  await chooseStyle(page, 'Rock');
+  await tempo.click();
+  await expect(bpm).toHaveValue('112');
+  await bpm.fill('235');
+  await bpm.press('Enter');
+  await expect(bpm).toHaveValue('220');
+  await expect(page.locator('#backing-tempo-slider')).toHaveValue('220');
+  await expect(page.locator('#backing-faster')).toBeDisabled();
+  await bpm.fill('25');
+  await bpm.press('Tab');
+  await expect(bpm).toHaveValue('40');
+  await expect(tempo).toHaveText('40 BPM');
+  await expect(page.locator('#backing-slower')).toBeDisabled();
+  await level.click();
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await expect(volume).toHaveValue('100');
+  await expect(level).toHaveText('0%');
+  await page.keyboard.press('Escape');
+  await chooseStyle(page, 'Blues');
+  await expect(tempo).toHaveText('89 BPM');
+  await level.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await volume.press('ArrowLeft');
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  await expect(volume).toHaveValue('99');
+  await expect(level).toHaveText('99%');
+  await volume.press('Home');
+  await expect(level).toHaveText('0%');
+  await mute.click();
+  await expect(level).toHaveText('100%');
+});
+
+// Stop several units off the mark. Its center accounts for the thumb width.
+async function dragNearTick(page, slider, tick, direction) {
+  await slider.focus();
+  const track = await slider.boundingBox();
+  const mark = await tick.boundingBox();
+  const y = track.y + track.height / 2;
+  const target = mark.x + mark.width / 2 + direction * track.width * 0.023;
+  await page.mouse.move(track.x + track.width * (direction > 0 ? 0.1 : 0.9), y);
+  await page.mouse.down();
+  await page.mouse.move(target, y, { steps: 8 });
+  await page.mouse.up();
+}
+
+test('tempo and volume snap to nearby ticks while arrow keys still adjust by one', async ({
+  page,
+}) => {
+  await page.goto(workspace);
+  const tempo = page.locator('#backing-tempo-trigger');
+  const level = page.locator('#backing-volume-trigger');
+  const tempoPopup = page.locator('#backing-tempo-popup');
+  const volumePopup = page.locator('#backing-volume-popup');
+  const slider = page.locator('#backing-tempo-slider');
+  const volume = page.locator('#backing-volume');
+  await tempo.press('Enter');
+  await expect(tempo).toHaveAttribute('aria-expanded', 'true');
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue('88');
+  await tempoPopup.locator('[data-step="90"]').click();
+  await expect(slider).toHaveValue('90');
+  await dragNearTick(page, slider, tempoPopup.locator('[data-step="120"]'), 1);
+  await expect(slider).toHaveValue('120');
+  await expect(tempo).toHaveText('120 BPM');
+  await slider.press('ArrowRight');
+  await expect(page.locator('#backing-bpm')).toHaveValue('121');
+  await expect(tempo).toHaveText('121 BPM');
+  await level.click();
+  await expect(tempoPopup).toBeHidden();
+  await expect(tempo).toHaveAttribute('aria-expanded', 'false');
+  await expect(level).toHaveAttribute('aria-expanded', 'true');
+  await expect(volume).toBeFocused();
+  await volumePopup.locator('[data-step="50"]').click();
+  await expect(volume).toHaveValue('50');
+  await dragNearTick(page, volume, volumePopup.locator('[data-step="25"]'), -1);
+  await expect(volume).toHaveValue('25');
+  await expect(level).toHaveText('25%');
+  await volume.press('ArrowLeft');
+  await expect(level).toHaveText('24%');
+  await page.keyboard.press('Escape');
+  await expect(volumePopup).toBeHidden();
+  await expect(level).toHaveAttribute('aria-expanded', 'false');
+  await expect(level).toBeFocused();
+  await tempo.click();
+  await expect(slider).toHaveValue('121');
+  await page.locator('#fretboard-heading').click();
+  await expect(tempoPopup).toBeHidden();
+  await expect(tempo).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('grooves and dynamics follow each style, preserving the active bar and custom tempo', async ({
+  page,
+}) => {
+  await page.goto(workspace);
+  const groove = page.getByRole('radiogroup', { name: 'Groove' });
+  const intensity = page.getByRole('radiogroup', { name: 'Intensity' });
+  const shuffle = groove.getByRole('radio', { name: 'Shuffle' });
+  const slow = groove.getByRole('radio', { name: 'Slow blues' });
+  const steady = intensity.getByRole('radio', { name: 'Steady' });
+  const light = intensity.getByRole('radio', { name: 'Light' });
+  const tempo = page.locator('#backing-tempo-trigger');
+  const play = page.locator('#backing-play');
+  const active = page.locator('#backing-bars [aria-current]');
+  const meter = page.locator('#backing-meter span').first();
+  await expect(shuffle).toBeChecked();
+  await expect(steady).toBeChecked();
+  await page.locator('#backing-bars button').nth(4).click();
+  await play.click();
+  await expect(meter).toHaveAttribute('style', /scaleY/);
+  await slow.check();
+  await expect(tempo).toHaveText('66 BPM');
+  await steady.press('ArrowLeft');
+  await expect(light).toBeChecked();
+  await expect(active).toHaveAttribute('data-bar', '4');
+  await tempo.click();
+  await page.locator('#backing-faster').click();
+  await expect(tempo).toHaveText('67 BPM');
+  await page.keyboard.press('Escape');
+  await chooseStyle(page, 'Funk');
+  const pocket = groove.getByRole('radio', { name: 'Pocket' });
+  await expect(pocket).toBeChecked();
+  await expect(steady).toBeChecked();
+  await pocket.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(groove.getByRole('radio', { name: 'Syncopated' })).toBeChecked();
+  await expect(tempo).toHaveText('112 BPM');
+  await chooseStyle(page, 'Blues');
+  await expect(slow).toBeChecked();
+  await expect(light).toBeChecked();
+  await expect(tempo).toHaveText('67 BPM');
+  await expect(slow).toHaveAttribute('title', /67 BPM/);
+  await shuffle.check();
+  await expect(tempo).toHaveText('88 BPM');
+  await expect(play).toHaveAccessibleName('Stop backing track');
+  await play.click();
+  await expect(meter).not.toHaveAttribute('style', /scaleY/);
+});
+
+test('canceling a guitar download by changing styles does not restart stale audio', async ({
+  page,
+}) => {
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  let hits = 0;
+  const keyboard = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/sounds/keys/')) keyboard.push(request.url());
+  });
+  await page.route('**/sounds/guitar/40-1.wav*', async (route) => {
+    hits++;
+    await gate;
+    await route.continue();
+  });
+  await page.goto(workspace);
+  const play = page.locator('#backing-play');
+  await chooseStyle(page, 'Rock');
+  await play.click();
+  await expect.poll(() => hits).toBe(1);
+  expect(keyboard).toHaveLength(0);
+  await chooseStyle(page, 'Bossa nova');
+  await expect(page.locator('#board .current-note').first()).toBeVisible();
+  await play.click();
+  release();
+  await chooseStyle(page, 'Metal');
+  await play.click();
+  await expect(page.locator('#board .current-note').first()).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Gallop' })).toBeChecked();
+  await play.click();
+  expect(hits).toBe(1);
+});
+
+test('stop and replay while loading share the same sounds', async ({ page }) => {
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  let hits = 0;
+  await page.route(kick, async (route) => {
+    hits++;
+    await gate;
+    await route.continue();
+  });
+  await page.goto(workspace);
+  const play = page.locator('#backing-play');
+  const status = page.locator('#backing-status');
+  await play.click();
+  await expect.poll(() => hits).toBe(1);
+  await expect(status).toHaveText('Loading sounds…');
+  await play.click();
+  await expect(status).toBeHidden();
+  await expect(play).toHaveAccessibleName('Play backing track');
+  await play.click();
+  await expect(status).toBeVisible();
+  release();
+  await expect(page.locator('#board .current-note').first()).toBeVisible();
+  await play.click();
+  expect(hits).toBe(1);
+  await expect(status).toBeHidden();
+});
+
+test('a failed sample download offers a retry in place', async ({ page }) => {
+  await page.route(kick, (route) => route.abort(), { times: 1 });
+  await page.goto(workspace);
+  const play = page.locator('#backing-play');
+  await play.click();
+  await expect(page.locator('#backing-status')).toContainText('try again');
+  await expect(play).toHaveAccessibleName('Play backing track');
+  await play.click();
+  await expect(page.locator('#board .current-note').first()).toBeVisible();
+  await expect(page.locator('#backing-status')).toBeHidden();
+  await play.click();
 });
 
 test.describe('touch practice', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 740 } });
-
-  test('shows all matching tracks and plays in Tukany on a phone with legacy preferences', async ({
+  test('the outside label fits beside a flat and the track itself accepts taps', async ({
     page,
-    context,
-    baseURL,
   }) => {
-    const requests = await recordExternalRequests(context, baseURL);
-    await page.addInitScript(() => {
-      localStorage.setItem('scales.backingDestination', 'youtube');
-      localStorage.setItem('scales.backingStyle', 'metal');
-    });
-    await page.goto(workspace);
-    const list = page.locator('#backing-list');
-    const choices = list.getByRole('button');
-    const track = page.getByRole('button', { name: /organ trio · minor blues/i });
-    await track.scrollIntoViewIfNeeded();
-    await expect(track).toBeInViewport({ ratio: 1 });
-    const count = await choices.count();
-    expect(count).toBeGreaterThan(1);
-    expect(requests).toEqual([]);
-    const originalURL = page.url();
-    await track.tap();
-    const player = page.locator('iframe#backing-player');
-    await expect(player).toBeVisible();
-    await expect(choices).toHaveCount(count);
-    expect(
-      await list.evaluate((element) => element.scrollHeight <= element.clientHeight + 1),
-    ).toBe(true);
-    const embedURL = new URL(await player.getAttribute('src'));
-    expect(embedURL.origin).toBe('https://www.youtube.com');
-    expect(embedURL.pathname).toBe('/embed/1UYjjVPhQ58');
-    expect(embedURL.searchParams.get('playsinline')).toBe('1');
-    expect(context.pages()).toHaveLength(1);
-    await expect(page).toHaveURL(originalURL);
-    await expect.poll(() => requests).toEqual([embedURL.href]);
+    await page.goto('/?key=Db&scale=major-pentatonic#fretboard');
+    const play = page.locator('#backing-play');
+    await page.locator('#backing-bars button').nth(1).tap();
+    await play.tap();
+    const label = page.locator('#backing-root-label');
+    await expect(label).toHaveText('Outside the scale');
+    await expect(page.locator('#backing-pitch')).toHaveText('G♭');
+    expect(await label.evaluate((node) => node.offsetWidth >= node.scrollWidth)).toBe(
+      true,
+    );
+    const last = page.getByRole('button', { name: 'Turnaround 2' });
+    const { width, height } = await last.boundingBox();
+    await last.tap({ position: { x: width / 2, y: height - 4 } });
+    await expect(last).toHaveAttribute('aria-current', 'step');
+    await expect(label).toHaveText('Chord root');
+    await expect(page.locator('#board .borrowed-root')).toHaveCount(0);
+    await play.tap();
+  });
+
+  test('a localized player and the neck fit on a phone together', async ({ page }) => {
+    await page.goto('/pt' + workspace);
+    const panel = page.locator('#backing-tracks');
+    await expect(page.locator('#backing-context')).toHaveText('A Pentatônica menor');
+    await panel.evaluate((element) => element.scrollIntoView({ block: 'end' }));
+    await expect(page.locator('#board .note').first()).toBeInViewport({ ratio: 0.99 });
+    await expect(panel).toBeInViewport({ ratio: 0.99 });
+    const chart = await panel.locator('#backing-bars').boundingBox();
+    for (const name of ['groove', 'tempo-trigger']) {
+      const control = await panel.locator(`#backing-${name}`).boundingBox();
+      expect(control.y + control.height).toBeLessThanOrEqual(chart.y);
+    }
+    const positions = panel.locator('#backing-progressions input');
+    await positions.nth(1).tap();
+    await expect(positions.nth(1)).toBeChecked();
+    await expect(page.locator('#backing-bars button').nth(1)).toHaveText('Am7');
+    await page.locator('#backing-style-trigger').tap();
+    await page.getByRole('option', { name: 'Bossa nova' }).tap();
+    await expect(page.locator('#backing-bars button')).toHaveCount(8);
+    await panel.getByRole('radio', { name: 'Samba' }).tap();
+    await expect(page.locator('#backing-tempo-trigger')).toHaveText('145 BPM');
+    await panel.getByRole('radio', { name: 'Leve' }).tap();
+    await expect(panel.getByRole('radio', { name: 'Leve' })).toBeChecked();
+    const play = page.locator('#backing-play');
+    await play.tap();
+    await expect(page.locator('#board .current-note').first()).toBeVisible();
+    await expect(page.locator('#backing-line')).toContainText('Fundamental');
+    await expect(play).toHaveAccessibleName('Parar acompanhamento');
+    expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(
+      true,
+    );
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     ).toBe(true);
-    await track.tap();
-    await expect(player).toHaveCount(0);
-    await expect(choices).toHaveCount(count);
-    await expect(track).toHaveAttribute('aria-expanded', 'false');
-    await page.getByRole('radio', { name: 'E', exact: true }).check();
-    await expect(page.locator('#backing-context')).toHaveText(
-      'E Minor pentatonic · Guitar',
-    );
-    await expect(page.locator('#board .note').first()).toBeVisible();
-    await expect(player).toHaveCount(0);
-    expect(requests).toHaveLength(1);
+    await play.tap();
   });
+
+  test('touch targets and open sliders fit a 320px screen', async ({ page }) => {
+    await page.goto('/pt' + workspace);
+    const targets = page.locator(
+      '#backing-groove input, #backing-intensity input, #backing-tempo-trigger, #backing-volume-trigger',
+    );
+    await expect(targets).toHaveCount(8);
+    for (const target of await targets.all()) {
+      const { width, height } = await target.boundingBox();
+      expect(width).toBeGreaterThanOrEqual(44);
+      expect(height).toBeGreaterThanOrEqual(32);
+    }
+    for (const [name, step] of [
+      ['tempo', 120],
+      ['volume', 25],
+    ]) {
+      const trigger = page.locator(`#backing-${name}-trigger`);
+      const popup = page.locator(`#backing-${name}-popup`);
+      await trigger.tap();
+      await expect(popup).toBeInViewport({ ratio: 1 });
+      expect(
+        await popup.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+      ).toBe(true);
+      await popup.locator(`[data-step="${step}"]`).tap();
+      await expect(trigger).toContainText(String(step));
+      await trigger.tap();
+      await expect(popup).toBeHidden();
+    }
+  });
+});
+
+test('progressions can be selected directly or with the arrow keys', async ({ page }) => {
+  await page.goto('/?key=A&scale=minor-blues#fretboard');
+  const group = page.locator('#backing-progressions');
+  const quick = group.getByRole('radio', { name: 'Quick change' });
+  const classic = group.getByRole('radio', { name: 'Classic' });
+  const turnaround = group.getByRole('radio', { name: 'Turnaround' });
+  const bars = page.locator('#backing-bars button');
+  await expect(quick).toBeChecked();
+  await turnaround.click();
+  await expect(bars.nth(10)).toHaveText('Em7');
+  await quick.click();
+  await expect(bars.nth(10)).toHaveText('Am7');
+  await quick.press('ArrowRight');
+  await expect(classic).toBeChecked();
+  await expect(classic).toBeFocused();
+  await expect(bars.nth(1)).toHaveText('Am7');
+  await classic.press('ArrowLeft');
+  await expect(quick).toBeChecked();
+  await expect(bars.nth(1)).toHaveText('Dm7');
+});
+
+async function dragSwitch(page, name, preview) {
+  const control = page.locator(`#backing-${name} .switch-control`);
+  await control.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await control.boundingBox();
+  const slide = (position) =>
+    page.mouse.move(x + (width * (position + 0.5)) / 3, y + height / 2);
+  await slide(0);
+  await page.mouse.down();
+  await slide(1);
+  await expect(control).toHaveAttribute('data-preview', '1');
+  await slide(2);
+  await expect(control).toHaveAttribute('data-preview', '2');
+  await expect(control.getByRole('radio').first()).toBeChecked();
+  await preview?.();
+  await page.mouse.up();
+  await expect(control.getByRole('radio').last()).toBeChecked();
+  await expect(control).not.toHaveAttribute('data-preview');
+}
+
+test('dragging previews each switch position and commits only on release', async ({
+  page,
+}) => {
+  await page.goto('/?key=A&scale=minor-blues#fretboard');
+  const bar = page.locator('#backing-bars button').nth(10);
+  const tempo = page.locator('#backing-tempo-trigger');
+  await dragSwitch(page, 'progressions', () => expect(bar).toHaveText('Am7'));
+  await expect(page.getByRole('radio', { name: 'Turnaround' })).toBeChecked();
+  await expect(bar).toHaveText('Em7');
+  await dragSwitch(page, 'groove', () => expect(tempo).toHaveText('88 BPM'));
+  await expect(tempo).toHaveText('132 BPM');
+  await page.locator('#backing-intensity input[value="0"]').check();
+  await dragSwitch(page, 'intensity');
+  await expect(
+    page.locator('#backing-intensity').getByRole('radio', { name: 'Full' }),
+  ).toBeChecked();
+});
+
+test('the fretboard and staff follow only the chord root across octaves and pattern boundaries', async ({
+  page,
+}) => {
+  await page.goto(
+    '/?instrument=guitar&key=A&scale=minor-blues&pattern=blues-1#fretboard',
+  );
+  const play = page.locator('#backing-play');
+  const marker = page.locator('#board .current-note');
+  const root = page.locator('#backing-pitch');
+  await expect(page.locator('#backing-repeat')).toHaveCount(0);
+  const progressions = page.locator('#backing-progressions');
+  const bars = page.locator('#backing-bars button');
+  await expect(bars.nth(1)).toHaveText('Dm7');
+  await progressions.locator('input[value="1"]').check();
+  await expect(bars.nth(1)).toHaveText('Am7');
+  await expect(marker).toHaveCount(0);
+  const notes = page.locator('#board button.note');
+  const original = await noteAppearance(notes);
+  const staff = page.locator('#staff-notation [data-staff-midi]');
+  const staffState = () =>
+    staff.evaluateAll((nodes) =>
+      nodes.map((note) => ({
+        midi: Number(note.dataset.staffMidi),
+        fill: getComputedStyle(note.querySelector('.staff-notehead')).fill,
+        selected: note.classList.contains('is-selected'),
+        pressed: note.getAttribute('aria-pressed'),
+        current: note.classList.contains('current-note'),
+        ring: getComputedStyle(note.querySelector('.staff-note-ring')).stroke,
+      })),
+    );
+  const originalStaff = await staffState();
+  await play.click();
+  await expect(marker.first()).toBeVisible();
+  await expect(page.locator('#backing-line')).toContainText('Chord root');
+  await expect(root).toHaveText('A');
+  await expect(page.locator('#board .current-note.muted').first()).toBeVisible();
+  await expect(page.locator('#board .current-note:not(.muted)').first()).toBeVisible();
+  await expect(page.locator('#board .chord-tone')).toHaveCount(0);
+  async function checkPositions(pitch) {
+    const correct = await notes.evaluateAll(
+      (nodes, pc) =>
+        nodes.every((n) => {
+          const isRoot = Number(n.dataset.midi) % 12 === pc;
+          const ring = getComputedStyle(n, '::before');
+          return (
+            n.classList.contains('current-note') === isRoot &&
+            ring.borderTopStyle === (isRoot ? 'solid' : 'none') &&
+            ring.boxShadow === 'none'
+          );
+        }),
+      pitch,
+    );
+    expect(correct).toBe(true);
+    expect(await noteAppearance(notes)).toEqual(original);
+    const expected = originalStaff.map((note) => {
+      const isRoot = note.midi % 12 === pitch;
+      return { ...note, current: isRoot, ring: isRoot ? black : 'none' };
+    });
+    if (pitch !== null)
+      expect(expected.filter((n) => n.current).length).toBeGreaterThan(1);
+    expect(await staffState()).toEqual(expected);
+  }
+  await checkPositions(9);
+  // The bass walks away from A during this bar. The root stays on A.
+  await expect(bars.first()).toHaveAttribute('style', /--played: (75|100)%/);
+  await expect(root).toHaveText('A');
+  await checkPositions(9);
+  await bars.nth(4).click();
+  await expect(root).toHaveText('D');
+  await checkPositions(2);
+  await progressions.locator('input[value="2"]').check();
+  await expect(bars.nth(10)).toHaveText('Em7');
+  await expect(page.locator('#backing-tempo-trigger')).toHaveText('88 BPM');
+  await expect(marker.first()).toBeVisible();
+  await play.click();
+  await expect(marker).toHaveCount(0);
+  await checkPositions(null);
+  await expect(root).toBeHidden();
+});
+
+test('the chord root and a clicked note have black rings that clear independently', async ({
+  page,
+}) => {
+  await page.goto('/?key=G&scale=minor-pentatonic#fretboard');
+  const play = page.locator('#backing-play');
+  const g = page.locator('#board [data-midi="55"]').first();
+  const bb = page.locator('#board [data-midi="58"]').first();
+  const staffG = page.locator('[data-staff-midi="55"] .staff-note-ring');
+  const staffBb = page.locator('[data-staff-midi="58"] .staff-note-ring');
+  const color = await g.evaluate((n) => getComputedStyle(n).backgroundColor);
+  await play.click();
+  await expect(g).toHaveClass(/current-note/);
+  await bb.click();
+  await expect(bb).toHaveClass(/sounding/);
+  await expect(bb).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expectFretRing(bb);
+  await expect(staffBb).toHaveCSS('stroke', black);
+  await expect(g).toHaveCSS('background-color', color);
+  await expectFretRing(g);
+  await expect(staffG).toHaveCSS('stroke', black);
+  await play.click();
+  await expectFretRing(g, false);
+  await expect(staffG).toHaveCSS('stroke', 'none');
+  await expect(bb).not.toHaveClass(/sounding/, { timeout: 7000 });
+  await expectFretRing(bb, false);
+  await expect(staffBb).toHaveCSS('stroke', 'none');
+});
+
+test('a root missing from the scale appears only for its chord and never adds playable notes', async ({
+  page,
+}) => {
+  await page.goto(workspace);
+  await page.locator('#theme-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await chooseStyle(page, 'Rock');
+  await page.locator('#backing-tempo-trigger').click();
+  await page.locator('#backing-bpm').fill('40');
+  await page.locator('#backing-bpm').press('Enter');
+  await page.keyboard.press('Escape');
+  const bars = page.locator('#backing-bars button');
+  const play = page.locator('#backing-play');
+  const all = page.locator('#allNotes');
+  const borrowed = page.locator('#board .borrowed-root');
+  const cue = page.locator('#staff-notation .borrowed-root');
+  const written = page.locator('#staff-notation [data-staff-midi]');
+  const originalCount = await written.count();
+  const buttons = page.locator('#board button.note');
+  const count = await buttons.count();
+  await expect(all).not.toBeChecked();
+  await expect(bars.nth(1)).toHaveText('F5');
+  await bars.nth(1).click();
+  await play.click();
+  await expect(borrowed.first()).toBeVisible();
+  const staffInk = await cue.evaluate((el) => getComputedStyle(el).color);
+  await expect(cue.locator('.staff-note-ring')).toHaveCSS('stroke', staffInk);
+  await expect(cue.locator('.staff-note-ring')).not.toHaveCSS('stroke-dasharray', 'none');
+  const label = page.locator('#backing-root-label');
+  await expect(label).toHaveText('Outside the scale');
+  await expect(page.locator('#backing-pitch')).toHaveCSS('outline-style', 'dashed');
+  await expect(cue).toHaveCSS('pointer-events', 'none');
+  await expect(written).toHaveCount(originalCount);
+  const column = await page.locator('.staff-clef-column').boundingBox();
+  const head = await cue.locator('.staff-notehead').boundingBox();
+  expect(head.x + head.width).toBeLessThan(column.x + column.width);
+  const firstNote = await written.first().boundingBox();
+  await expect(page.locator('#backing-pitch')).toHaveText('F');
+  await expect(buttons).toHaveCount(count);
+  await expect(page.locator('#board button.current-note')).toHaveCount(0);
+  await expect(borrowed.first()).toHaveText('F');
+  await expect(borrowed.first()).toHaveAttribute('aria-hidden', 'true');
+  await expect(borrowed.first()).toHaveCSS('pointer-events', 'none');
+  const outsideStyle = (note) =>
+    note.evaluate((node) => {
+      const { backgroundColor, color, opacity, borderRadius } = getComputedStyle(node);
+      const ring = getComputedStyle(node, '::before');
+      return {
+        backgroundColor,
+        color,
+        opacity,
+        borderRadius,
+        style: ring.borderTopStyle,
+      };
+    });
+  const marker = await outsideStyle(borrowed.first());
+  expect(marker.style).toBe('dashed');
+  expect(marker.opacity).toBe('1');
+  expect(marker.borderRadius).not.toBe('50%');
+  await expect(page.locator('#backing-pitch')).toHaveCSS(
+    'background-color',
+    marker.backgroundColor,
+  );
+  await expect(page.locator('#backing-pitch')).toHaveCSS('color', marker.color);
+  const positions = (nodes) => nodes.map((n) => [n.style.left, n.style.top]);
+  const locations = await borrowed.evaluateAll(positions);
+  await all.check();
+  await expect(borrowed).toHaveCount(0);
+  const frets = page.locator('#board button.current-note.outside');
+  expect(await frets.evaluateAll(positions)).toEqual(locations);
+  expect(await outsideStyle(frets.first())).toEqual(marker);
+  const firstF = page.locator('#board button[data-midi="65"]').first();
+  await expect(firstF).toHaveCSS('opacity', '1');
+  await bars.first().click();
+  await expect(frets).toHaveCount(0);
+  await expect(cue).toHaveCount(0);
+  expect((await written.first().boundingBox()).x).toBeCloseTo(firstNote.x);
+  await expect(label).toHaveText('Chord root');
+  await expect(firstF).toHaveCSS('opacity', '0.38');
+  await expect(firstF).toHaveCSS('border-radius', '50%');
+  await expectFretRing(firstF, false);
+  await bars.nth(1).click();
+  await all.uncheck();
+  await expect(borrowed).toHaveCount(locations.length);
+  await bars.first().click();
+  await expect(borrowed).toHaveCount(0);
+  await expect(page.locator('#backing-pitch')).toHaveText('A');
+  await bars.nth(1).click();
+  await expect(borrowed).toHaveCount(locations.length);
+  await play.click();
+  await expect(page.locator('#board .current-note')).toHaveCount(0);
+  await expect(page.locator('#staff-notation .current-note')).toHaveCount(0);
+  await expect(borrowed).toHaveCount(0);
+  await expect(all).not.toBeChecked();
+});
+
+test('a left-handed pattern shows an outside root in degrees and on an inspected staff note', async ({
+  page,
+}) => {
+  await page.goto(
+    '/?key=A&scale=major-pentatonic&hand=left&pattern=two-per-string-3&labels=degrees&notes=all#fretboard',
+  );
+  const bars = page.locator('#backing-bars button');
+  const play = page.locator('#backing-play');
+  const d = page.locator('#board [data-midi="62"]').first();
+  await expect(d).toHaveText('');
+  const normal = await noteAppearance(d);
+  await d.click();
+  const staff = page.locator('[data-staff-midi="62"].is-outside');
+  await expect(staff).toHaveCount(1);
+  await bars.nth(1).click();
+  await play.click();
+  await expect(d).toHaveText('D');
+  await expect(d).toHaveCSS('opacity', '1');
+  await expect(staff).toHaveClass(/current-note/);
+  await expect(staff.locator('.staff-note-ring')).not.toHaveCSS(
+    'stroke-dasharray',
+    'none',
+  );
+  await expect(page.locator('.staff-root-cue .borrowed-root')).toHaveCount(0);
+  await bars.first().click();
+  await expect(d).toHaveText('');
+  await expect(staff.locator('.staff-note-ring')).toHaveCSS('stroke-dasharray', 'none');
+  await play.click();
+  await expect(d).not.toHaveClass(/sounding/);
+  expect(await noteAppearance(d)).toEqual(normal);
+});
+
+test('the latest queued progression wins when the next downbeat is heard', async ({
+  page,
+}) => {
+  await page.goto('/?key=C%23&scale=harmonic-minor#fretboard');
+  await chooseStyle(page, 'Rock');
+  const panel = page.locator('#backing-tracks');
+  const bars = panel.locator('#backing-bars button');
+  const play = panel.locator('#backing-play');
+  const group = panel.locator('#backing-progressions');
+  const second = group.locator('input[value="1"]');
+  const third = group.locator('input[value="2"]');
+  await expect(bars).toHaveCount(4);
+  await bars.nth(1).click();
+  await play.click();
+  await expect(bars.nth(1)).toHaveAttribute('style', /--played: 25%/);
+  await second.check();
+  await expect(group).toHaveAttribute('aria-busy', 'true');
+  await group.locator('input[value="0"]').check();
+  await expect(group).toHaveAttribute('aria-busy', 'false');
+  await second.check();
+  await third.check();
+  await expect(group).toHaveAttribute('aria-busy', 'true');
+  await expect(bars).toHaveCount(4);
+  await expect(panel).toHaveClass(/playing/);
+  await expect(panel.locator('#backing-pitch')).toHaveText('A');
+  await expect(group).toHaveAttribute('aria-busy', 'false');
+  await expect(third).toBeChecked();
+  await expect(bars).toHaveCount(8);
+  await expect(bars.nth(1)).toHaveText('F♯5');
+  await expect(bars.first()).toHaveAttribute('aria-current', 'step');
+  await expect(panel.locator('#backing-count')).toHaveText('Bar 1 / 8');
+  await expect(panel.locator('#backing-notes')).toHaveText('C♯ G♯');
+  await expect(panel.locator('#backing-pitch')).toHaveText('C♯');
+  await play.click();
 });

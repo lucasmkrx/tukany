@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { test, expect } from '@playwright/test';
-import { siteOrigin } from '../../src/site.mjs';
+import { chartPath, siteOrigin } from '../../src/site.mjs';
 import { copy } from '../../src/i18n.mjs';
 import { LANGUAGES } from '../../src/locales.mjs';
+
+async function expectChartLinks(page, lang, prefix = '/') {
+  const root = new URL(prefix, page.url());
+  for (const kind of ['scale', 'tuning']) {
+    const link = page.locator(`#about a[data-chart="${kind}"]`);
+    await expect(link).toBeVisible();
+    const target = new URL(await link.getAttribute('href'), page.url());
+    expect(target.href).toBe(new URL(chartPath(lang, kind), root).href);
+  }
+}
 
 test('a crawler can fetch every sitemap entry and the assistant directory', async ({
   request,
@@ -13,6 +23,10 @@ test('a crawler can fetch every sitemap entry and the assistant directory', asyn
   const directory = await request.get('/llms.txt');
   expect(directory.ok()).toBe(true);
   expect(directory.headers()['content-type']).toContain('text/plain');
+  const catalog = await request.get('/llms-full.txt');
+  expect(catalog.ok()).toBe(true);
+  expect(catalog.headers()['content-type']).toContain('text/plain');
+  expect(await catalog.text()).toContain('D2 A2 D3 G3 B3 E4');
   const index = await request.get('/sitemap.xml');
   expect(index.ok()).toBe(true);
   const entries = [...(await index.text()).matchAll(/<loc>([^<]+)<\/loc>/g)];
@@ -44,8 +58,68 @@ test.describe('static explorer', () => {
       ).toBeVisible();
       await expect(page.getByText(copy[lang].noScript)).toBeVisible();
       await expect(page.locator('.workspace')).toBeHidden();
+      await expect(page.locator('#about details > summary').first()).toBeVisible();
+      await expectChartLinks(page, lang);
     });
   }
+
+  test('the tuning chart lists open pitches and links to Drop D without JavaScript', async ({
+    page,
+  }) => {
+    await page.goto('/de/');
+    await page.locator('#about a[data-chart="tuning"]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de-DE');
+    const row = page.locator('tr#guitar-drop-d');
+    await expect(row).toContainText('D2 A2 D3 G3 B3 E4');
+    await row.locator('a').click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/de/' &&
+        url.searchParams.get('key') === 'C' &&
+        (url.searchParams.get('scale') ?? 'major') === 'major' &&
+        (url.searchParams.get('instrument') ?? 'guitar') === 'guitar' &&
+        url.searchParams.get('tuning') === 'drop-d',
+    );
+  });
+});
+
+test('a tuning link preserves the flat spelling shown in the chart', async ({ page }) => {
+  await page.goto(chartPath('en', 'tuning'));
+  const row = page.locator('tr#guitar-eb-standard');
+  const notes = await row.locator('.chart-notes').textContent();
+  await row.getByRole('link', { name: 'E♭ standard · Guitar · 6 strings' }).click();
+  await page.locator('#instrument-toggle').click();
+  await expect(page.locator('#open-string-pitches')).toHaveText(notes);
+});
+
+test('a transposed scale chart opens the matching bass fretboard in the same language', async ({
+  page,
+}) => {
+  await page.goto('/pt/');
+  await page.locator('#about a[data-chart="scale"]').click();
+  await expect(page.locator('#chart-root')).toHaveValue('0');
+  const row = page.locator('tr#minor-pentatonic');
+  await expect(row.locator('.chart-notes')).toHaveText('C E♭ F G B♭');
+  await page.locator('#chart-root').selectOption('9');
+  await expect(row.locator('.chart-notes')).toHaveText('A C D E G');
+  await row.locator('a[data-instrument="bass"]').click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === '/pt/' &&
+      url.searchParams.get('key') === 'A' &&
+      url.searchParams.get('scale') === 'minor-pentatonic' &&
+      url.searchParams.get('instrument') === 'bass' &&
+      url.hash === '#fretboard',
+  );
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+  await expect(page.locator('#board .board-string')).toHaveCount(4);
+  await expect(page.locator('#formula-degrees .formula-note')).toHaveText([
+    'A',
+    'C',
+    'D',
+    'E',
+    'G',
+  ]);
 });
 
 test('language changes retain the practice session on the homepage', async ({ page }) => {
@@ -138,6 +212,7 @@ test('a project-path deployment retains its prefix when switching language', asy
   await expect(page).toHaveURL(
     (url) => url.pathname === '/tukany/' && url.searchParams.get('lang') === 'es',
   );
+  await expectChartLinks(page, 'es', '/tukany/');
   await page.reload();
   await expect(page.locator('#board .fretboard-map')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'es-ES');
@@ -151,6 +226,7 @@ test('a project-path deployment retains its prefix when switching language', asy
     siteOrigin + '/fr/',
   );
   await page.locator('#language').selectOption('en');
+  await expectChartLinks(page, 'en', '/tukany/');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
   await expect(page.locator('#board .board-string')).toHaveCount(4);

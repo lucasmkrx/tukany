@@ -45,8 +45,10 @@ Players choose A4 or US Letter for all three. The catalog includes family bookma
 and an alphabetical chart index.
 
 Individual notes use a procedural plucked-string model with different guitar and bass
-settings. This adds an audible connection to the diagram without introducing a
-sample catalog or an external audio service.
+settings. The [backing band](backing-tracks.md) arranges individual instrument
+sounds in the browser. Its chord chart highlights each bar and beat so players
+can anticipate a change while improvising. Switching to bass leaves the bass line
+open for the player.
 
 ## Challenges and decisions
 

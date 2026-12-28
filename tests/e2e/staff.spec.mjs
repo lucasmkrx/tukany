@@ -88,7 +88,9 @@ async function expectStaffColors(page, monochromeInk) {
     const light = luminance(pitch.letterColor) + 0.05;
     const background = luminance(pitch.fill) + 0.05;
     const contrast = Math.max(light, background) / Math.min(light, background);
-    expect(contrast, `letter contrast at MIDI ${pitch.midi}`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast, `letter contrast at MIDI ${pitch.midi}`).toBeGreaterThanOrEqual(
+      dark ? 7 : 5,
+    );
   }
 }
 
@@ -238,32 +240,80 @@ test('the instrument clef aligns with its written pitch and carries the key sign
   await expectSignature('B♭', 'bass');
 });
 
-test('inspecting or playing a note marks its exact octave on the staff', async ({
+test('the exact octave stays selected after the staff and fretboard rings fade', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(url);
   const selected = page.locator('#staff-notation .is-selected');
-  const visibleMarkers = page.locator('#staff-notation .staff-selection-marker:visible');
-  await expect(visibleMarkers).toHaveCount(0);
+  const target = selected.locator('.staff-note-target');
+  const ring = selected.locator('.staff-note-ring');
+  const clear = 'rgba(0, 0, 0, 0)';
+  await expect(selected).toHaveCount(0);
   await page.locator('#board [data-midi="48"]').first().click();
   await expect(selected).toHaveAttribute('data-staff-midi', '48');
   await expect(selected.locator('title')).toHaveText('C4');
   await expect(page.locator('#staff-range')).toHaveText('C4');
   const highE = page.locator('#board [data-row="0"][data-fret="0"]');
+  const original = await highE.evaluate((note) => getComputedStyle(note).backgroundColor);
   await highE.click();
   await expect(selected).toHaveAttribute('data-staff-midi', '64');
-  await expect(visibleMarkers).toHaveCount(1);
-  await expect(selected.locator('.staff-selection-marker')).toBeVisible();
+  await expect(selected).toHaveClass(/\bsounding\b/);
+  await expect(target).toHaveCSS('fill', clear);
+  await expect(ring).toHaveCSS('stroke', black);
+  await expect(highE).toHaveClass(/\bsounding\b/);
+  await expect(highE).toHaveCSS('background-color', original);
+  const fretRing = () =>
+    highE.evaluate((note) => {
+      const style = getComputedStyle(note, '::before');
+      return {
+        border: style.borderTopStyle,
+        color: style.borderTopColor,
+        shadows: [style.boxShadow, getComputedStyle(note, '::after').boxShadow],
+      };
+    });
+  expect(await fretRing()).toEqual({
+    border: 'solid',
+    color: black,
+    shadows: ['none', 'none'],
+  });
   await expect(page.locator('#staff-range')).toHaveText('E5');
   await expectStaffColors(page, black);
+
+  // A second pluck during the quiet tail must restart both rings.
+  const ringOpacities = () =>
+    highE.evaluate((note) => [
+      Number(getComputedStyle(note, '::before').opacity),
+      Number(
+        getComputedStyle(
+          document.querySelector('.staff-note.is-selected .staff-note-ring'),
+        ).opacity,
+      ),
+    ]);
+  await expect.poll(ringOpacities, { intervals: [100] }).toEqual([0, 0]);
+  await highE.click();
+  await expect
+    .poll(async () => Math.min(...(await ringOpacities())))
+    .toBeGreaterThan(0.5);
+
+  // Let the pluck decay naturally, without moving focus or selecting another pitch.
+  await expect(highE).not.toHaveClass(/\bsounding\b/, { timeout: 7000 });
+  await expect(selected).toHaveAttribute('data-staff-midi', '64');
+  await expect(selected).toHaveAttribute('aria-pressed', 'true');
+  await expect(selected).not.toHaveClass(/\bsounding\b/);
+  await expect(target).toHaveCSS('fill', clear);
+  await expect(ring).toHaveCSS('stroke', 'none');
+  expect((await fretRing()).border).toBe('none');
+
   await highE.press('ArrowRight');
   await expect(selected).toHaveAttribute('data-staff-midi', '65');
-  await expect(visibleMarkers).toHaveCount(1);
-  await expect(selected.locator('.staff-selection-marker')).toBeVisible();
+  await expect(target).toHaveCSS('fill', clear);
+  await expect(ring).toHaveCSS('stroke', 'none');
   await expect(page.locator('#staff-range')).toHaveText('F5');
 
   await page.locator('#formula-degrees [data-pitch="4"]').click();
   await expect(selected).toHaveAttribute('data-staff-midi', '52');
+  await expect(ring).toHaveCSS('stroke', black);
   await expect(page.locator('#staff-range')).toHaveText('E4');
 });
 

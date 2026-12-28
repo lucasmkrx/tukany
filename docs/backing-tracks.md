@@ -1,31 +1,143 @@
-# Playing with backing tracks
+# Playing with the backing band
 
-Open a key and scale, then go to **Backing tracks** below the fretboard (**Faixas de acompanhamento** in Portuguese or **Pistas de acompañamiento** in Spanish). To try a modal groove, start with Dorian on guitar. [Play C Dorian on guitar](https://tukany.com/?key=C&scale=dorian)
+Open [C Dorian on guitar](https://tukany.com/?key=C&scale=dorian). Look for
+**Backing track** directly below the fretboard, above the staff. Choose **Funk**
+as the style, select the **Pocket** groove and press **Play**.
 
-Each track shows its creator and two tags, one for style and one for tempo. For example, Cliff Smith’s organ-trio minor blues is tagged **Blues** and **60 BPM**. **Tempo unlisted** means the catalog has no published tempo for the track. Tonic drones are tagged **Unmetered** because they sustain a pitch without a beat.
+The player and its menus follow the page theme. Use the sun or moon
+button at the top of the page to switch themes during playback.
 
-Select a title to play it below the list. All matching tracks stay visible, and the current track is highlighted. Select the same title again to stop playback and close the player, or select another title to switch tracks. The × beside the title also closes the player.
+## Follow the chord changes
 
-**Search YouTube** opens results in a new tab for the selected key, scale, and instrument. Bass searches ask for bassless tracks so you can play the bass line.
+The controls sit to the left of the chart. On narrow screens the chart
+appears below them. The line above the chart shows the selected chord and
+its notes. For example, **Dm7** contains **D F A C**.
 
-## Finding a musical match
+Each box represents one bar. Read from left to right across each row.
+The four marks under the highlighted chord fill in as the beats pass.
+The band returns to the first bar after the last one.
 
-Tukany lists the curated tracks that match the selected root, scale, and instrument. A saved custom formula with the same intervals as a named scale gets that scale’s matches. Where a named scale lacks its own arrangement, selected chord–scale pairings offer a **Tonic chord** piano recording and a tonic drone. For example, a C7 piano vamp lets you supply the passing B natural in C dominant bebop. The list names the chord explicitly. Other gaps get the sustained root.
+- Choose a starting bar before pressing **Play**, or select a bar during playback
+  to jump there. **Stop** returns to the first bar.
+- A black ring marks the chord root on the fretboard. On the staff,
+  a thin oval follows the notehead and matches the color of the stems.
+  The **Chord root** label names it. The ring stays put while the bass
+  moves through other notes.
+- Try **A major pentatonic** with **Blues** and **Quick change**. In bar
+  two, D7 takes you to D, a note outside this scale. Look for the dashed
+  outline around D on the neck and beside the staff’s key signature. The
+  player shows **Outside the scale**. The markers clear when A7 returns.
+- Hover over a chord symbol to see its notes. Click a fretboard note to
+  hear it. Its ring fades on both the fretboard and staff as the note
+  rings out. The chord root stays lit until the chord changes or you stop.
+- With C Dorian and Funk, the chart shows **Cm7** for two bars and **F9** for
+  two bars. Play C on beat one of each Cm7 bar and F on beat one of each F9 bar.
+- Next time through, try landing on A natural as F9 begins. Keep **Funk**
+  selected and change the scale to **Natural minor (Aeolian)**. The third bar
+  is now Fm9. Listen to how A♭ changes its sound.
 
-For guitar, Cliff Smith’s pop rock, jazz swing, minor blues, and 12-bar blues each cover all twelve keys at three tempos, with chord charts in the videos. For bass, The Guitar Garden’s twelve minor blues recordings leave out the bass part so you can supply it. Further selections include funk, metal, and modal practice. BoneZone Studio supplies a drone for each of the twelve roots. [Cliff Smith Backing Tracks](https://cliffsmithguitarlessons.co.uk/free-music-resources/backing-tracks/) · [The Guitar Garden’s bassless blues](https://www.youtube.com/playlist?list=PLepDpFiL3T5qp2bqD7oDlY4xC03kRh6yh) · [BoneZone Studio’s tuning drones](https://www.youtube.com/playlist?list=PL1gRvNlbTnCAsSz3SB6NCrXxUh3_jKn6S)
+## Choose a progression
 
-Fretmeup’s guitar lessons cover all seven modes of the major scale in all twelve keys. Each holds the selected tonic in the bass while the chords bring out the mode. For example, C Dorian alternates E♭/C and F/C, bringing out A natural. C Phrygian alternates E♭/C and D♭/C, bringing out D♭. The videos include fretboard diagrams. [C Dorian chord chart](https://www.guitar-chords.org.uk/blog/c-dorian-jam-track-funky-groove/) · [C Phrygian chord chart](https://www.guitar-chords.org.uk/blog/c-phrygian-jam-track-reggae-style/) · [F major country pop](https://www.guitar-chords.org.uk/blog/f-major-ionian-jam-track-country-pop-style/)
+Tap a position on **Progression**, drag the switch or use the arrow keys.
+Try [A minor blues](https://tukany.com/?key=A&scale=minor-blues) with Blues.
+Each position plays twelve bars.
 
-For bass, JAZZ LICK DAILY’s 120 BPM swing recordings leave the bass line open and stay in one major key for the entire ii–V–I. Tomas Sandanus also supplies bassless rock arrangements in E, F, and G. For guitarists exploring harmonic minor, Quist’s seven grooves each emphasize a specific mode on its own tonic. The E Phrygian dominant groove, for example, uses E7 and Fmaj7 to bring out both G♯ and F. [Bassless swing series](https://www.youtube.com/playlist?list=PLB1ejHZXJB_Qkds3Yu4jcZ454yeMGmXj2) · [F major bassless funk rock](https://www.youtube.com/watch?v=-r0PTM0KbO4) · [Quist’s harmonic minor chord charts](https://quistorama.com/album/1639902/groovin-through-the-harmonic-minor-modes)
+- **Quick change** moves from Am7 to Dm7 in bar two and back to Am7 in bar three.
+- **Classic** holds Am7 for the first four bars, giving you room to try a phrase.
+- **Turnaround** ends on Em7 and Am7. Try landing on A in the last bar.
 
-Bass players have dedicated Dorian funk workouts as well as Phrygian, Lydian, Mixolydian, Locrian and harmonic minor arrangements in all twelve keys. Guitarists can explore harmonic major, double harmonic and melodic minor modes, and selected Japanese pentatonic scales. Single-chord recordings from Chord progressions for everyone use solo piano for guitar or bass to play over. Their notes specify the chord, meter and tempo. [Bassless Dorian workouts](https://livebackingtrack.bandcamp.com/album/bassless-dorian-funk-workout-backing-tracks-12-keys-collection) · [Harmonic major play-alongs](https://www.youtube.com/playlist?list=PLVPfdBEU3SOsNK_2tYadBjckDuODHSiCK) · [Example piano chord chart](https://www.youtube.com/watch?v=kJPh6rkNE_8)
+For shorter charts, the switch shows four chord roots from each progression.
+If the openings repeat, it shows the last four roots. Hover over any position
+to see the full chord sequence. Single-chord exercises hide the switch.
 
-For melodic minor practice in any key, Cyril Michaud supplies a sustained minor-major seventh chord. These unmetered recordings leave room for either instrument, and the composer recommends them for the jazz melodic minor scale. [Composer’s chord and scale notes](https://cyrilmichaud.bandcamp.com/album/one-minor-major-7-chord-ambient-backing-tracks)
+While playing, the band finishes the current bar once the sounds are ready.
+The chart, fretboard and staff update together on beat one. You can
+change your choice while you wait.
 
-## Updating the catalog
+## Follow the song
 
-The [catalog](../src/backing-track-catalog.mjs) includes separate collections for [guitar](../src/guitar-practice-tracks.mjs), [bass](../src/bass-practice-tracks.mjs) and [arpeggios](../src/arpeggio-practice-tracks.mjs). Record the video ID, creator, instrument, root pitch class (C = 0), compatible scale IDs, style and published BPM. Check the creator’s chord chart or arrangement notes, including bridges and turnarounds. For bass, confirm the specific mix leaves the bass part open. Mark a free-time track as unmetered when the creator identifies it that way.
+Select **Verse**, **Build**, **Turnaround**, **Chorus** or the second
+**Turnaround** on the progress bar. Before you press **Play**, this sets
+your starting point. During playback, the band jumps to the first beat of
+that section. You can also Tab to a section and press Enter or Space.
+Each turnaround lasts two bars. When the progress bar returns to the verse,
+the band varies the accompaniment.
 
-Run `npm run check:backing-tracks` with internet access to check the embed and channel credit for every video. Verify representative playback inside Tukany as well. YouTube can apply regional or sign-in restrictions at playback time.
+Try the four-bar Funk chart in C Dorian. On the second pass, listen for
+the build and the turnaround. The fuller chorus starts on the third pass.
+The progress bar covers four passes of this chart, or 16 bars. With an
+eight- or twelve-bar chart, the chorus starts on the second pass and the
+progress bar covers 16 or 24 bars.
 
-Browsing happens on the device and needs no YouTube Data API key. Selecting a track loads YouTube’s standard player and its optional error-reporting API. YouTube controls ads, sign-in prompts and video availability. [YouTube embedded player documentation](https://developers.google.com/youtube/player_parameters) · [Ads on embedded videos](https://support.google.com/youtube/answer/132596)
+- Try Blues in C♯ harmonic minor. Listen for the piano and guitar trading
+  short phrases. In bars 11 and 12, C♯m moves to G♯7, and the band holds
+  the last chord under a drum pickup before returning to C♯m.
+- Try Jazz swing to follow the walking upright bass. Switch to Bossa nova
+  for a split between bass and acoustic guitar. In Blues, listen for the
+  clean electric guitar answering the grand piano.
+
+## Adjust the band
+
+The band follows the root and scale you choose above the fretboard. Select
+[Bass](https://tukany.com/?key=C&scale=dorian&instrument=bass) to play the bass
+line yourself. The ring still marks the root. Switch back to **Guitar** to bring the bass part back.
+
+- **Style** starts with a match for your scale, such as Funk for Dorian.
+  The menu always lists the seven styles in alphabetical order. You can
+  change scales and keep your chosen style.
+- **Groove** changes the rhythm and recalls the tempo for that groove.
+  Tap or slide from Pocket to Sparse or Syncopated in Funk. Listen for
+  the accents moving over the same chords.
+- **Intensity** changes how hard the band plays and how many notes it plays
+  at the current tempo. Slide to Light for more space, Steady for a regular
+  pulse or Full for a busier accompaniment.
+- **Tempo** opens when you tap the BPM value. Drag the slider from 40 to 220
+  BPM, tap a marked speed or enter an exact value. Use **−** and **+** to
+  practice one BPM faster or slower.
+- **Volume** starts at 100%. Tap the percentage to adjust it. The marks run from 0% to
+  100% in 25% steps. Tap the speaker inside the popup to mute and restore the mix.
+
+Both sliders snap to nearby marks as you drag. Tap a mark to jump directly
+to it. The arrow keys move a focused slider by one BPM or one percentage
+point. Press **Escape** or tap outside a popup to close it.
+
+The band keeps its place in the progression when you change groove, tempo
+or intensity. While the page stays open, each style remembers its progression,
+groove and intensity. Each groove remembers its own tempo.
+Try opening C bebop major on a fresh page to start with Jazz swing at
+160 BPM. A major seventh arpeggio starts with Soft Bossa nova at 96 BPM
+and Light intensity. See the [full list of starting tempos and listening
+examples](backing-research.md).
+
+## Which notes fit?
+
+Stars in the scale selector mark suggestions for the current style. For
+example, choose **Funk**, then open **Scale family**. Select **Best for Funk**
+to see all its suggestions together. You can browse these choices
+without changing the fretboard. Select a scale to hear how the band adapts.
+
+Pentatonic and blues scales can work over chords with extra notes. For example,
+C minor pentatonic leaves out D, but the band can play D as the ninth of Cm9.
+Try C major pentatonic with Soul. Play C over the opening C6/9. Hold C through
+the last G9sus and listen to it settle as the bass returns to C.
+
+All 55 named scales offer three progressions per style. The 12 arpeggios
+keep one chord so you can practice against a stable sound. Custom formulas
+stay within your selected pitches. A formula without a matching progression
+uses a single chord or root note.
+
+## Sound and connection
+
+The first time you press **Play**, the browser loads the
+[instrument sounds](../THIRD-PARTY-NOTICES.md#backing-track-samples) for your
+chart and style from Tukany. It prepares the opening two bars, then loads
+extra takes in the background. It reuses them while the page stays open. Changing
+the arrangement may take a moment if the browser needs additional sounds.
+
+Listen for the difference between short and sustained bass notes. In Funk,
+switch from Light to Full to hear harder drum hits and piano accents. Rock and
+Metal use separate recordings for ringing chords and palm-muted notes. A progression made entirely of power chords leaves
+out the piano.
+
+The browser builds the accompaniment locally. Playback requires no account or
+microphone. Keep the tab in the foreground while practicing.

@@ -13,11 +13,21 @@ tuning and handedness.
 
 Tukany helps players who learned songs from TAB connect familiar fret positions
 with notes, scale degrees, and improvisation. Change the instrument, tuning, or
-handedness and every diagram is recalculated from the sounding pitches. Note playback
-and PDF generation run locally. Select a curated backing track below the fretboard
-to play it in Tukany. [Backing tracks and practice drones](docs/backing-tracks.md)
+handedness and every diagram is recalculated from the sounding pitches. Pick a
+style below the fretboard and [play along with the backing band](docs/backing-tracks.md).
+Stars in the scale picker mark suggestions for that style. Click a section on
+the progress bar to start there or jump ahead during playback. Follow the chord
+on the chart and its root on the neck and staff. A dashed outline marks a root
+outside your scale. Playback and PDF generation run in the browser.
 
 ## Start with a scale
+
+The [scale chart](https://tukany.com/scale-chart/) compares notes and degree formulas
+across all 67 scales, modes and arpeggios. Change the root to transpose the whole
+chart, then choose **Guitar** or **Bass** beside a scale to play it. The
+[tuning chart](https://tukany.com/tuning-chart/) lists open strings from lowest
+to highest for 44 presets. Choose a tuning to see C major on that instrument.
+Both charts are readable without JavaScript.
 
 | Practice setup                                                                                                | What to try                                                                                 |
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -36,7 +46,8 @@ Choose a root note on the circle of fifths, then pick a scale. Common scales app
 first on a fresh visit. To find Dorian, for example, open **Scale family**, choose
 **Major & modes**, then select **Dorian**. Browsing families keeps the current
 scale on the fretboard. The formula pairs each degree with its note name.
-Select a pair to hear it and highlight the pitch on the neck, or choose **Edit** to enter your own degrees.
+Select a pair to hear it and highlight the pitch on the neck. You can also open
+a custom formula in a practice link, such as [A minor triad with degrees 1 ♭3 5](https://tukany.com/?key=A&formula=1+b3+5).
 
 The button in the fretboard header shows your instrument and tuning. Open its
 dropdown to change instrument, handedness, tuning, string count, or fret count. Your
@@ -124,6 +135,8 @@ a list of families and includes an alphabetical index and expandable bookmarks.
 - Scale-derived fingering patterns that highlight exact string and fret positions,
   plus a note-map fallback for unsupported shapes.
 - Individual guitar and bass notes synthesized locally.
+- Backing tracks in seven styles with adjustable tempo and volume. Choosing
+  **Bass** leaves the bass part for you to play.
 - Printable family and catalog atlases in the current key, instrument setup, and language.
 
 The [design notes](docs/design.md) explain the research and layout decisions.
@@ -137,7 +150,8 @@ share a pitch model in the [Tukany case study](https://lucasgmarques.com/project
 | ------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | Shared pitch model             | Keep web and PDF notes consistent across tunings and handedness        | [Music engine](src/music.mjs)                                      |
 | Separate drawing geometry      | Mirror coordinates while keeping text and string order readable        | [Web fretboard](src/board.mjs), [PDF layout](src/guide-layout.mjs) |
-| Procedural plucked strings     | Provide instrument-specific playback without recorded sample downloads | [Audio engine](src/string-audio.mjs)                               |
+| Procedural plucked strings     | Play individual fretboard notes without loading recorded sound samples | [Audio engine](src/string-audio.mjs)                               |
+| Local backing tracks           | Use one progression for the live chord chart and the accompaniment     | [Backing tracks](docs/backing-tracks.md)                           |
 | Validated URL and device state | Make links reproducible while remembering local setups                 | [Workspace state](src/workspace.mjs)                               |
 | Lazy PDF dependencies          | Load PDF tooling when a download is requested                          | [App controller](src/app.mjs), [PDF generator](src/pdf.mjs)        |
 | Revisioned module graph        | Prevent a new entry point from loading stale JavaScript dependencies   | [Static build](scripts/build.mjs)                                  |
@@ -231,4 +245,4 @@ Copyright © 2026 Lucas Marques.
 
 - Code: [Mozilla Public License 2.0](LICENSE).
 - Original educational content and guides: [CC BY 4.0](CONTENT-LICENSE.md).
-- Icons, fonts, and vendored libraries have their own [third-party notices](THIRD-PARTY-NOTICES.md).
+- Instrument samples, icons, fonts, and vendored libraries have their own [third-party notices](THIRD-PARTY-NOTICES.md).

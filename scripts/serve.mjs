@@ -18,6 +18,7 @@ const types = {
   '.ico': 'image/x-icon',
   '.svg': 'image/svg+xml',
   '.webmanifest': 'application/manifest+json',
+  '.wav': 'audio/wav',
   '.woff2': 'font/woff2',
   '.webp': 'image/webp',
   '.ttf': 'font/ttf',

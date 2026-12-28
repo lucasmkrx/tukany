@@ -5,12 +5,11 @@ import assert from 'node:assert/strict';
 import { backingTrackChoices } from '../src/backing-tracks.mjs';
 import { backingCatalog, rootDrones } from '../src/backing-track-catalog.mjs';
 import { SCALES } from '../src/catalog.mjs';
-import { copy } from '../src/i18n.mjs';
 
 const guitar = { instrument: 'guitar', root: 9, scale: 'minor-pentatonic' };
 const bass = { instrument: 'bass', root: 2, scale: 'dorian' };
 
-test('catalog entries use supported scales, translated style tags, and published tempos where supplied', () => {
+test('archived videos have supported scales, styles and valid published tempos', () => {
   const scales = new Set(SCALES.map((scale) => scale.id));
   for (const track of backingCatalog) {
     assert.ok(Number.isInteger(track.root) && track.root >= 0 && track.root < 12);
@@ -21,9 +20,7 @@ test('catalog entries use supported scales, translated style tags, and published
     );
     assert.ok(track.bpm === undefined || (Number.isFinite(track.bpm) && track.bpm > 0));
     if (track.unmetered) assert.equal(track.bpm, undefined);
-    for (const locale of Object.values(copy)) {
-      assert.ok(locale.backingStyles[track.style], track.style);
-    }
+    assert.ok(track.style.trim(), track.title);
   }
 });
 

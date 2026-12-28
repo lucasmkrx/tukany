@@ -96,9 +96,16 @@ the player switches back to Light.
 Both themes use IBM Plex Sans for headings and interface copy, and IBM Plex Mono
 for diagram labels. Light mode pairs charcoal controls with off-white panels
 and fretboards. Dark mode uses warm stone controls against charcoal.
-Each natural pitch has a distinct color in both themes. Changing the palette
-preserves the player’s position, selection, and audio. Printable references
-use a separate light palette.
+The formula dots, fret markers, backing track root and colored staff notes
+share a pitch palette. C through B follow red, orange, yellow, green, blue,
+violet and magenta. Accidentals use a neutral fill. The dark theme uses
+lighter colors with dark lettering. Printable references use the light
+theme’s pitch colors. Changing themes preserves position, selection and audio.
+
+During playback, the chord root gets a solid ring when it belongs to the
+scale. A root outside the scale keeps its pitch color and gets a rounded
+square with a dashed outline. The staff uses a dashed oval around the
+notehead, and the player spells out **Outside the scale**.
 
 Motion is brief feedback for selection, button activation, and sounding notes.
 It does not stretch or move the neck. Reduced-motion preferences disable those

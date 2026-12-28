@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  borrowedStaffRoot,
   practiceStaffPoints,
   staffLayout,
   staffMarkup,
@@ -21,6 +22,22 @@ function layoutFor(midis, input = {}) {
     })),
   });
 }
+
+test('a borrowed root uses the active clef and key signature without adding a button', () => {
+  for (const [instrument, y] of [
+    ['guitar', 28],
+    ['bass', 36],
+  ]) {
+    const state = { instrument, root: 7, scale: 'minor-pentatonic' };
+    // G minor already supplies the flat for E♭5 in treble and E♭3 in bass.
+    const cue = borrowedStaffRoot(state, 'E♭');
+    assert.ok(cue.includes(`translate(0 ${y})`));
+    assert.match(cue, /class="staff-stem"/);
+    assert.match(cue, /class="staff-note-ring"/);
+    assert.doesNotMatch(cue, /<path|tabindex|role="button"|data-staff-midi/);
+    assert.match(borrowedStaffRoot(state, 'E'), /<path/);
+  }
+});
 
 test('the staff uses only distinct pitches used by the available or selected fingerings', () => {
   for (const instrument of ['guitar', 'bass']) {
@@ -70,7 +87,7 @@ test('the staff uses only distinct pitches used by the available or selected fin
       focus.notes.map((note) => note.name[0]),
     );
     assert.equal(
-      (markup.match(/class="staff-selection-marker"/g) ?? []).length,
+      (markup.match(/class="staff-note-target"/g) ?? []).length,
       focus.notes.length,
     );
   }
@@ -217,7 +234,7 @@ test('quarter notes use filled tilted heads and change stem direction at each mi
   assert.equal(
     (
       markup.match(
-        /<ellipse class="staff-notehead"[^>]+transform="rotate\(-[\d.]+\)"[^>]+fill="currentColor"/g,
+        /<g transform="rotate\(-[\d.]+\)">\s*<ellipse class="staff-note-ring"[^>]+>\s*<ellipse class="staff-notehead"[^>]+fill="currentColor"/g,
       ) ?? []
     ).length,
     layout.notes.length,

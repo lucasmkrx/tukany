@@ -4,15 +4,26 @@ import { copy } from '../src/i18n.mjs';
 import { LANGUAGES } from '../src/locales.mjs';
 import {
   coffeeUrl,
-  explorerUrl,
+  aboutMarkup,
+  chartPath,
+  explorerPath,
+  pageUrl,
   pageDetails,
   siteOrigin,
   socialImageUrl,
 } from '../src/site.mjs';
 import { escape } from '../src/board.mjs';
 
-function metadata(lang) {
-  const { title, description, url, jsonLd, social } = pageDetails(lang);
+export function languageLinks(lang, kind) {
+  const links = Object.entries(LANGUAGES).map(([code, { label, tag }]) => {
+    const path = kind ? chartPath(code, kind) : explorerPath(code);
+    return `<a href="${path}" hreflang="${code}" lang="${tag}"${code === lang ? ' aria-current="page"' : ''}>${label}</a>`;
+  });
+  return `<nav class="chart-links" aria-label="${escape(copy[lang].language)}">${links.join('')}</nav>`;
+}
+
+export function metadata(lang, kind) {
+  const { title, description, url, jsonLd, social } = pageDetails(lang, kind);
   const tags = {
     'og:type': 'website',
     'og:site_name': 'Tukany',
@@ -33,15 +44,22 @@ function metadata(lang) {
     '<meta name="robots" content="max-image-preview:large" />',
     `<link rel="canonical" href="${url}" />`,
     ...Object.keys(LANGUAGES).map(
-      (key) => `<link rel="alternate" hreflang="${key}" href="${explorerUrl(key)}" />`,
+      (key) => `<link rel="alternate" hreflang="${key}" href="${pageUrl(key, kind)}" />`,
     ),
-    `<link rel="alternate" hreflang="x-default" href="${explorerUrl('en')}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${pageUrl('en', kind)}" />`,
     `<link rel="describedby" type="text/plain" href="${siteOrigin}/llms.txt" />`,
     ...Object.entries(tags).map(
       ([name, value]) =>
         `<meta ${name.startsWith('og:') ? 'property' : 'name'}="${name}" content="${escape(value)}" />`,
     ),
     `<script type="application/ld+json" id="page-schema">${JSON.stringify(jsonLd).replaceAll('<', '\\u003c')}</script>`,
+    '<link rel="icon" href="./favicon.ico" type="image/x-icon" />',
+    '<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" sizes="any" />',
+    '<link rel="mask-icon" href="./assets/pinned-tab.svg" color="#D85A16" />',
+    '<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" sizes="180x180" />',
+    '<link rel="manifest" href="./site.webmanifest" />',
+    '<script src="./theme.js"></script>',
+    '<link rel="stylesheet" href="./styles.css" />',
   ].join('\n    ');
 }
 
@@ -65,5 +83,6 @@ export function explorerPage(template, lang = 'en') {
       tag.replace(/aria-label="[^"]*"/, `aria-label="${escape(t[key])}"`),
     )
     .replace('<!-- page-metadata -->', metadata(lang))
-    .replace(/\b(href|src|data-flag)="\.\//g, lang === 'en' ? '$&' : '$1="../');
+    .replace('<!-- about-tukany -->', aboutMarkup(lang))
+    .replace('<!-- fallback-languages -->', languageLinks(lang));
 }
