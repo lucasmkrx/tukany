@@ -333,18 +333,20 @@ positions without changing the playable scale or keyboard order.
 | Funk and soul  | Electric | Rhodes electric piano and clean electric guitar | Virtuosity  |
 | Rock and metal | Electric | Amplified electric guitar and optional Rhodes   | MuldjordKit |
 
-After the explorer loads, it starts fetching the instrument library in the
-background at low priority. The opening sounds for the current chart come
-first. The [sample cache](../src/backing-cache.mjs) stores the original WAV
-bytes in IndexedDB across visits, with two background downloads at a time.
-If the browser blocks storage or
-reports that Data Saver is on, the explorer skips the background download.
-Playback can request missing files directly without waiting for the whole
-library.
+The explorer starts preparing the selected chart as soon as its controls
+are ready. It can request up to 24 opening files at once. The rest of the
+library downloads two files at a time at low priority. The
+[sample cache](../src/backing-cache.mjs) stores the original WAV bytes in
+IndexedDB across visits. If the browser blocks storage or reports that
+Data Saver is on, the explorer waits for **Play** to request sounds.
 
-The [band](../src/backing-band.mjs) creates its Web Audio context and begins
-decoding samples on **Play**. The opening bank includes the first two bars
-and a performance for each required pitch and drum articulation. During
+The [band](../src/backing-band.mjs) uses an offline audio context to decode
+the opening sounds silently, including on return visits. A new selection
+redirects this work. **Play** opens the live audio context, reuses prepared
+buffers and finishes any missing sounds. Guitar cabinet impulse responses
+must match the device sample rate, so the band decodes those two files in
+the live context. The opening bank includes the first two bars and a
+performance for each required pitch and drum articulation. During
 playback it decodes the remaining variations. Until an alternate take is
 ready, the band can use a matching pitch already in memory. Decoded buffers
 stay in memory for the page session. A rock or metal chart made entirely of

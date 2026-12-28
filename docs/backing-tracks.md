@@ -135,10 +135,12 @@ saves them for future visits. If your browser blocks storage or reports
 that Data Saver is on, Tukany waits until you press **Play** to request
 the sounds you need.
 
-You can press **Play** right away. The opening bars of your chart get
-priority, so the band can start while other sounds are still downloading.
-The page stays silent until you choose to play. If you clear site data or
-your browser frees up storage, Tukany may need to download sounds again.
+Tukany prepares the opening sounds for your selected style silently. If you
+switch styles, it gives the new selection priority. You can press **Play**
+at any time. On a first visit the band may still need a moment to finish
+loading those sounds. The rest of the library can download as you play.
+If you clear site data or your browser frees up storage, Tukany may need
+to download sounds again.
 
 Listen for the difference between short and sustained bass notes. In Funk,
 switch from Light to Full to hear harder drum hits and piano accents. Rock and

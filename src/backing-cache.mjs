@@ -99,9 +99,12 @@ export function createSampleStore(source) {
     if (store) await access(store, 'delete', address(id).href).catch(() => {});
   }
 
-  async function fill(ids) {
+  async function fill(ids, prepare) {
     const store = await cache();
     if (!store || !writable) return;
+    // Prepare the selected chart inside the same cross-tab lock, even when
+    // every file is already stored. Only the raw bytes persist across visits.
+    await prepare();
     const missing = new Map([...ids].map((id) => [address(id).href, id]));
     for (const key of await access(store, 'getAllKeys')) {
       if (!missing.delete(key)) await access(store, 'delete', key);
@@ -126,10 +129,10 @@ export function createSampleStore(source) {
     await Promise.all([worker(), worker()]);
   }
 
-  async function preload(ids) {
+  async function preload(ids, prepare) {
     // A second tab can check what remains when the first tab finishes or closes.
-    if (navigator.locks) await navigator.locks.request(name, () => fill(ids));
-    else await fill(ids);
+    if (navigator.locks) await navigator.locks.request(name, () => fill(ids, prepare));
+    else await fill(ids, prepare);
   }
   return { bytes, discard, preload };
 }

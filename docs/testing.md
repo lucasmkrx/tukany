@@ -196,10 +196,11 @@ Serve a fresh build with `node scripts/serve.mjs` and check the following:
   formula. Check that the progression follows the selection and the player
   works in a translated edition. Verify that the sound files come from Tukany.
 - In a fresh browser profile, open the explorer and watch the network panel.
-  WAV requests should begin after the page loads. Check that the page stays
-  silent and that the fretboard responds while the sounds download. Press
-  **Play** before the download finishes and check that the opening bars get
-  priority. Switch styles and verify that the band keeps playing.
+  WAV requests should begin as soon as the explorer initializes. Check that
+  the page stays silent and the fretboard responds. Switch from Blues to
+  Rock before pressing **Play** and check that the electric guitar samples
+  get priority. Start playback while the rest of the library downloads.
+  Switch styles again and verify that the band keeps playing.
 - Let the library finish downloading. With browser storage enabled, reload
   the page and switch styles. Check that cached sounds play without another
   network transfer. Clear site data and repeat with Data Saver enabled in a

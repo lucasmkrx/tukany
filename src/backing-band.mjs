@@ -19,8 +19,7 @@ import {
   pitchedSamplesFor,
 } from './backing-sampler.mjs';
 
-const guitars = [
-  ...guitarSamples,
+const cabinets = [
   'guitar/rock-left',
   'guitar/rock-right',
   'guitar/metal-left',
@@ -29,7 +28,8 @@ const guitars = [
 export const samples = [
   ...drumSamples,
   ...pitchedSamples,
-  ...guitars,
+  ...guitarSamples,
+  ...cabinets,
   ...acousticSamples,
   ...grandSamples,
   ...archtopSamples,
@@ -112,28 +112,54 @@ export function openingSamples(ids, settings) {
 
 const recordings = createSampleStore(import.meta.url);
 
-export function preloadSounds(settings) {
+export function preloadSounds(settings, prepare) {
   const chart = chartSamples(settings.bars, settings.groove);
-  return recordings.preload([...openingSamples(chart, settings), ...chart, ...samples]);
+  return recordings.preload(
+    [...openingSamples(chart, settings), ...chart, ...samples],
+    prepare,
+  );
 }
 
-export async function loadBank(ctx, ids = samples, bank = new Map(), loads = new Map()) {
+// The opening set contains many short, independent recordings. Let the
+// browser multiplex these while keeping the rest of the library at two.
+export async function loadOpening(ctx, settings, bank, loads, preparing) {
+  const chart = chartSamples(settings.bars, settings.groove);
+  await loadBank(ctx, openingSamples(chart, settings), bank, loads, {
+    workers: 24,
+    preparing,
+  });
+  return chart;
+}
+
+export async function loadBank(
+  ctx,
+  ids = samples,
+  bank = new Map(),
+  loads = new Map(),
+  { workers = 6, preparing } = {},
+) {
   const pending = [...new Set(ids)].filter((id) => !bank.has(id));
   async function decode(id) {
     const data = await recordings.bytes(id);
     try {
       bank.set(id, await ctx.decodeAudioData(data));
     } catch (error) {
-      await recordings.discard(id);
+      if (!preparing) await recordings.discard(id);
       throw error;
     }
   }
   // Stop/play, key changes and retries may overlap. Share pending decodes
   // by recording so a style change doesn't have to wait for an unused sound.
   async function load() {
-    while (pending.length) {
+    while (pending.length && (!preparing || preparing())) {
       const id = pending.pop();
       if (bank.has(id)) continue;
+      // ConvolverNode needs the device's exact rate. Cache these two tiny
+      // impulse responses now and decode them in the live context on Play.
+      if (preparing && cabinets.includes(id)) {
+        await recordings.bytes(id);
+        continue;
+      }
       if (!loads.has(id))
         loads.set(
           id,
@@ -142,7 +168,7 @@ export async function loadBank(ctx, ids = samples, bank = new Map(), loads = new
       await loads.get(id);
     }
   }
-  await Promise.all(Array.from({ length: 6 }, load));
+  await Promise.all(Array.from({ length: Math.min(workers, pending.length) }, load));
   return bank;
 }
 

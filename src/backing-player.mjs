@@ -80,7 +80,8 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
   const tempo = () => preset().tempos[preset().variant];
   const bank = new Map(),
     loads = new Map();
-  let context, instruments, band, transport, menuKey;
+  let context, decoder, instruments, band, transport, menuKey;
+  let preparation = 0;
   let score,
     charts,
     harmony,
@@ -250,6 +251,49 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
       pass,
     };
   }
+  async function loadInstruments() {
+    if (instruments) return;
+    const [audio, { startBacking }] = await Promise.all([
+      import('./backing-band.mjs'),
+      import('./backing-transport.mjs'),
+    ]);
+    instruments = { ...audio, startBacking };
+  }
+
+  // Changing the chart stops the old queue. Already-started decodes are
+  // shared with the next selection and with a Play click at any point.
+  async function prepareOpening() {
+    if (!decoder || pending || transport || navigator.onLine === false) return;
+    const token = ++preparation;
+    try {
+      await instruments.loadOpening(
+        decoder,
+        settings(),
+        bank,
+        loads,
+        () => token === preparation,
+      );
+    } catch {
+      // Play can retry missing files with the live decoder.
+    }
+  }
+  async function preload() {
+    if (navigator.connection?.saveData || navigator.onLine === false) return;
+    try {
+      await loadInstruments();
+      await instruments.preloadSounds(settings(), () => {
+        try {
+          decoder ??= new OfflineAudioContext(2, 1, 48000);
+        } catch {
+          // The browser can still save the WAVs without an offline decoder.
+          return;
+        }
+        return prepareOpening();
+      });
+    } catch {
+      // Storage and background loading are optional for playback.
+    }
+  }
   function start() {
     const { createBand, levels, startBacking } = instruments;
     transport?.stop();
@@ -272,6 +316,7 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
     highlight();
   }
   async function playTrack() {
+    ++preparation;
     const token = ++request;
     queued = null;
     transport?.stop();
@@ -281,22 +326,12 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
     renderPlay();
     highlight();
     try {
-      // Only the original click unlocks Web Audio. Decode the current chart
-      // independently of how far the background download has progressed.
+      // Only the original click opens the device. The offline decoder has
+      // no output and shares its prepared buffers with the live player.
       context ??= new AudioContext({ latencyHint: 'interactive' });
-      await context.resume();
+      await Promise.all([context.resume(), loadInstruments()]);
       if (token !== request) return;
-      if (!instruments) {
-        const [audio, { startBacking }] = await Promise.all([
-          import('./backing-band.mjs'),
-          import('./backing-transport.mjs'),
-        ]);
-        instruments = { ...audio, startBacking };
-      }
-      if (token !== request) return;
-      const ids = instruments.chartSamples(score.bars, style.value);
-      const opening = instruments.openingSamples(ids, settings());
-      await instruments.loadBank(context, opening, bank, loads);
+      const ids = await instruments.loadOpening(context, settings(), bank, loads);
       if (token !== request) return;
       start();
       // Alternate performances are optional on a bad connection. A later
@@ -317,7 +352,7 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
       } catch (error) {
         failure(error);
       }
-    }
+    } else prepareOpening();
   }
   function render(fromPlayback = false) {
     const state = selection(getState()),
@@ -366,6 +401,7 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
       current = 0;
       renderBars();
       if (!fromPlayback && (transport || pending)) playTrack();
+      else if (!fromPlayback) prepareOpening();
     } else {
       // The fretboard can be rebuilt without changing the sounding chord.
       band?.volume('bass', state.instrument === 'bass' ? 0 : instruments.levels.bass);
@@ -397,14 +433,17 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
     if (take === scheduled) return;
     try {
       // Keep the current chart and root visible until the new downbeat.
-      const ids = instruments.chartSamples(next.bars, style.value);
-      const opening = instruments.openingSamples(ids, {
-        ...settings(),
-        ...next,
-        pass: 0,
-        start: 0,
-      });
-      await instruments.loadBank(context, opening, bank, loads);
+      const ids = await instruments.loadOpening(
+        context,
+        {
+          ...settings(),
+          ...next,
+          pass: 0,
+          start: 0,
+        },
+        bank,
+        loads,
+      );
       if (queued !== next) return;
       transport.queueTake(next);
       instruments
@@ -427,10 +466,12 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
     preset().variant = Number(target.value);
     setTempo(tempo());
     transport?.setGroove(preset().variant, preset().intensity);
+    prepareOpening();
   });
   el('intensity').addEventListener('change', ({ target }) => {
     preset().intensity = Number(target.value);
     transport?.setGroove(preset().variant, preset().intensity);
+    prepareOpening();
   });
   bpm.addEventListener('change', () => setTempo(bpm.valueAsNumber));
   bpm.addEventListener('keydown', (e) => {
@@ -446,19 +487,8 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
     syncVolume();
   });
   window.addEventListener('pagehide', stop);
-  window.addEventListener(
-    'load',
-    async () => {
-      if (navigator.connection?.saveData || navigator.onLine === false) return;
-      try {
-        const { preloadSounds } = await import('./backing-band.mjs');
-        await preloadSounds(settings());
-      } catch {
-        // Optional warming must never prevent playback or show a loading error.
-      }
-    },
-    { once: true },
-  );
+  window.addEventListener('online', preload);
+  preload();
   syncVolume();
   return () => render();
 }
