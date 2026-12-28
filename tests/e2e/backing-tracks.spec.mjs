@@ -34,6 +34,14 @@ async function expectFretRing(note, active = true) {
   }
 }
 
+async function expectNoStaffChord(page) {
+  await expect(
+    page.locator(
+      '#instrument-staff .current-note, #instrument-staff .borrowed-root, #staff-chord, .staff-root-cue',
+    ),
+  ).toHaveCount(0);
+}
+
 test('desktop keeps the settings left of the chord grid at each chart length', async ({
   page,
 }) => {
@@ -119,9 +127,10 @@ test('Data Saver waits for Play and loads only the selected chart’s sounds fro
   );
   await expect(roots.first()).toBeVisible();
   await expect(page.locator('#backing-pitch')).toHaveText('D');
-  await expect(
-    page.locator('#staff-notation [data-staff-midi="38"].current-note .staff-note-ring'),
-  ).toHaveCSS('stroke', black);
+  const d = page.locator('#staff-notation [data-staff-midi="38"]');
+  await expect(d).toHaveAccessibleName('D3');
+  await expect(d.locator('.staff-note-ring')).toHaveCSS('stroke', 'none');
+  await expectNoStaffChord(page);
   await expect(play).toHaveAccessibleName('Stop backing track');
   await play.press('Space');
   await expect(play).toHaveAccessibleName('Play backing track');
@@ -463,6 +472,31 @@ test('a failed on-demand sample download offers a retry in place', async ({ page
 
 test.describe('touch practice', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 740 } });
+  test('playing and seeking do not scroll the staff to an offscreen chord root', async ({
+    page,
+  }) => {
+    await page.goto('/?key=C#fretboard');
+    const score = page.locator('#staff-notation');
+    const play = page.locator('#backing-play');
+    const root = page.locator('#backing-pitch');
+    const position = () => score.evaluate((element) => element.scrollLeft);
+    const c = score.locator('[data-staff-midi="48"]');
+    await expect(c).toHaveAccessibleName('C4');
+    const bounds = await score.boundingBox();
+    expect((await c.boundingBox()).x).toBeGreaterThan(bounds.x + bounds.width);
+    const before = await position();
+    await play.tap();
+    await expect(root).toHaveText('C');
+    await expectNoStaffChord(page);
+    expect(await position()).toBe(before);
+    await page.locator('#backing-bars button').nth(1).tap();
+    await expect(root).toHaveText('F');
+    await expectNoStaffChord(page);
+    expect(await position()).toBe(before);
+    await play.tap();
+    expect(await position()).toBe(before);
+  });
+
   test('the outside label fits beside a flat and the track itself accepts taps', async ({
     page,
   }) => {
@@ -610,7 +644,7 @@ test('dragging previews each switch position and commits only on release', async
   ).toBeChecked();
 });
 
-test('the fretboard and staff follow only the chord root across octaves and pattern boundaries', async ({
+test('chord roots cross fretboard pattern boundaries while the staff stays unchanged', async ({
   page,
 }) => {
   await page.goto(
@@ -629,14 +663,24 @@ test('the fretboard and staff follow only the chord root across octaves and patt
   const notes = page.locator('#board button.note');
   const original = await noteAppearance(notes);
   const staff = page.locator('#staff-notation [data-staff-midi]');
+  // Bar 5 moves to D. The D in the shape and the muted D two octaves
+  // higher should both keep their original notation and appearance.
+  await expect(page.locator('[data-staff-midi="50"].is-in-pattern')).toHaveAccessibleName(
+    'D4',
+  );
+  await expect(page.locator('[data-staff-midi="74"].is-muted')).toHaveAccessibleName(
+    'D6',
+  );
   const staffState = () =>
     staff.evaluateAll((nodes) =>
       nodes.map((note) => ({
         midi: Number(note.dataset.staffMidi),
+        name: note.getAttribute('aria-label'),
         fill: getComputedStyle(note.querySelector('.staff-notehead')).fill,
+        muted: note.classList.contains('is-muted'),
+        opacity: getComputedStyle(note).opacity,
         selected: note.classList.contains('is-selected'),
         pressed: note.getAttribute('aria-pressed'),
-        current: note.classList.contains('current-note'),
         ring: getComputedStyle(note.querySelector('.staff-note-ring')).stroke,
       })),
     );
@@ -664,13 +708,8 @@ test('the fretboard and staff follow only the chord root across octaves and patt
     );
     expect(correct).toBe(true);
     expect(await noteAppearance(notes)).toEqual(original);
-    const expected = originalStaff.map((note) => {
-      const isRoot = note.midi % 12 === pitch;
-      return { ...note, current: isRoot, ring: isRoot ? black : 'none' };
-    });
-    if (pitch !== null)
-      expect(expected.filter((n) => n.current).length).toBeGreaterThan(1);
-    expect(await staffState()).toEqual(expected);
+    await expectNoStaffChord(page);
+    expect(await staffState()).toEqual(originalStaff);
   }
   await checkPositions(9);
   // The bass walks away from A during this bar. The root stays on A.
@@ -690,15 +729,17 @@ test('the fretboard and staff follow only the chord root across octaves and patt
   await expect(root).toBeHidden();
 });
 
-test('the chord root and a clicked note have black rings that clear independently', async ({
+test('the board marks the chord root while the staff rings only the plucked pitch', async ({
   page,
 }) => {
   await page.goto('/?key=G&scale=minor-pentatonic#fretboard');
   const play = page.locator('#backing-play');
   const g = page.locator('#board [data-midi="55"]').first();
   const bb = page.locator('#board [data-midi="58"]').first();
-  const staffG = page.locator('[data-staff-midi="55"] .staff-note-ring');
-  const staffBb = page.locator('[data-staff-midi="58"] .staff-note-ring');
+  const staffG = page.locator('[data-staff-midi="55"]');
+  const staffBb = page.locator('[data-staff-midi="58"]');
+  await expect(staffG).toHaveAccessibleName('G4');
+  await expect(staffBb).toHaveAccessibleName('B♭4');
   const color = await g.evaluate((n) => getComputedStyle(n).backgroundColor);
   await play.click();
   await expect(g).toHaveClass(/current-note/);
@@ -706,16 +747,19 @@ test('the chord root and a clicked note have black rings that clear independentl
   await expect(bb).toHaveClass(/sounding/);
   await expect(bb).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expectFretRing(bb);
-  await expect(staffBb).toHaveCSS('stroke', black);
+  await expect(staffBb).toHaveClass(/sounding/);
+  await expect(staffBb.locator('.staff-note-ring')).toHaveCSS('stroke', black);
   await expect(g).toHaveCSS('background-color', color);
   await expectFretRing(g);
-  await expect(staffG).toHaveCSS('stroke', black);
+  await expect(staffG.locator('.staff-note-ring')).toHaveCSS('stroke', 'none');
+  await expectNoStaffChord(page);
   await play.click();
   await expectFretRing(g, false);
-  await expect(staffG).toHaveCSS('stroke', 'none');
+  await expect(staffG.locator('.staff-note-ring')).toHaveCSS('stroke', 'none');
   await expect(bb).not.toHaveClass(/sounding/, { timeout: 7000 });
   await expectFretRing(bb, false);
-  await expect(staffBb).toHaveCSS('stroke', 'none');
+  await expect(staffBb.locator('.staff-note-ring')).toHaveCSS('stroke', 'none');
+  await expect(staffBb).toHaveClass(/is-selected/);
 });
 
 test('a root missing from the scale appears only for its chord and never adds playable notes', async ({
@@ -735,9 +779,9 @@ test('a root missing from the scale appears only for its chord and never adds pl
   const play = page.locator('#backing-play');
   const all = page.locator('#allNotes');
   const borrowed = page.locator('#board .borrowed-root');
-  const cue = page.locator('#staff-notation .borrowed-root');
   const written = page.locator('#staff-notation [data-staff-midi]');
   const originalCount = await written.count();
+  const firstNote = await written.first().boundingBox();
   const buttons = page.locator('#board button.note');
   const count = await buttons.count();
   await expect(all).not.toBeChecked();
@@ -745,18 +789,12 @@ test('a root missing from the scale appears only for its chord and never adds pl
   await bars.nth(1).click();
   await play.click();
   await expect(borrowed.first()).toBeVisible();
-  const staffInk = await cue.evaluate((el) => getComputedStyle(el).color);
-  await expect(cue.locator('.staff-note-ring')).toHaveCSS('stroke', staffInk);
-  await expect(cue.locator('.staff-note-ring')).not.toHaveCSS('stroke-dasharray', 'none');
+  await expectNoStaffChord(page);
   const label = page.locator('#backing-root-label');
   await expect(label).toHaveText('Outside the scale');
   await expect(page.locator('#backing-pitch')).toHaveCSS('outline-style', 'dashed');
-  await expect(cue).toHaveCSS('pointer-events', 'none');
   await expect(written).toHaveCount(originalCount);
-  const column = await page.locator('.staff-clef-column').boundingBox();
-  const head = await cue.locator('.staff-notehead').boundingBox();
-  expect(head.x + head.width).toBeLessThan(column.x + column.width);
-  const firstNote = await written.first().boundingBox();
+  expect((await written.first().boundingBox()).x).toBeCloseTo(firstNote.x);
   await expect(page.locator('#backing-pitch')).toHaveText('F');
   await expect(buttons).toHaveCount(count);
   await expect(page.locator('#board button.current-note')).toHaveCount(0);
@@ -795,7 +833,7 @@ test('a root missing from the scale appears only for its chord and never adds pl
   await expect(firstF).toHaveCSS('opacity', '1');
   await bars.first().click();
   await expect(frets).toHaveCount(0);
-  await expect(cue).toHaveCount(0);
+  await expectNoStaffChord(page);
   expect((await written.first().boundingBox()).x).toBeCloseTo(firstNote.x);
   await expect(label).toHaveText('Chord root');
   await expect(firstF).toHaveCSS('opacity', '0.38');
@@ -811,12 +849,12 @@ test('a root missing from the scale appears only for its chord and never adds pl
   await expect(borrowed).toHaveCount(locations.length);
   await play.click();
   await expect(page.locator('#board .current-note')).toHaveCount(0);
-  await expect(page.locator('#staff-notation .current-note')).toHaveCount(0);
+  await expectNoStaffChord(page);
   await expect(borrowed).toHaveCount(0);
   await expect(all).not.toBeChecked();
 });
 
-test('a left-handed pattern shows an outside root in degrees and on an inspected staff note', async ({
+test('a left-handed pattern shows an outside root in degrees without changing the inspected staff note', async ({
   page,
 }) => {
   await page.goto(
@@ -830,22 +868,23 @@ test('a left-handed pattern shows an outside root in degrees and on an inspected
   await d.click();
   const staff = page.locator('[data-staff-midi="62"].is-outside');
   await expect(staff).toHaveCount(1);
+  await expect(staff).toHaveAccessibleName('D5');
+  await expect(staff).toHaveClass(/is-selected/);
   await bars.nth(1).click();
   await play.click();
   await expect(d).toHaveText('D');
   await expect(d).toHaveCSS('opacity', '1');
-  await expect(staff).toHaveClass(/current-note/);
-  await expect(staff.locator('.staff-note-ring')).not.toHaveCSS(
-    'stroke-dasharray',
-    'none',
-  );
-  await expect(page.locator('.staff-root-cue .borrowed-root')).toHaveCount(0);
+  await expectNoStaffChord(page);
+  await expect(staff).toHaveClass(/is-selected/);
+  await expect(staff.locator('.staff-note-ring')).toHaveCSS('stroke-dasharray', 'none');
   await bars.first().click();
   await expect(d).toHaveText('');
   await expect(staff.locator('.staff-note-ring')).toHaveCSS('stroke-dasharray', 'none');
   await play.click();
   await expect(d).not.toHaveClass(/sounding/);
   expect(await noteAppearance(d)).toEqual(normal);
+  await expect(staff).toHaveClass(/is-selected/);
+  await expect(staff.locator('.staff-note-ring')).toHaveCSS('stroke', 'none');
 });
 
 test('the latest queued progression wins when the next downbeat is heard', async ({

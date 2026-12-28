@@ -109,10 +109,9 @@ violet and magenta. Accidentals use a neutral fill. The dark theme uses
 lighter colors with dark lettering. Printable references use the light
 theme’s pitch colors. Changing themes preserves position, selection and audio.
 
-During playback, the chord root gets a solid ring when it belongs to the
-scale. A root outside the scale keeps its pitch color and gets a rounded
-square with a dashed outline. The staff uses a dashed oval around the
-notehead, and the player spells out **Outside the scale**.
+During playback, the fretboard marks the chord root with a solid ring when
+it belongs to the scale. A root outside the scale keeps its color and gets a rounded
+square with a dashed outline. The player spells out **Outside the scale**.
 
 Motion is brief feedback for selection, button activation, and sounding notes.
 It does not stretch or move the neck. Reduced-motion preferences disable those
@@ -121,16 +120,18 @@ animations and transitions while retaining the same visible states.
 ### Reading the staff
 
 A player can find the same C on string 6 at fret 8 or string 5 at fret 3.
-**Overview** lets them compare those positions. **Exercise** fixes the
-string and fret for each note so they can follow the printed passage.
+Selecting either fret updates the position below the staff.
 The underlined selection and its written pitch, sounding pitch and location
-stay together after the sound fades. Players can hide labels and TAB
-independently as they learn the passage.
+stay together after the sound fades. **Notes** and **Degrees** change the
+labels on the fretboard and staff together.
 
-The clef stays visible while the notes scroll. When the key signature or
-chord cue would crowd the notes, a text summary above the music keeps that
-information visible. Paging buttons give players a way to reach the rest of
-the notes without dragging.
+Selecting a pattern colors its pitches and fades the others. The full range
+and note order stay the same, so a player can compare two patterns at the
+same octave. The staff stays in place as the band changes chords.
+
+The clef stays visible while the notes scroll. A long key signature can
+collapse into a button above the music. Paging buttons let players reach
+the rest of the notes without dragging.
 
 ### Choosing a download
 

@@ -106,7 +106,8 @@ and staff. The backing band also uses [recorded instrument samples](../THIRD-PAR
   separate fill density and dynamics from tempo. Tukany combines these
   performance choices into its intensity and section changes.
 - [W3C guidance on the use of color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)
-  informs the matching note name that accompanies the fretboard and staff rings.
+  informs the choice to name the chord root in the player alongside the
+  fretboard rings.
   The chord root changes with the audible bar on the audio output clock.
 
 ## Written note spelling
@@ -124,18 +125,21 @@ notes one octave above sounding pitch. For example, a fret that sounds C3
 appears as C4. The clefs are Bravura outlines, positioned
 using the [SMuFL scoring metrics](https://smufl.formats.music/latest/specification/scoring-metrics-glyph-registration.html).
 
-**Overview** shows each sounding pitch used by the available patterns once,
-in ascending order. Selecting a pattern narrows the staff to its pitches.
-With no patterns, the staff shows one playable octave where possible.
+The interactive staff shows each sounding pitch used by the available
+patterns once, in ascending order. Selecting a pattern colors its pitches
+and fades the others. The same note in another octave gets its own
+highlight only if that pitch also occurs in the pattern. With no patterns,
+the staff shows one playable octave where possible.
 Inspecting a fret outside that set temporarily includes its exact pitch.
 The caption keeps the original range and note count.
 
-**Exercise** follows the positions in the one-page practice chart. In the
+The one-page practice chart gives a starting string and fret. In the
 [left-handed C major chart](assets/pdf-reference.png), string 6 at fret 8
-sounds C3. The exercise starts on written C4. Tablature (TAB) reads left to
-right for either hand. The top line represents string 1. Each number gives
-the fret to play, with 0 for an open string. Two strings can produce the same
-pitch, so the exercise keeps a separate notehead for each position.
+sounds C3. The exercise starts on written C4. Where no pattern fits, the PDF
+includes tablature (TAB). It reads left to right for either hand. The top line
+represents string 1. Each number gives the fret to play, with 0 for an open
+string. Two strings can produce the same pitch, so the printed exercise keeps
+a separate notehead for each position.
 
 The key signature uses the lines and spaces for the active clef. A signature
 alters a letter in every octave. An inline accidental changes that letter at

@@ -21,20 +21,18 @@ The band returns to the first bar after the last one.
 
 - Choose a starting bar before pressing **Play**, or select a bar during playback
   to jump there. **Stop** returns to the first bar.
-- A black ring marks the chord root on the fretboard. On the staff,
-  a thin oval follows the notehead and matches the color of the stems.
-  The **Chord root** label names it. The ring stays put while the bass
-  moves through other notes.
+- A ring marks the chord root on the fretboard. The **Chord root** label
+  in the player names it. The ring stays put while the bass moves through
+  other notes.
 - Try [A major pentatonic](https://tukany.com/?key=A&scale=major-pentatonic#backing-tracks)
   with **Blues** and **Quick change**. In bar
   two, D7 takes you to D, a note outside this scale. Look for the dashed
-  outline around D on the neck and **Outside the scale · D** above the
-  staff. When space permits, a dashed oval also marks D beside the key
-  signature. The markers clear when A7 returns.
+  outline around D on the neck and **Outside the scale** beside D in
+  the player. The markers clear when A7 returns.
 - Hover over a chord symbol to see its notes. Play a note on the staff
   while the band holds a chord. The underline marks your selection after
-  the note fades. The chord root stays lit until the chord changes or you
-  stop. Scroll or select a note to keep your place as the band plays.
+  the note fades. As the chords change, the staff keeps your selection
+  and reading position.
 
 ## Compare two scales on the same root
 
@@ -66,7 +64,7 @@ If the openings repeat, it shows the last four roots. Hover over any position
 to see the full chord sequence. Single-chord exercises hide the switch.
 
 While playing, the band finishes the current bar once the sounds are ready.
-The chart, fretboard and staff update together on beat one. You can
+The chart and fretboard update together on beat one. You can
 change your choice while you wait.
 
 ## Follow the song

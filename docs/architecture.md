@@ -46,7 +46,7 @@ the selected root. Display labels can change without changing the sounding pitch
 | [pattern-ranges.mjs](../src/pattern-ranges.mjs)   | Align brackets to frets and let separated brackets share a row                                   |
 | [pattern-summary.mjs](../src/pattern-summary.mjs) | Describe the active pattern and identify its lowest note                                         |
 | [patterns.mjs](../src/patterns.mjs)               | Build complete string/fret fingering sets for supported setups                                   |
-| [staff.mjs](../src/staff.mjs)                     | Lay out written notes for screen and print and draw the interactive staff and TAB                |
+| [staff.mjs](../src/staff.mjs)                     | Lay out written notes for screen and print and draw the interactive staff                        |
 | [staff-key.mjs](../src/staff-key.mjs)             | Choose key signatures and spellings for standard notation                                        |
 | [intervals.mjs](../src/intervals.mjs)             | Name written intervals in all supported languages                                                |
 | [workspace.mjs](../src/workspace.mjs)             | Restore preferences, recall instrument setups, resolve URL precedence, and estimate PDF pages    |
@@ -262,24 +262,22 @@ Assistive-technology compatibility still needs broader validation.
 
 ### Interactive staff
 
-**Overview** groups playable positions by sounding MIDI pitch. It shows the
-selected pattern, the union of all patterns or, when none fits, a playable
-octave where possible. Inspecting a fret can temporarily add a pitch. The
-[staff controller](../src/staff-controller.mjs) remembers the chosen string
-and fret for each pitch and prefers a position in the selected pattern when
-choosing among alternatives.
+The staff collects every position in the available patterns, groups them
+by sounding MIDI pitch and sorts the pitches from low to high. With no
+patterns it shows a playable octave where possible. Inspecting a fret can
+temporarily add a pitch.
 
-**Exercise** uses the [practice chart passage](../src/practice-exercise.mjs).
-Each step carries its own string and fret, so identical pitches on different
-strings remain separate keyboard targets and TAB columns. A fret outside
-the exercise can be inspected without changing the passage.
+The active pattern supplies a set of MIDI pitches to highlight. Notes in
+that set take their fretboard colors. The others fade, keeping the range,
+sequence and keyboard order intact. Matching the exact MIDI pitch keeps
+different octaves of the same note separate. The fretboard’s **Notes** or
+**Degrees** setting also controls the staff labels.
 
-Each view keeps its own selection and scroll position. Switching views
-preserves the practice URL, backing playback and PDF options. A single tab
-stop enters the score. The [viewport](../src/staff-viewport.mjs) measures
-each note column against the pinned clef. Paging keeps one note in common
-when possible. After a player selects a note or pans the staff, chord
-changes leave the reading position under the player's control.
+The [staff controller](../src/staff-controller.mjs) remembers the chosen
+string and fret for each pitch and prefers a position in the active pattern
+when choosing among alternatives. A single tab stop enters the score. The
+[viewport](../src/staff-viewport.mjs) measures each note column against the
+pinned clef. Paging keeps one note in common when possible.
 
 ### Individual note playback
 
@@ -362,14 +360,13 @@ prepares the opening sounds while the current chart continues. A later
 selection cancels an earlier one until its first beat is scheduled. The
 [transport](../src/backing-transport.mjs) switches on a downbeat, keeping
 the same audio clock and effects. The displayed chart and chord root follow
-the audible beat. The fretboard and staff match each octave by pitch class.
+the audible beat. The fretboard matches each octave by pitch class.
 The chart checks the root against the selected scale before drawing any
 highlights. A root outside that scale gets a dashed outline, even when
 **Show other notes** is on. A note missing only from the current fingering
-keeps a solid outline. [Temporary fret markers](../src/board.mjs) and the
-[staff cue](../src/staff-controller.mjs) identify missing roots without
-changing the playable scale or keyboard order. The staff names the root
-above the music and adds a cue beside the signature when space permits.
+keeps a solid outline. [Temporary fret markers](../src/board.mjs) identify
+missing roots without changing the playable scale or keyboard order.
+Backing playback leaves the interactive staff unchanged.
 
 | Style          | Bass     | Chord instruments                               | Drum kit    |
 | -------------- | -------- | ----------------------------------------------- | ----------- |
@@ -455,10 +452,11 @@ Single-root books preserve the root spelling across charts. Each book clears
 pattern focus and hides pitches outside the scale. Each chart links to its
 own playable setup using the same encoder as the explorer.
 
-The printed staff starts at the root in the selected pattern or the first
-available pattern. A starting cue gives the string and fret. If no supported
-pattern fits, the planner looks for an octave on one string, falling back
-to the first root on each string. TAB numbers line up with the written
+The [printed passage](../src/practice-exercise.mjs) starts at the root in
+the selected pattern or the first available pattern. A starting cue gives
+the string and fret. If no supported pattern fits, the planner looks for an
+octave on one string, falling back to the first root on each string.
+TAB numbers line up with the written
 notes in playing order for either hand. For these exercises the staff keeps
 repeated pitches so each tab position has a matching note.
 

@@ -1,10 +1,10 @@
 # Tukany staff revision plan
 
-> The baseline below describes revision `b22af9a`. The revised explorer
-> includes [Overview and Exercise](../README.md#read-and-hear-the-notes),
-> [optional TAB](assets/staff-exercise.png) and a [compact phone layout](assets/staff-mobile.png).
-> See the [release checks](testing.md#staff-and-tab) for the implemented controls.
-> The player study remains a proposal.
+> Historical proposal based on revision `b22af9a`. The current explorer uses
+> [one staff](../README.md#read-and-hear-the-notes) with
+> [pattern highlights](assets/staff-pattern.png) and the fretboard’s label
+> setting. Chord cues stay on the neck and player. Exercises and TAB remain
+> in the PDFs. See the [current checks](testing.md#interactive-staff).
 
 **Recommendation** — Keep the current pitch overview as the default. First make
 it easy to find a note, see where to play it and keep it in view on a phone.

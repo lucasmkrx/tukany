@@ -8,7 +8,6 @@ export function staffViewport(staff, earlier, later, visible) {
   let format;
   let first = 0,
     last = 0;
-  let manual = false;
   let frame;
 
   function measurements() {
@@ -38,39 +37,44 @@ export function staffViewport(staff, earlier, later, visible) {
     if (visible.textContent !== label) visible.textContent = label;
   }
 
-  function reveal(targets, align) {
-    if (!targets.length || staff.scrollWidth <= staff.clientWidth) return;
+  function reveal(target, align) {
+    if (staff.scrollWidth <= staff.clientWidth) return;
     const { left, right } = measurements();
-    let offset = Infinity;
-    for (const target of targets) {
-      const rect = target.getBoundingClientRect();
-      const start = rect.left - left - 2;
-      const end = rect.right - right + 2;
-      const move =
-        align === 'start'
-          ? start
-          : align === 'end'
-            ? end
-            : Math.min(0, start) || Math.max(0, end);
-      if (Math.abs(move) < Math.abs(offset)) offset = move;
-    }
+    const rect = target.getBoundingClientRect();
+    const start = rect.left - left - 2;
+    const end = rect.right - right + 2;
+    const offset =
+      align === 'start'
+        ? start
+        : align === 'end'
+          ? end
+          : Math.min(0, start) || Math.max(0, end);
     if (offset) staff.scrollLeft += offset;
   }
 
   function pan(forward) {
-    manual = true;
     refresh();
     if (pages.hidden) return;
     const before = staff.scrollLeft;
     // Keep one complete note in common with the preceding viewport.
     const anchor = base[forward ? last : first];
-    if (anchor) reveal([anchor], forward ? 'start' : 'end');
+    if (anchor) reveal(anchor, forward ? 'start' : 'end');
     if (Math.abs(staff.scrollLeft - before) < 1) {
       // At high zoom there may be only one whole note to anchor to.
       const next = base[forward ? last + 1 : first - 1];
-      if (next) reveal([next], forward ? 'start' : 'end');
+      if (next) reveal(next, forward ? 'start' : 'end');
       else staff.scrollLeft = forward ? staff.scrollWidth : 0;
     }
+    refresh();
+  }
+
+  // Keep the player's place unless every highlighted note is off screen.
+  function revealPattern() {
+    if (pages.hidden) return;
+    const active = (note) => note.classList.contains('is-in-pattern');
+    if (base.slice(first, last + 1).some(active)) return;
+    const start = base.find(active);
+    if (start) reveal(start, 'start');
     refresh();
   }
 
@@ -83,16 +87,6 @@ export function staffViewport(staff, earlier, later, visible) {
       refresh();
     });
   });
-  staff.addEventListener(
-    'wheel',
-    (event) => {
-      if (event.deltaX || event.shiftKey) manual = true;
-    },
-    { passive: true },
-  );
-  staff.addEventListener('pointerdown', () => {
-    manual = true;
-  });
 
   return {
     update(elements, template) {
@@ -101,12 +95,7 @@ export function staffViewport(staff, earlier, later, visible) {
       refresh();
     },
     reveal,
+    revealPattern,
     refresh,
-    set manual(value) {
-      manual = value;
-    },
-    get manual() {
-      return manual;
-    },
   };
 }

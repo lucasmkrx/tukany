@@ -52,11 +52,11 @@ node --test tests/guide-layout.test.mjs tests/workspace.test.mjs tests/pdf.test.
 npm run test:browser -- tests/e2e/workspace.spec.mjs --grep "PDF downloads"
 ```
 
-For staff notation, position selection and exercise playback, run
+For staff notation, pattern highlights and position selection, run
 
 ```sh
 node --test tests/staff.test.mjs tests/staff-key.test.mjs tests/practice-exercise.test.mjs
-npm run test:browser -- tests/e2e/staff.spec.mjs tests/e2e/staff-exercise.spec.mjs
+npm run test:browser -- tests/e2e/staff.spec.mjs tests/e2e/staff-patterns.spec.mjs
 ```
 
 The [practice fixture](../tests/e2e/practice-test.mjs) sets the browser’s
@@ -83,8 +83,8 @@ browser profile and inspect the network panel.
 | Pattern range markers         | Shared bracket rows, overlap handling, mirrored fret alignment, localized labels, and bounded hit areas                                               | [pattern-ranges.test.mjs](../tests/pattern-ranges.test.mjs)                                        |
 | Interval names                | Written intervals have localized names in all six languages                                                                                           | [intervals.test.mjs](../tests/intervals.test.mjs)                                                  |
 | Staff notation                | Check written octaves, key signatures, inline accidentals and ledger lines.                                                                           | [Notation](../tests/staff.test.mjs), [Keys](../tests/staff-key.test.mjs)                           |
-| Interactive staff             | Select notes by keyboard and pointer and check pitch synchronization with the fretboard.                                                              | [staff.spec.mjs](../tests/e2e/staff.spec.mjs)                                                      |
-| Practice exercises            | Compare string and fret choices, bass routes, repeated pitches and TAB alignment for both hands.                                                      | [Passages](../tests/practice-exercise.test.mjs), [UI](../tests/e2e/staff-exercise.spec.mjs)        |
+| Interactive staff             | Check keyboard and pointer selection, pitch synchronization and pattern highlighting across the full staff.                                           | [Staff](../tests/e2e/staff.spec.mjs), [Patterns](../tests/e2e/staff-patterns.spec.mjs)             |
+| Printed exercises             | Compare string and fret choices, bass routes and repeated pitches for both hands.                                                                     | [Passages](../tests/practice-exercise.test.mjs)                                                    |
 | Workspace preferences         | Recall instrument setups and custom tunings, check URL precedence and estimate PDF page counts.                                                       | [workspace.test.mjs](../tests/workspace.test.mjs)                                                  |
 | PDF layout                    | Check mirrored fretboards, octave routes, position grids, staff and TAB alignment, artwork, fonts and paper sizes.                                    | [Layout](../tests/guide-layout.test.mjs), [PDFs](../tests/pdf.test.mjs)                            |
 | PDF navigation                | Verify internal destinations, a selected pattern link, all 12 keys for a custom formula and a fixed tonic across family charts.                       | [pdf.test.mjs](../tests/pdf.test.mjs)                                                              |
@@ -166,25 +166,29 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
   motion stops while selection and sounding notes remain visible. Downloaded
   PDFs should retain their light reference palette.
 
-### Staff and TAB
+### Interactive staff
 
 - Open [C major](http://127.0.0.1:4173/?key=C#fretboard). Play string 6,
   fret 8 and select C4 on the staff. Expect **Written C4 · Sounds C3** and
   the same position. Let the note fade, move focus away and check the
-  underline. Choose **Other positions**, then string 5, fret 3. The pitch
-  should stay the same.
-- Switch to **Exercise**. Compare the eight notes from C4 to C5 with the
-  one-page chart, starting on string 6, fret 8. Check that hiding TAB or
-  labels preserves the selected step. Return to **Overview** and verify
-  the previous position and range. Repeat with left-handed orientation.
+  underline. Select string 5, fret 3 on the fretboard and replay C4 on
+  the staff. The new string and fret should stay selected.
+- On standard 21-fret guitar in C major, select Pattern 1. Expect 17 of 23
+  notes in color, from B3 to D6. Check that the other notes fade and remain
+  playable. Switch to Pattern 2. C4 should fade while C5 stays in color.
+  Clear the selection. At each step all 23 notes should keep their order
+  from E3 to F6. Repeat with left-handed orientation.
+- Switch between **Notes** and **Degrees** on the fretboard. Check that
+  labels on both the neck and staff change together.
 - At 320 CSS px open [C♯ major pentatonic](http://127.0.0.1:4173/?key=C%23&scale=major-pentatonic#instrument-staff).
-  Start Blues on bar two. Check the seven sharps, the F♯ cue and at least
-  three complete note targets. Page to the last note and check that chord
-  changes leave the staff in place. Use Home, End and the arrow keys at
-  different widths. The focused note and its accidental should stay visible.
+  Start Blues on bar two. Check the seven sharps and at least three
+  complete note targets. The player and neck should mark F♯. Check that
+  the staff keeps its own selection and shows no chord markers. Page to
+  the last note and check that chord changes leave it in place. Use Home,
+  End and the arrow keys at different widths. The focused note and its
+  accidental should stay visible.
 - With a screen reader, check the written and sounding pitches, degree,
-  string and fret. Check for a single tab stop inside the score, even
-  with TAB and note labels visible.
+  string and fret. Check for a single tab stop inside the score.
   Repeat with a second language, dark theme and reduced motion.
 
 ### Notes and backing tracks
@@ -205,8 +209,8 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
   with the highlighted bars and beats. Check that the note names above the
   chart change with the chord. The chart should sit beside the settings on
   desktop and below them on phones. Check that the outline around C
-  on the fretboard and staff stays through both Cm7 bars and moves to F
-  on beat one of F9. The note colors, rims and pattern dimming should remain
+  on the fretboard stays through both Cm7 bars and moves to F on beat one
+  of F9. The staff, note colors, rims and pattern dimming should remain
   unchanged in both themes.
 - Switch between light and dark themes during playback. The backing
   panel, chord grid, style menu and tempo and volume sliders should
@@ -228,7 +232,7 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
 - Try Jazz swing and confirm the chord root stays steady as the bass
   walks. Switch to Bass and check that the root cues remain. Try A minor
   pentatonic in Rock. In bar two, check for dashed F markers on the neck
-  and an F cue above the staff. With **Show other notes** enabled, F should stay
+  and an F cue in the player. With **Show other notes** enabled, F should stay
   fully visible until the next chord and return to its faded state on stop.
 - Choose **Chorus** before pressing **Play**. Jump to each **Turnaround**
   while playing, once with the pointer and once with the keyboard. The
@@ -350,8 +354,9 @@ Run `node scripts/build.mjs` followed by `node scripts/serve.mjs`. Open
   Unsupported collections and altered tuning intervals should explain their
   note-map fallback.
 - Confirm each offered fingering fits within the instrument’s fret count.
-  Select each pattern and check **Overview** contains just its distinct pitches.
-  Clear the pattern and compare the overview with the union of their pitches.
+  Compare the staff with the union of pitches across all patterns.
+  Select each pattern and check that only its exact pitches are in color.
+  Clear the pattern and verify the staff keeps the same sequence.
   Try an unsupported tuning and inspect a fret outside the displayed octave.
 - Check old numeric-range links clear the pattern selection, and new pattern links
   and saved preferences restore valid selections on the full neck. Click a

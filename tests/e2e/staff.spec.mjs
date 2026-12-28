@@ -110,7 +110,7 @@ async function expectStaffColors(page, monochromeInk) {
   }
 }
 
-test('staff covers the available fingerings and narrows to the selected pattern', async ({
+test('staff keeps every pitch in place and highlights only the selected fingering', async ({
   page,
 }) => {
   await page.goto(url);
@@ -119,12 +119,27 @@ test('staff covers the available fingerings and narrows to the selected pattern'
   expect(overview.length).toBeLessThan((await boardPitches(page)).length);
   await expectStaffColors(page, black);
 
+  const geometry = () =>
+    page
+      .locator('.staff-note')
+      .evaluateAll((nodes) =>
+        nodes.map((n) => [
+          n.getAttribute('transform'),
+          n.querySelector('.staff-label').textContent,
+          n.querySelector('.staff-note-target').getAttribute('width'),
+        ]),
+      );
+  const initial = await geometry();
   const union = new Set();
   const brackets = page.locator('#board [data-pattern]');
   for (let i = 0; i < (await brackets.count()); i++) {
     await brackets.nth(i).click();
     const pitches = await boardPitches(page, ':not(.muted)');
-    expect(await staffPitches(page)).toEqual(pitches);
+    expect(await staffPitches(page)).toEqual(overview);
+    expect(await geometry()).toEqual(initial);
+    expect(await staffPitches(page, '.is-muted')).toEqual(
+      overview.filter((midi) => !pitches.includes(midi)),
+    );
     expect(await staffPitches(page, '.is-in-pattern')).toEqual(pitches);
     pitches.forEach((midi) => union.add(midi));
     await expectStaffColors(page);
@@ -133,6 +148,9 @@ test('staff covers the available fingerings and narrows to the selected pattern'
   expect(overview).toEqual([...union].sort((a, b) => a - b));
   expect(await staffPitches(page)).toEqual(overview);
 
+  await expect(
+    page.locator('.staff-note.is-muted, .staff-note.is-in-pattern'),
+  ).toHaveCount(0);
   await page.locator('#allNotes').check();
   expect(await staffPitches(page)).toEqual(overview);
   const extra = page.locator('#board [data-midi="42"]').first();
@@ -369,14 +387,11 @@ test('the staff follows bass tuning and scrolls within a phone viewport', async 
   const viewport = await staff.boundingBox();
   expect(selected.x).toBeGreaterThanOrEqual(left + (await clefs.boundingBox()).width);
   expect(selected.x + selected.width).toBeLessThanOrEqual(viewport.x + viewport.width);
+  const before = await staff.evaluate((el) => el.scrollLeft);
   await page.locator('#board [data-pattern]').first().click();
-  const firstPatternNote = await staff.locator('.is-in-pattern').first().boundingBox();
-  expect(firstPatternNote.x).toBeGreaterThanOrEqual(
-    left + (await clefs.boundingBox()).width,
-  );
-  expect(firstPatternNote.x + firstPatternNote.width).toBeLessThanOrEqual(
-    viewport.x + viewport.width,
-  );
+  expect(await staff.evaluate((el) => el.scrollLeft)).toBeCloseTo(before, 0);
+  await expect(staff.locator('.is-in-pattern')).toHaveCount(8);
+  await expect(staff.locator('.is-extra.is-selected')).toHaveCount(1);
 });
 
 test('staff notes play their sounding octave and sync the fretboard with pointer and keyboard', async ({
@@ -389,6 +404,8 @@ test('staff notes play their sounding octave and sync the fretboard with pointer
   await expect(staff.locator('[tabindex="0"]')).toHaveCount(1);
   await c4.locator('.staff-notehead').click();
   await expect(c4).toBeFocused();
+  await expect(c4).toHaveCSS('outline-style', 'none');
+  await expect(c4.locator('.staff-note-target')).toHaveCSS('stroke', 'none');
   await expect(c4).toHaveAttribute('aria-pressed', 'true');
   await expect(c4).toHaveClass(/\bsounding\b/);
   await expect(page.locator('#board [data-midi="48"].sounding').first()).toBeVisible();
@@ -400,6 +417,7 @@ test('staff notes play their sounding octave and sync the fretboard with pointer
 
   await c4.press('ArrowRight');
   await expect(d4).toBeFocused();
+  await expect(d4.locator('.staff-note-target')).not.toHaveCSS('stroke', 'none');
   await expect(d4).toHaveAttribute('tabindex', '0');
   await expect(c4).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#staff-details')).toContainText('Written D4');
@@ -415,7 +433,7 @@ test('staff notes play their sounding octave and sync the fretboard with pointer
   await expect(staff.locator('[tabindex="0"]')).toHaveCount(1);
 });
 
-test('Overview remembers the exact C4 position across the board, staff, formula and display controls', async ({
+test('the staff remembers the exact C4 position across the board, staff, formula and display controls', async ({
   page,
 }) => {
   await page.goto('/?key=C');
@@ -440,21 +458,16 @@ test('Overview remembers the exact C4 position across the board, staff, formula 
   await page.keyboard.press('Escape');
   await page.locator('#theme-toggle').click();
   await expect(chosen).toHaveClass(/is-inspected/);
-  await page.locator('#staff-alternates').click();
-  const options = page.locator('#staff-positions');
-  await expect(options.getByRole('button', { pressed: true })).toHaveText(
-    'String 6 · Fret 8',
-  );
-  await options.getByText('String 5 · Fret 3').click();
-  await expect(page.locator('#staff-alternates')).toBeFocused();
-  await expect(options).toBeHidden();
+  await expect(page.locator('#staff-alternates, #staff-positions')).toHaveCount(0);
+  await page.locator('#board [data-row="4"][data-fret="3"]').click();
+  await c.click();
   await expect(details).toContainText('String 5 · Fret 3');
   await expect(page.locator('#board .is-inspected')).toHaveAttribute('data-fret', '3');
   await expect(c).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#labels label:has(input[value="degrees"])').click();
   await expect(c.locator('.staff-label')).toHaveText('1');
-  await page.locator('#staff-labels').uncheck();
-  await expect(page.locator('.staff-label')).toHaveCount(0);
+  await page.locator('#labels label:has(input[value="notes"])').click();
+  await expect(c.locator('.staff-label')).toHaveText('C4');
   await expect(c).toHaveAccessibleName('C4');
   await expect(details).toContainText('String 5 · Fret 3');
 });
@@ -484,7 +497,7 @@ test('temporary F natural leaves the base range and count unchanged and retires 
   await expect(sharp.locator('.staff-accidental')).toHaveCount(0);
 });
 
-test('paging in both directions keeps a note in common and restores a manually scrolled overview', async ({
+test('paging in both directions keeps a note in common and stays put through pattern changes', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -508,8 +521,10 @@ test('paging in both directions keeps a note in common and restores a manually s
   expect(last).toBe(total);
   await expect(later).toBeDisabled();
   const scroll = await viewport.evaluate((el) => el.scrollLeft);
-  await page.getByRole('radio', { name: 'Exercise', exact: true }).check();
-  await page.getByRole('radio', { name: 'Overview', exact: true }).check();
+  const shape = page.locator('#board [data-pattern="caged-major-1"]');
+  await shape.click();
+  expect(await viewport.evaluate((el) => el.scrollLeft)).toBeCloseTo(scroll, 0);
+  await shape.click();
   expect(await viewport.evaluate((el) => el.scrollLeft)).toBeCloseTo(scroll, 0);
   for (let pageIndex = 0; pageIndex < 12 && (await earlier.isEnabled()); pageIndex++) {
     await earlier.click();
@@ -556,14 +571,20 @@ test.describe('a narrow touch screen', () => {
     await bars.nth(1).tap();
     const play = page.locator('#backing-play');
     await play.tap();
-    await expect(page.locator('#staff-chord')).toContainText('F♯');
+    await expect(page.locator('#backing-pitch')).toHaveText('F♯');
+    await expect(page.locator('#staff-chord, #staff-notation .current-note')).toHaveCount(
+      0,
+    );
     await expect(staff.locator('.borrowed-root')).toHaveCount(0);
     expect(await shown()).toBeGreaterThanOrEqual(3);
     await page.locator('#staff-later').tap();
     const offset = await staff.evaluate((el) => el.scrollLeft);
     expect(offset).toBeGreaterThan(0);
     await bars.first().tap();
-    await expect(page.locator('#staff-chord')).toContainText('C♯');
+    await expect(page.locator('#backing-pitch')).toHaveText('C♯');
+    await expect(page.locator('#staff-chord, #staff-notation .current-note')).toHaveCount(
+      0,
+    );
     expect(await staff.evaluate((el) => el.scrollLeft)).toBe(offset);
     await play.tap();
     const notes = staff.locator('.staff-note');
@@ -583,21 +604,21 @@ test.describe('a narrow touch screen', () => {
   });
 });
 
-test('a pluck on the current chord root has a separate mark in reduced motion', async ({
+test('only a pluck adds a ring to the staff while the band plays in reduced motion', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?key=C');
   const play = page.locator('#backing-play');
   await play.click();
-  const root = page.locator('.staff-note.current-note').first();
-  await expect(root).toBeVisible();
+  await expect(page.locator('#backing-pitch')).toHaveText('C');
+  const root = page.locator('[data-staff-midi="48"]');
+  const ring = root.locator('.staff-note-ring');
+  await expect(ring).toHaveCSS('stroke', 'none');
   await root.click();
-  const selected = page.locator('.staff-note.is-selected');
-  await expect(selected.locator('.staff-pluck')).toHaveCSS('fill', black);
-  await expect(selected.locator('.staff-pluck')).toHaveCSS('animation-name', 'none');
-  await expect(selected.locator('.staff-note-ring')).toHaveCSS('stroke', black);
+  await expect(ring).toHaveCSS('animation-name', 'none');
+  await expect(ring).toHaveCSS('stroke', black);
+  await expect(page.locator('.staff-note.current-note, .staff-root-cue')).toHaveCount(0);
   await play.click();
-  await expect(selected.locator('.staff-pluck')).toHaveCSS('fill', 'none');
-  await expect(selected.locator('.staff-underline')).toHaveCSS('fill', black);
+  await expect(root.locator('.staff-underline')).toHaveCSS('fill', black);
 });

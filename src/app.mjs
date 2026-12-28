@@ -77,7 +77,7 @@ let family = initialScaleFamily(state.scale),
 const $ = (id) => document.getElementById(id);
 const dropdowns = createDropdowns();
 const staff = enableStaff(inspectNote, soundNote);
-const renderBackingTracks = enableBackingTracks(() => state, staff.highlightRoot);
+const renderBackingTracks = enableBackingTracks(() => state);
 const options = (items, current) =>
   items
     .map(
@@ -668,10 +668,10 @@ function inspectNote(point, reveal = false) {
     });
   renderNoteReadout(point && { ...point, visible: isHighlighted(point) });
 }
-function highlightSoundingNote(midi, point) {
+function highlightSoundingNote(midi) {
   soundingMidi = midi;
   document.querySelectorAll('.sounding').forEach((el) => el.classList.remove('sounding'));
-  staff.markSounding(midi, point);
+  staff.markSounding(midi);
   if (midi === null) return;
   document
     .querySelectorAll(
@@ -686,7 +686,6 @@ function stopNoteAudio() {
   highlightSoundingNote(null);
 }
 async function soundNote(midi) {
-  const point = staff.selected;
   const repeated = midi === soundingMidi;
   stopNoteAudio();
   // Commit the removal of .sounding before replaying the same pitch.
@@ -704,7 +703,7 @@ async function soundNote(midi) {
         if (version === noteAudioVersion) stopNoteAudio();
       },
     });
-    highlightSoundingNote(midi, point);
+    highlightSoundingNote(midi);
   } catch {
     if (version === noteAudioVersion) {
       stopNoteAudio();

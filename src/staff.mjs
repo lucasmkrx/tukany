@@ -14,7 +14,6 @@ const staffStart = 6;
 const engravingScale = 1.5;
 const clefWidth = 42;
 const compactWidth = 36;
-const cueWidth = 39;
 const signatureSpacing = 9;
 const clefs = {
   guitar: {
@@ -80,8 +79,8 @@ export function practiceStaffPoints({ state, points }, patterns) {
 
 export function staffLayout({ state, points, keepUnisons = false }, pattern) {
   const clef = clefs[state.instrument];
-  // Preserve the playing order in an exercise, including the same pitch
-  // played on different strings. Only the overview sorts and merges pitches.
+  // Printed TAB needs a column for each string played. The interactive
+  // staff always shows one column per sounding pitch in ascending order.
   const pitches = keepUnisons
     ? points
     : [...new Map(points.map((point) => [point.midi, point])).values()].sort(
@@ -120,7 +119,7 @@ export function staffLayout({ state, points, keepUnisons = false }, pattern) {
     return {
       point,
       index,
-      root: mod(midi) === notation.root,
+      root: notation.scaleData.family !== 'arpeggio' && mod(midi) === notation.root,
       midi,
       fill,
       lightText,
@@ -193,7 +192,7 @@ function keySignatureMarkup(signature, clef) {
 
 // The outline follows the tilt and size of the head. Draw it over stems
 // and ledger lines, but behind the notehead.
-function notehead(fill, inPattern = false, accidental = false) {
+function notehead(fill, inPattern, accidental) {
   const rx = inPattern ? 6.8 : 5.3;
   const ry = inPattern ? 4.1 : 3.5;
   return `<g transform="rotate(-23)">
@@ -202,36 +201,12 @@ function notehead(fill, inPattern = false, accidental = false) {
   </g>`;
 }
 
-function noteStem(stemEnd, inPattern = false) {
+function noteStem(stemEnd, inPattern) {
   const headEdge = inPattern ? 6.2 : 5;
   const x = stemEnd < 0 ? headEdge - 1 : -headEdge;
   return `<rect class="staff-stem" x="${x}" y="${Math.min(0, stemEnd)}" width="1" height="${Math.abs(stemEnd)}" fill="currentColor"/>`;
 }
 
-// Keep a borrowed root in the middle octave beside the signature. It is
-// a cue only, so it never changes the spacing or keyboard order of the scale.
-export function borrowedStaffRoot(state, name) {
-  const clef = clefs[state.instrument];
-  const signature = staffKeySignature(staffSpellingState(state));
-  const base = clef.bottomStep + 1;
-  const step = base + mod(letters.indexOf(name[0]) - base, 7);
-  const signatureSign = signature.find((pitch) => pitch[0] === name[0])?.slice(1) ?? '';
-  const sign = name.slice(1);
-  const accidental = sign === signatureSign ? '' : sign || '♮';
-  const marks = [...accidental.replaceAll('♯♯', '𝄪')].map(
-    (glyph, i) =>
-      `<path d="${accidentalPaths[glyph]}" transform="translate(${-15 - 8 * i} 0)" stroke="currentColor" stroke-width="1.2" fill="none"/>`,
-  );
-  return `<g class="current-note borrowed-root" transform="translate(0 ${staffY(step, clef)})">
-    ${marks.join('')}
-    ${noteStem((step < clef.bottomStep + 4 ? -3.5 : 3.5) * lineGap)}
-    ${notehead('currentColor')}
-  </g>`;
-}
-
-// Screen columns can grow to accommodate fingers or a short exercise. Keep
-// the underlying engraving coordinates intact for the printed chart.
-const tabGap = 9.5;
 const columnWidth = (coarse) => (coarse ? 46 : 37.5);
 
 // Reserve room for complete opening targets, including their accidentals.
@@ -249,7 +224,6 @@ export function screenStaffSize(layout, width, coarse) {
     ),
   );
   const compactSignature = signature.length > 0 && width - header < minimum;
-  const inlineCue = width - header - cueWidth * engravingScale >= minimum;
   const available = width - (compactSignature ? compactWidth * engravingScale : header);
   const spacing = columnWidth(coarse);
   const padding = 12 * engravingScale;
@@ -261,21 +235,13 @@ export function screenStaffSize(layout, width, coarse) {
     count++;
   }
   // Use spare width between the first visible notes so the last one
-  // doesn't end halfway through a label or TAB number.
+  // doesn't end halfway through a label.
   const minSpacing = count && count >= leading.length ? room / count : spacing;
-  return { compactSignature, inlineCue, coarse, minSpacing };
+  return { compactSignature, coarse, minSpacing };
 }
 
 function screenLayout(layout, options) {
-  const {
-    coarse,
-    minSpacing = 0,
-    labels = 'notes',
-    tab,
-    strings = layout.clef.id === 'bass' ? 4 : 6,
-    exercise,
-    extraMidi,
-  } = options;
+  const { coarse, minSpacing = 0, labels = 'notes', extraMidi } = options;
   // A 46px column leaves a 44.5px touch target and still fits three notes
   // with four inline accidentals in 195px of available notation space.
   const spacing =
@@ -284,20 +250,16 @@ function screenLayout(layout, options) {
   const top = layout.top - 3;
   const musicEnd = layout.top + layout.height;
   const labelY = musicEnd + 3;
-  const tabY = musicEnd + (labels ? 20 : 3);
-  const tabEnd = tabY + (strings - 1) * tabGap;
-  const bottom = tab ? tabEnd + 13 : labels ? labelY + 12 : musicEnd + 2;
+  const bottom = labels ? labelY + 12 : musicEnd + 2;
   let edge = layout.headerWidth + 6;
   const notes = layout.notes.map((note) => {
-    const extra = note.midi === extraMidi;
     const marks = note.glyphs.length * 8;
     const x = edge + marks + spacing / 2;
     edge += marks + spacing;
     return {
       ...note,
       x,
-      extra,
-      inPattern: !extra && (note.inPattern || Boolean(exercise)),
+      extra: note.midi === extraMidi,
       // Include accidentals in the same button as the note they modify.
       left: (marks && !coarse ? 0 : inset) - spacing / 2 - marks,
       right: spacing / 2 - inset,
@@ -312,19 +274,7 @@ function screenLayout(layout, options) {
     bottom,
     labels,
     labelY,
-    tabY,
-    tabEnd,
-    tabStrings: tab ? strings : 0,
   };
-}
-
-function tabLines({ tabStrings, tabY }, start, end) {
-  if (!tabStrings) return '';
-  const lines = Array.from(
-    { length: tabStrings },
-    (_, i) => `M${start} ${tabY + i * tabGap}H${end}`,
-  );
-  return `<path class="staff-tab-lines" d="${lines.join('')}" fill="none" stroke="currentColor" stroke-width=".75"/>`;
 }
 
 function pitchLabel({ labels, labelY }, { name, point, root, y, right }) {
@@ -344,13 +294,7 @@ function pitchLabel({ labels, labelY }, { name, point, root, y, right }) {
   return `${pill}<text class="staff-label" text-anchor="middle" y="${baseline}" fill="currentColor" font-size="9"${fit}>${text}</text>`;
 }
 
-function tabFret({ tabStrings, tabY }, { point, y }) {
-  if (!tabStrings || !point.string) return '';
-  const baseline = tabY + (point.string - 1) * tabGap - y + 3;
-  return `<text class="staff-tab-fret" text-anchor="middle" y="${baseline}" font-size="9" fill="currentColor" stroke="var(--paper)" stroke-width="3" paint-order="stroke">${point.fret}</text>`;
-}
-
-function staffNote(note, score, tabStop, selected) {
+function staffNote(note, score, tabStop) {
   const {
     index,
     midi,
@@ -383,7 +327,6 @@ function staffNote(note, score, tabStop, selected) {
     !inScale && 'is-outside',
     extra && 'is-extra',
     root && 'is-root',
-    selected && 'is-selected',
   ]
     .filter(Boolean)
     .join(' ');
@@ -395,9 +338,8 @@ function staffNote(note, score, tabStop, selected) {
     isAccidentalPitch(pc),
   );
   const target = `<rect class="staff-note-target" x="${left}" y="${score.top + 1 - y}" width="${right - left}" height="${score.height - 2}" rx="5" fill="transparent"/>`;
-  const marks = `<rect class="staff-underline" x="-7" y="${score.bottom - 5 - y}" width="14" height="2" rx="1" fill="none"/>
-     <circle class="staff-pluck" cy="${stemEnd < 0 ? 11 : -11}" r="2.1" fill="none"/>`;
-  return `<g class="${classes}" data-staff-midi="${midi}" data-staff-index="${index}" data-pitch="${pc}" role="button" tabindex="${tabStop ? 0 : -1}" aria-label="${name}" aria-pressed="${selected}" transform="translate(${x} ${y})"><title>${name}</title>${target}${ledgers}${accidentals.join('')}${stem}${head}${pitchLabel(score, note)}${tabFret(score, note)}${marks}</g>`;
+  const underline = `<rect class="staff-underline" x="-7" y="${score.bottom - 5 - y}" width="14" height="2" rx="1" fill="none"/>`;
+  return `<g class="${classes}" data-staff-midi="${midi}" data-staff-index="${index}" data-pitch="${pc}" role="button" tabindex="${tabStop ? 0 : -1}" aria-label="${name}" aria-pressed="false" transform="translate(${x} ${y})"><title>${name}</title>${target}${ledgers}${accidentals.join('')}${stem}${head}${pitchLabel(score, note)}${underline}</g>`;
 }
 
 export function staffMarkup(layout, lang, options = {}) {
@@ -409,29 +351,21 @@ export function staffMarkup(layout, lang, options = {}) {
   if (patternNumber !== undefined) {
     label.push(`${copy[lang].pattern} ${patternNumber}`);
   }
-  if (score.tabStrings) label.push(copy[lang].staff.tab);
   const compact = options.compactSignature;
   const pinnedWidth = compact ? compactWidth : headerWidth;
-  const clefColumn = compact ? pinnedWidth : headerWidth + cueWidth;
   const showSigns = compact && options.showSignature;
   const start = showSigns ? pinnedWidth : headerWidth;
   const noteWidth = width - start;
-  const active = notes.find((note) => note.midi === options.activeMidi);
-  const entry = active ?? notes.find((note) => note.inPattern) ?? notes[0];
-  const tabTitle = score.tabStrings
-    ? `<text class="staff-tab-title" x="20" y="${(score.tabY + score.tabEnd) / 2 + 3}" text-anchor="middle" fill="currentColor" font-size="9">TAB</text>`
-    : '';
+  const entry = notes.find((note) => !note.extra) ?? notes[0];
   return `<div class="staff-score" role="toolbar" aria-label="${label.join(' · ')}" aria-describedby="staff-scope staff-keys">
-    <svg xmlns="http://www.w3.org/2000/svg" class="staff-clef-column" width="${pinnedWidth * engravingScale}" style="--cue-width:${clefColumn * engravingScale}px" height="${height * engravingScale}" viewBox="0 ${top} ${clefColumn} ${height}" preserveAspectRatio="xMinYMid slice" aria-hidden="true">
-      ${staffLines(staffStart, clefColumn)}
+    <svg xmlns="http://www.w3.org/2000/svg" class="staff-clef-column" width="${pinnedWidth * engravingScale}" height="${height * engravingScale}" viewBox="0 ${top} ${pinnedWidth} ${height}" aria-hidden="true">
+      ${staffLines(staffStart, pinnedWidth)}
       ${clefMarkup(clef)}
       ${compact ? '' : keySignatureMarkup(signature, clef)}
-      <g class="staff-root-cue" transform="translate(${clefColumn - 11} 0)"${compact ? ' display="none"' : ''}></g>
-      ${tabTitle}${tabLines(score, 36, clefColumn)}
     </svg>
     <svg xmlns="http://www.w3.org/2000/svg" class="staff-notes-svg" width="${noteWidth * engravingScale}" height="${height * engravingScale}" viewBox="${start} ${top} ${noteWidth} ${height}">
-      <g aria-hidden="true">${staffLines(start, width - 5)}${tabLines(score, start, width - 5)}${showSigns ? keySignatureMarkup(signature, clef) : ''}</g>
-      ${notes.map((note) => staffNote(note, score, note === entry, note === active)).join('')}
+      <g aria-hidden="true">${staffLines(start, width - 5)}${showSigns ? keySignatureMarkup(signature, clef) : ''}</g>
+      ${notes.map((note) => staffNote(note, score, note === entry)).join('')}
     </svg>
   </div>`;
 }

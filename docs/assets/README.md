@@ -19,13 +19,12 @@ next PDF you generate.
 - [Phone scale picker](mobile-picker.png) shows the Pentatonic family at
   390 × 860 CSS pixels. C major stays selected while the player browses.
 
-## Staff and tablature
+## Interactive staff
 
-- [C major exercise](staff-exercise.png) follows Pattern 1. Its first
-  note is written C4 and sounds C3 on string 6, fret 8. Choose **Hide TAB**
-  or clear **Show labels** to practice reading without those cues.
-- [Compact staff](staff-mobile.png) shows C♯ major pentatonic with bar 2 of
-  Blues playing at 320 CSS pixels. Select **7 sharps** to expand the key
+- [C major with Pattern 1 selected](staff-pattern.png) shows the pitches
+  in that fingering in color. The remaining notes stay visible in gray.
+- [Compact staff](staff-mobile.png) shows C♯ major pentatonic at
+  320 CSS pixels. Select **7 sharps** to expand the key
   signature. Compare the [earlier layout](staff-mobile-baseline.png)
   described in the [staff revision plan](../staff-revision-plan.md).
 

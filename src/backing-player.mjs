@@ -36,7 +36,7 @@ function levelMeter(element) {
   };
 }
 
-export function enableBackingTracks(getState, highlightStaffRoot) {
+export function enableBackingTracks(getState) {
   const el = (name) => document.getElementById('backing-' + name);
   const panel = el('tracks'),
     meter = levelMeter(el('meter'));
@@ -139,7 +139,6 @@ export function enableBackingTracks(getState, highlightStaffRoot) {
     pitch.textContent = transport ? chord.notes[0] : '';
     pitch.style.backgroundColor = transport ? pitchColor(root) : '';
     pitch.style.color = transport ? pitchLabelColor(needsLightLabel(root)) : '';
-    highlightStaffRoot(transport ? chord : null, score.bars);
     const map = document.querySelector('#board .fretboard-map');
     if (!map) return;
     for (const marker of map.querySelectorAll('.borrowed-root')) marker.remove();

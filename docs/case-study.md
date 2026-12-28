@@ -35,7 +35,8 @@ export in one sidebar. The homepage now places the scale catalog above the board
 Each formula button pairs a scale degree with its playable note. The fretboard
 header opens an instrument settings dropdown, and compact display controls sit inside the diagram.
 The full neck scrolls from its nut on smaller screens. Players can select a pattern
-bracket to isolate that fingering on the fretboard and staff.
+bracket to highlight that fingering on the neck and color its pitches on
+the staff. The other pitches stay in place for comparison.
 Browsing retains the current musical selection until the player chooses a result.
 
 ### From a question to a playable example

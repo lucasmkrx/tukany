@@ -2,8 +2,8 @@
 
 import { singleStringPractice } from './guide-layout.mjs';
 
-// The interactive exercise and the printed practice chart follow the same
-// string and fret for each step. Equal pitches on different strings stay separate.
+// Keep the exact string and fret for each step of the printed practice chart.
+// Equal pitches on different strings occupy separate columns in the TAB.
 export function practiceExercise(model, patterns, selectedPattern) {
   const pattern = selectedPattern ?? patterns[0];
   if (pattern) {

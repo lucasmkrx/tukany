@@ -644,25 +644,11 @@
                 <h3 id="staff-heading" data-i18n="trebleStaff">Treble staff</h3>
                 <p id="staff-context"></p>
               </div>
-              <fieldset class="setup-switch" id="staff-view">
-                <legend class="sr-only" id="staff-view-label"></legend>
-                <div class="switch-control">
-                  <span class="switch-thumb" aria-hidden="true"></span>
-                  <label
-                    ><input type="radio" name="staff-view" value="overview" checked />
-                    <span class="switch-option"><span id="staff-overview"></span></span>
-                  </label>
-                  <label
-                    ><input type="radio" name="staff-view" value="exercise" />
-                    <span class="switch-option"><span id="staff-exercise"></span></span>
-                  </label>
-                </div>
-              </fieldset>
+              <div class="staff-caption">
+                <strong id="staff-scope"></strong>
+                <p><span id="staff-written"></span> <span id="staff-range"></span></p>
+              </div>
             </header>
-            <div class="staff-caption">
-              <strong id="staff-scope"></strong>
-              <p><span id="staff-written"></span> <span id="staff-range"></span></p>
-            </div>
             <div class="staff-context-row">
               <button
                 type="button"
@@ -674,7 +660,6 @@
                 <span id="staff-accidentals"></span>
                 <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
               </button>
-              <span id="staff-chord" hidden><span id="staff-chord-text"></span></span>
               <span id="staff-signs" hidden></span>
             </div>
             <span class="sr-only" id="staff-keys"></span>
@@ -698,30 +683,7 @@
                 <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
               </button>
             </div>
-            <div class="staff-inspector">
-              <div id="staff-details"></div>
-              <div class="staff-tools">
-                <button
-                  type="button"
-                  id="staff-alternates"
-                  aria-expanded="false"
-                  aria-controls="staff-positions"
-                  hidden
-                ></button>
-                <button
-                  type="button"
-                  id="staff-tab"
-                  aria-controls="staff-notation"
-                  hidden
-                ></button>
-                <label class="check"
-                  ><input type="checkbox" id="staff-labels" checked /><span
-                    id="staff-labels-text"
-                  ></span
-                ></label>
-              </div>
-            </div>
-            <div id="staff-positions" role="group" hidden></div>
+            <div id="staff-details" hidden></div>
           </section>
           <span class="sr-only" id="keyboard-notes" data-i18n="keyboardNotes"></span>
           <p id="status" class="status" role="status" aria-live="polite"></p>

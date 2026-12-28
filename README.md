@@ -89,18 +89,17 @@ string 6. The staff shows **Written C4 · Sounds C3** and keeps the string
 and fret below the music. Guitar uses treble clef and bass uses bass clef.
 Both sound one octave lower than written.
 
-- **Overview** shows each pitch once across the available patterns. Select a
-  pattern to see just that fingering. Without patterns, the staff shows one
-  playable octave when possible. Choose **Other positions** to find the same
-  pitch on another string, such as string 5, fret 3 for that C.
-- **Exercise** follows the passage in the one-page practice chart. Read each
-  fret number under its note, or choose **Hide TAB** to practice reading the
-  staff alone. Returning to Overview restores your previous selection.
+Tap string 5 at fret 3 on the fretboard to play the same C.
+The staff shows each pitch from the available patterns once, from low to
+high. On a standard 21-fret guitar in C major, [Pattern 1](docs/assets/staff-pattern.png)
+lights up 17 of the 23 notes. The others fade but stay in place as you
+compare fingerings. If no pattern fits, the staff shows one playable octave
+where possible.
 
 Use the arrow keys to move between notes, Home or End to jump to either end,
 and Enter or Space to play. On small screens, scroll sideways or use the
-buttons below the music. **Show labels** follows the fretboard’s **Notes**
-or **Degrees** setting. Clear it to hide the labels.
+buttons below the music. Choose **Notes** or **Degrees** on the fretboard
+to change the labels on both the neck and the staff.
 
 Look beside the clef or above the music for the key signature. In D harmonic
 minor, the signature supplies B♭ and the staff writes C♯ beside the raised seventh.
@@ -115,7 +114,7 @@ for the selected scale. Practice links can specify a spelling, as in
 
 Pick a style below the fretboard. Stars in the scale picker mark suggestions
 for that style. Select a section on the progress bar and press **Play**.
-Follow the chord on the chart and its root on the neck and staff. A dashed
+Follow the chord on the chart and its root on the neck. A dashed
 outline marks a root outside your scale. Choosing **Bass** leaves the bass
 line for you to play. See [backing tracks](docs/backing-tracks.md) for
 progressions, grooves, tempo and volume controls.
@@ -175,8 +174,8 @@ page take you back to the contents or catalog index.
 - Remembered instrument setups, keyboard controls, and shareable URLs.
 - Scale-derived fingering patterns that highlight exact string and fret positions,
   plus a note-map fallback for unsupported shapes.
-- Interactive staff notation with written and sounding pitches, alternate
-  positions and optional tablature for exercises.
+- Interactive staff notation with written and sounding pitches, string and
+  fret details, and pattern highlights.
 - Individual guitar and bass notes synthesized locally.
 - Backing tracks in seven styles. On the first visit the explorer can download
   about 57 MB of [instrument sounds](docs/backing-tracks.md#sound-and-connection)

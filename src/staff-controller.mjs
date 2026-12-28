@@ -3,9 +3,7 @@
 import { copy } from './i18n.mjs';
 import { escape } from './board.mjs';
 import { spelledMidiName } from './music.mjs';
-import { practiceExercise } from './practice-exercise.mjs';
 import {
-  borrowedStaffRoot,
   practiceStaffPoints,
   screenStaffSize,
   staffLayout,
@@ -15,10 +13,9 @@ import {
 import { staffViewport } from './staff-viewport.mjs';
 
 const samePosition = (a, b) => a?.row === b.row && a.fret === b.fret;
-const emptyView = () => ({ selected: null, scroll: 0, manual: false });
 
-// The exercise follows an ordered sequence of positions, the overview a set of
-// distinct pitches. Only the latter can substitute another string for a note.
+// One column per sounding pitch. A pattern changes how the columns look
+// and which fret to prefer, without filtering or moving the notes.
 export function enableStaff(onInspect, play) {
   const el = (name) => document.getElementById('staff-' + name);
   const staff = el('notation');
@@ -26,30 +23,22 @@ export function enableStaff(onInspect, play) {
   const coarse = matchMedia('(pointer: coarse)');
   const positions = new Map();
   const remembered = new Map();
-  let state, t, pattern, exercise, overview, patternCount, setup;
-  let views,
-    inExercise = false,
-    tab = true;
+  let state, t, pattern, overview, patternCount, setup;
   let layout,
     nodes = [],
     extra,
     size,
-    showSignature = false,
     width;
-  let chord = null,
-    bars = [],
-    sounding = null;
-  const view = () => (inExercise ? views.exercise : views.overview);
+  let selected = null,
+    sounding = null,
+    showSignature = false;
   const arpeggio = () => state.scaleData.family === 'arpeggio';
   const member = (point) =>
     !pattern || pattern.points.some((p) => samePosition(p, point));
-  const steps = () => (inExercise ? exercise.points : overview);
   const location = (point) =>
     `${t.string} ${point.string} · ${point.fret ? t.fret + ' ' + point.fret : t.staff.open}`;
-  const stepMatches = (note, point) =>
-    note.midi === point.midi && (!inExercise || samePosition(note.point, point));
   const nodeFor = (point) =>
-    point && nodes[layout.notes.findIndex((note) => stepMatches(note, point))];
+    point && nodes[layout.notes.findIndex((note) => note.midi === point.midi)];
 
   function preferred(midi) {
     const candidates = positions.get(midi) ?? [];
@@ -62,21 +51,17 @@ export function enableStaff(onInspect, play) {
   }
   function positionAt(node) {
     const note = layout.notes[Number(node.dataset.staffIndex)];
-    if (inExercise) return note.point;
-    const current = view().selected;
-    return current?.midi === note.midi ? current : preferred(note.midi);
+    return selected?.midi === note.midi ? selected : preferred(note.midi);
   }
   function degree(point) {
     if (!point.inScale) return arpeggio() ? t.outsideChord : t.outsideScale;
-    if (point.root) return (arpeggio() ? t.chordRoot : t.staff.root) + ' (1)';
+    if (point.root && !arpeggio()) return t.staff.root + ' (1)';
     return t.degree + ' ' + point.degree;
   }
   function outside(point) {
     if (!point.inScale) return '';
-    if (inExercise && !exercise.points.some((p) => samePosition(p, point)))
-      return t.staff.outsideExercise;
     if (!member(point)) return t.staff.outsidePattern;
-    if (!inExercise && point.midi === extra) return t.staff.outsideOverview;
+    if (point.midi === extra) return t.staff.outsideRange;
     return '';
   }
   function describe(node) {
@@ -87,7 +72,6 @@ export function enableStaff(onInspect, play) {
         .replaceAll('♭', ' ' + t.staff.flat + ' ');
     const written = staffPitchName(point.midi, state);
     const details = [
-      inExercise && samePosition(exercise.start, point) ? t.staff.start : '',
       /[♯♭]/.test(written) ? t.staff.written + ' ' + spoken(written) : '',
       t.staff.sounds + ' ' + spoken(spelledMidiName(point.midi, state)),
       spoken(degree(point)),
@@ -97,35 +81,12 @@ export function enableStaff(onInspect, play) {
     node.setAttribute('aria-description', details.filter(Boolean).join(', '));
   }
 
-  function alternatives(open) {
-    const point = view().selected;
-    const options = point && !inExercise ? positions.get(point.midi) : null;
-    const button = el('alternates');
-    button.hidden = !options || options.length < 2;
-    const list = el('positions');
-    list.hidden = button.hidden || !open;
-    button.setAttribute('aria-expanded', String(!list.hidden));
-    button.textContent = list.hidden
-      ? t.staff.positions + (options ? ` (${options.length - 1})` : '')
-      : t.staff.hidePositions;
-    list.replaceChildren();
-    if (list.hidden) return;
-    options.forEach((p, i) => {
-      const option = document.createElement('button');
-      option.type = 'button';
-      option.dataset.position = i;
-      option.textContent = [location(p), outside(p)].filter(Boolean).join(' · ');
-      const selected = samePosition(point, p);
-      option.setAttribute('aria-pressed', String(selected));
-      if (selected) option.setAttribute('aria-description', t.staff.selectedPosition);
-      list.append(option);
-    });
-  }
   function details() {
-    const point = view().selected;
+    const point = selected;
     const info = el('details');
+    info.hidden = !point;
     if (!point) {
-      info.textContent = t.staff[state.instrument + 'Hint'];
+      info.replaceChildren();
     } else {
       const extraLabel = outside(point);
       info.innerHTML = `<div class="staff-pitches">
@@ -134,22 +95,25 @@ export function enableStaff(onInspect, play) {
         <span>${escape(degree(point))}</span>
       </div><strong>${escape(location(point))}</strong>${extraLabel ? ' · ' + escape(extraLabel) : ''}`;
     }
-    alternatives(false);
   }
 
   function caption() {
     const base = layout.notes.filter((note) => note.midi !== extra);
     const low = base[0],
       high = base.at(-1);
-    const shape = inExercise ? exercise.pattern : pattern;
-    let scope;
-    if (shape) scope = t.pattern + ' ' + shape.number;
-    else if (inExercise)
-      scope = exercise.kind === 'roots' ? t.staff.roots : t.staff.oneString;
-    else if (patternCount) scope = t.staff.allPatterns;
-    else scope = high.midi - low.midi === 12 ? t.staff.octave : t.staff.available;
+    const count = base.length;
+    const scope = pattern
+      ? t.pattern + ' ' + pattern.number
+      : patternCount
+        ? t.staff.allPatterns
+        : high.midi - low.midi === 12
+          ? t.staff.octave
+          : t.staff.available;
+    const highlighted = pattern
+      ? base.filter((note) => note.inPattern).length + ' / '
+      : '';
     el('scope').textContent =
-      `${scope} · ${base.length} ${base.length === 1 ? t.singleNote : t.noteCount}`;
+      `${scope} · ${highlighted}${count} ${count === 1 ? t.singleNote : t.noteCount}`;
     el('range').textContent =
       low.name === high.name ? low.name : low.name + ' – ' + high.name;
     el('written').textContent = t.staff.written;
@@ -158,8 +122,6 @@ export function enableStaff(onInspect, play) {
       document.getElementById('fretboard-heading').textContent +
       ' · ' +
       t[state.instrument];
-    el('tab').hidden = !inExercise;
-    el('tab').textContent = tab ? t.staff.hideTab : t.staff.showTab;
     const signature = el('signature');
     signature.hidden = !size.compactSignature;
     const signsLabel = el('signs');
@@ -179,60 +141,15 @@ export function enableStaff(onInspect, play) {
     }
   }
 
-  function highlightRoot(current, progression) {
-    chord = current;
-    bars = progression;
-    if (!nodes.length) return;
-    const root = chord?.tones[0];
-    const pitches = new Set(),
-      matches = [];
-    for (const node of nodes) {
-      const pitch = Number(node.dataset.staffMidi) % 12;
-      pitches.add(pitch);
-      node.classList.toggle('current-note', pitch === root);
-      if (pitch === root) matches.push(node);
-    }
-    // Keep the same space throughout a progression, even on bars with
-    // no borrowed pitch. Small screens use the labeled cue above the music.
-    const needsCue = chord && bars.some((bar) => !pitches.has(bar.tones[0]));
-    const inline = needsCue && size.inlineCue;
-    staff.classList.toggle('with-root-cue', Boolean(inline));
-    staff.classList.toggle('root-outside-scale', Boolean(chord?.rootOutsideScale));
-    const cue = staff.querySelector('.staff-root-cue');
-    cue.innerHTML =
-      inline && !matches.length ? borrowedStaffRoot(state, chord.notes[0]) : '';
-    const label = el('chord');
-    label.hidden = !chord;
-    label.classList.toggle('outside', Boolean(chord?.rootOutsideScale));
-    if (chord) {
-      const outsideLabel = arpeggio() ? t.outsideChord : t.outsideScale;
-      // Reserve the longer translation even when the current bar has a
-      // short label. A line break here would move every note under the hand.
-      label.dataset.root = t.chordRoot;
-      label.dataset.outside = outsideLabel;
-      el('chord-text').textContent =
-        `${chord.rootOutsideScale ? outsideLabel : t.chordRoot} · ${chord.notes[0]}`;
-    }
-    if (!viewport.manual) {
-      if (staff.contains(document.activeElement))
-        viewport.reveal([document.activeElement]);
-      else if (!view().selected) viewport.reveal(matches);
-    }
-    viewport.refresh();
-  }
-
-  function markSounding(midi, point = sounding) {
-    sounding = midi === point?.midi ? point : null;
-    drawSound();
-  }
-  function drawSound() {
-    const active = nodeFor(sounding);
-    for (const node of nodes) node.classList.toggle('sounding', node === active);
+  function markSounding(midi) {
+    sounding = midi;
+    for (const node of nodes)
+      node.classList.toggle('sounding', Number(node.dataset.staffMidi) === midi);
   }
   function markSelection(reveal = true) {
-    const current = nodeFor(view().selected);
+    const current = nodeFor(selected);
     const entry =
-      current ?? nodes.find((n) => !n.classList.contains('is-extra')) ?? nodes[0];
+      current ?? nodes.find((n) => n.classList.contains('is-in-pattern')) ?? nodes[0];
     for (const node of nodes) {
       node.setAttribute('tabindex', node === entry ? '0' : '-1');
       node.classList.toggle('is-selected', node === current);
@@ -240,56 +157,44 @@ export function enableStaff(onInspect, play) {
     }
     if (current) {
       describe(current);
-      if (reveal) viewport.reveal([current]);
+      if (reveal) viewport.reveal(current);
     }
     details();
   }
 
   function render({ scroll = staff.scrollLeft, reveal = true } = {}) {
     const focused = staff.contains(document.activeElement);
-    const selected = view().selected;
-    const points = steps();
     extra =
-      !inExercise && selected && !points.some((p) => p.midi === selected.midi)
+      selected && !overview.some((p) => p.midi === selected.midi)
         ? selected.midi
         : undefined;
-    layout = staffLayout(
-      {
-        state,
-        points: extra === undefined ? points : [...points, selected],
-        keepUnisons: inExercise,
-      },
-      inExercise ? exercise.pattern : pattern,
-    );
+    const points = extra === undefined ? overview : [...overview, selected];
+    layout = staffLayout({ state, points }, pattern);
     width = staff.clientWidth;
     size = screenStaffSize(layout, width, coarse.matches);
     staff.innerHTML = staffMarkup(layout, state.lang, {
       ...size,
       showSignature,
-      labels: el('labels').checked ? state.labels : false,
-      tab: inExercise && tab,
-      strings: state.strings,
+      labels: state.labels,
       extraMidi: extra,
-      exercise: inExercise,
     });
     nodes = [...staff.querySelectorAll('[data-staff-midi]')];
     nodes.forEach(describe);
     caption();
     viewport.update(nodes, t.staff.visible);
     staff.scrollLeft = scroll;
-    highlightRoot(chord, bars);
     markSelection(reveal);
-    drawSound();
+    markSounding(sounding);
     if (focused) staff.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
     viewport.refresh();
   }
 
   function select(point, { deferRemoval = false, revealFret = true } = {}) {
     if (!point) return;
-    const previous = nodeFor(view().selected);
-    view().selected = point;
-    if (!inExercise) remembered.set(point.midi, point);
-    const needsExtra = !inExercise && !nodeFor(point);
+    const previous = nodeFor(selected);
+    selected = point;
+    remembered.set(point.midi, point);
+    const needsExtra = !nodeFor(point);
     if (needsExtra || (!deferRemoval && extra !== undefined && extra !== point.midi))
       render();
     else {
@@ -304,19 +209,13 @@ export function enableStaff(onInspect, play) {
       select(match, { revealFret: false });
       return;
     }
-    if (inExercise) {
-      const current = view().selected;
-      const step =
-        exercise.points.find((p) => p.midi === midi && samePosition(current, p)) ??
-        exercise.points.find((p) => p.midi === midi);
-      if (step) return select(step);
-    }
     select(preferred(midi));
   }
 
   function setModel(model, patterns, selectedPattern) {
     state = model.state;
     t = copy[state.lang];
+    const patternChanged = pattern?.id !== selectedPattern?.id;
     pattern = selectedPattern;
     patternCount = patterns.length;
     const key = [
@@ -328,12 +227,10 @@ export function enableStaff(onInspect, play) {
       state.tonic,
       state.scale,
       state.formula,
-      pattern?.id,
     ].join('|');
     const reset = setup !== key;
     setup = key;
-    overview = practiceStaffPoints(model, pattern ? [pattern] : patterns);
-    exercise = practiceExercise(model, patterns, pattern);
+    overview = practiceStaffPoints(model, patterns);
     positions.clear();
     for (const point of model.points) {
       if (!positions.has(point.midi)) positions.set(point.midi, []);
@@ -342,55 +239,25 @@ export function enableStaff(onInspect, play) {
     if (reset) {
       remembered.clear();
       showSignature = false;
-      views = {
-        overview: emptyView(),
-        exercise: { ...emptyView(), selected: exercise.start },
-      };
-      viewport.manual = false;
-    } else {
-      for (const item of Object.values(views)) {
-        const p = item.selected;
-        if (p)
-          item.selected = positions.get(p.midi)?.find((q) => samePosition(p, q)) ?? null;
-      }
+      selected = null;
+    } else if (selected) {
+      // A pitch can occur on different strings across two fingerings.
+      // Retain the exact fret when compatible, otherwise follow the new shape.
+      selected = patternChanged
+        ? (preferred(selected.midi) ?? null)
+        : (positions.get(selected.midi)?.find((p) => samePosition(selected, p)) ?? null);
     }
-    el('view-label').textContent = t.staff.view;
-    el('overview').textContent = t.staff.overview;
-    el('exercise').textContent = t.staff.exercise;
-    el('labels-text').textContent = t.staff.labels;
     el('keys').textContent = t.staff.keyboard;
     el('earlier').setAttribute('aria-label', t.staff.earlier);
     el('later').setAttribute('aria-label', t.staff.later);
-    el('positions').setAttribute('aria-label', t.staff.positions);
-    render({ scroll: reset ? 0 : staff.scrollLeft, reveal: !viewport.manual });
-    onInspect(view().selected);
+    render({ scroll: reset ? 0 : staff.scrollLeft, reveal: false });
+    if (pattern && !selected && (reset || patternChanged)) viewport.revealPattern();
+    onInspect(selected);
   }
 
-  el('view').addEventListener('change', (event) => {
-    view().scroll = staff.scrollLeft;
-    view().manual = viewport.manual;
-    inExercise = event.target.value === 'exercise';
-    viewport.manual = view().manual;
-    render({ scroll: view().scroll, reveal: !viewport.manual });
-    onInspect(view().selected);
-  });
-  el('tab').addEventListener('click', () => {
-    tab = !tab;
-    render({ reveal: false });
-  });
-  el('labels').addEventListener('change', () => render({ reveal: false }));
   el('signature').addEventListener('click', () => {
     showSignature = !showSignature;
-    viewport.manual = true;
     render({ scroll: 0, reveal: false });
-  });
-  el('alternates').addEventListener('click', () => alternatives(el('positions').hidden));
-  el('positions').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-position]');
-    if (!button) return;
-    const point = positions.get(view().selected.midi)[Number(button.dataset.position)];
-    select(point);
-    el('alternates').focus({ preventScroll: true });
   });
 
   // Keep a temporary note mounted through the pointer's focus event. Rebuild
@@ -406,10 +273,7 @@ export function enableStaff(onInspect, play) {
     node.focus({ preventScroll: true });
     // Most browsers have already selected the position on focus. A
     // pending temporary note must stay mounted until this click arrives.
-    if (
-      !samePosition(view().selected, point) ||
-      (extra !== undefined && extra !== point.midi)
-    )
+    if (!samePosition(selected, point) || (extra !== undefined && extra !== point.midi))
       select(point);
     play(point.midi);
   });
@@ -434,7 +298,7 @@ export function enableStaff(onInspect, play) {
     event.preventDefault();
     if (!nodes[to]) return;
     nodes[to].focus({ preventScroll: true });
-    if (extra !== undefined && view().selected?.midi !== extra) render();
+    if (extra !== undefined && selected?.midi !== extra) render();
   });
   new ResizeObserver(() => {
     if (state && staff.clientWidth !== width) render();
@@ -442,13 +306,5 @@ export function enableStaff(onInspect, play) {
   coarse.addEventListener('change', () => {
     if (state) render();
   });
-  return {
-    setModel,
-    inspect,
-    highlightRoot,
-    markSounding,
-    get selected() {
-      return view().selected;
-    },
-  };
+  return { setModel, inspect, markSounding };
 }
