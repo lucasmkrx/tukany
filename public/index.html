@@ -618,6 +618,57 @@
                           data-i18n-aria="backingVolume"
                         />
                         <div class="backing-steps"></div>
+                        <div class="backing-mix">
+                          <label for="backing-mix-drums" data-i18n="backingDrums"
+                            >Drums</label
+                          >
+                          <input
+                            class="backing-slider"
+                            id="backing-mix-drums"
+                            type="range"
+                            min="0"
+                            max="100"
+                            value="100"
+                            data-mix-part="drums"
+                          />
+                          <span aria-hidden="true">100%</span>
+                          <label for="backing-mix-bass" data-i18n="backingBass"
+                            >Bass</label
+                          >
+                          <input
+                            class="backing-slider"
+                            id="backing-mix-bass"
+                            type="range"
+                            min="0"
+                            max="100"
+                            value="100"
+                            data-mix-part="bass"
+                          />
+                          <span aria-hidden="true">100%</span>
+                          <label for="backing-mix-chords" data-i18n="backingChords"
+                            >Chords</label
+                          >
+                          <input
+                            class="backing-slider"
+                            id="backing-mix-chords"
+                            type="range"
+                            min="0"
+                            max="100"
+                            value="100"
+                            data-mix-part="keys"
+                          />
+                          <span aria-hidden="true">100%</span>
+                        </div>
+                        <div class="backing-mix-footer">
+                          <span id="backing-mix-status" role="status"></span>
+                          <button
+                            type="button"
+                            id="backing-reset-mix"
+                            data-i18n="backingResetMix"
+                          >
+                            Reset mix
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -669,6 +720,18 @@
                   <strong id="backing-chord"></strong>
                   <span id="backing-notes"></span>
                   <span id="backing-count"></span>
+                  <span class="sr-only" id="backing-jam-label" data-i18n="backingHarmony"
+                    >Harmony</span
+                  >
+                  <button
+                    type="button"
+                    id="backing-jam"
+                    aria-labelledby="backing-jam-label backing-jam-value"
+                    hidden
+                  >
+                    <span id="backing-jam-value"></span>
+                    <i aria-hidden="true" class="icon fa-solid fa-chevron-down"></i>
+                  </button>
                 </div>
                 <div
                   id="backing-bars"

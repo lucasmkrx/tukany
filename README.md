@@ -116,11 +116,15 @@ for the selected scale. Practice links can specify a spelling, as in
 ### Play along with the backing band
 
 Pick a style below the fretboard. Stars in the scale picker mark suggestions
-for that style. Select a section on the progress bar and press **Play**.
-Follow the chord on the chart and its root on the neck. A dashed
-outline marks a root outside your scale. Choosing **Bass** leaves the bass
-line for you to play. See [backing tracks](docs/backing-tracks.md) for
-progressions, grooves, tempo and volume controls.
+for that style. Open **Song** above the chart to try a one- or two-chord
+jam. For a twelve-bar shuffle, try **Dominant blues** with A minor
+pentatonic. Press **Play** and follow each chord’s root on the neck.
+A dashed outline marks a root outside your scale.
+
+Open **Volume** to adjust the drums, bass and chords separately. Bass
+players start with the bass line muted. Guitarists can turn **Chords**
+down to zero to play rhythm with the bass and drums.
+See [backing tracks](docs/backing-tracks.md) for more ways to improvise.
 
 Collapse the scale picker or band to make room for the neck and staff.
 The band's Play and Stop button remains available.

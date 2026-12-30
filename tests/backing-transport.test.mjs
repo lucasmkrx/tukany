@@ -219,12 +219,12 @@ test('switching back cancels a queued chart until the downbeat is scheduled', ()
   const next = { ...backingChart(selection({ scale: 'major' }), groove, 2), take: 2 };
   schedule(0);
   clock.queueTake(next);
-  assert.equal(clock.cancelTake(), 0);
+  assert.deepEqual(clock.cancelTake(), { take: 0, jam: 'song' });
   for (let i = 1; i <= 4; i++) schedule(i / 2);
   assert.equal(clock.position(2.1).bar, 2);
   clock.queueTake(next);
   for (let i = 5; i <= 8; i++) schedule(i / 2);
-  assert.equal(clock.cancelTake(), 2);
+  assert.deepEqual(clock.cancelTake(), { take: 2, jam: 'song' });
   clock.queueTake({ bars, take: 0 });
   assert.equal(clock.position(4.1).take, 2);
   for (let i = 9; i <= 12; i++) schedule(i / 2);

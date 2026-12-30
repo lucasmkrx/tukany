@@ -6,7 +6,17 @@ import { arrange } from './backing-grooves.mjs';
 export function backingTransport(
   context,
   band,
-  { bars, groove, bpm, start, variant = 0, intensity = 1, take = 0, pass = 0 },
+  {
+    bars,
+    groove,
+    bpm,
+    start,
+    variant = 0,
+    intensity = 1,
+    take = 0,
+    jam = 'song',
+    pass = 0,
+  },
 ) {
   let time = context.currentTime + 0.075;
   let step = start * 4;
@@ -21,7 +31,7 @@ export function backingTransport(
       // A take can have a different chart length. Keep the same audio
       // clock and effects tails, then land the new tonic on beat one.
       if (queued && step % 4 === 0) {
-        ({ bars, take } = queued);
+        ({ bars, take, jam = 'song' } = queued);
         queued = null;
         step = pass = 0;
       }
@@ -49,7 +59,7 @@ export function backingTransport(
       // Only the audible beat changes the chart and fretboard. An offbeat
       // bass pickup belongs to the same chord as the preceding beat.
       if (marks.length === 48) marks.shift();
-      marks.push({ time, seconds, bar, beat, pass, take });
+      marks.push({ time, seconds, bar, beat, pass, take, jam });
       time += seconds;
       step++;
     }
@@ -88,9 +98,9 @@ export function backingTransport(
     },
     cancelTake() {
       // A downbeat already scheduled in the audio lookahead still has to
-      // play. Return its index so the switch can queue a move back from it.
+      // play. A vamp and a song can share the same progression index.
       queued = null;
-      return take;
+      return { take, jam };
     },
     setGroove(index, level) {
       // Keep the beat and bar in flight. The next unscheduled beat uses the new feel.
@@ -110,7 +120,7 @@ export function startBacking(context, band, settings, show, onFailure, drawMeter
     lastDraw = 0;
   function syncPosition(heard) {
     const mark = clock.position(heard);
-    if (mark) show(mark.bar, mark.beat, mark.pass, mark.take);
+    if (mark) show(mark.bar, mark.beat, mark.pass, mark);
   }
   function paint(now) {
     const heard = clock.outputTime();

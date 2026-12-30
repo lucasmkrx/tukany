@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { resumeAudio, suspendWhenIdle } from './audio-idle.mjs';
-import { backingProgressions } from './backing-chart.mjs';
+import { backingJams } from './backing-chart.mjs';
 import { backingSlider, backingSwitch, backingTimeline } from './backing-controls.mjs';
+import { enableBackingMix } from './backing-mix.mjs';
 import { backingPreset } from './backing-styles.mjs';
 import { bandParams, bandSettings, hasBandParams } from './band-settings.mjs';
 import { borrowedRootMarkup, pitchColor, pitchLabelColor } from './board.mjs';
@@ -47,7 +48,26 @@ function levelMeter(element) {
   };
 }
 
-export function enableBackingTracks(getState) {
+function sameChart(a, b) {
+  return a && a.jam === b.jam && a.take === b.take;
+}
+
+function chartPreview(bars) {
+  const names = bars.map((bar) => bar.label);
+  // Show the harmonic rhythm when a short song and a vamp use the
+  // same two chords. For longer songs, list the chords in order of entry.
+  if (bars.length > 4) return [...new Set(names)].join(' · ');
+  const runs = [];
+  for (const name of names) {
+    if (runs.at(-1)?.name === name) runs.at(-1).count++;
+    else runs.push({ name, count: 1 });
+  }
+  return runs
+    .map(({ name, count }) => (count === 1 ? name : name + ' × ' + count))
+    .join(' · ');
+}
+
+export function enableBackingTracks(getState, dropdowns) {
   const el = (name) => document.getElementById('backing-' + name);
   const panel = el('tracks'),
     meter = levelMeter(el('meter'));
@@ -59,6 +79,7 @@ export function enableBackingTracks(getState) {
     volume = el('volume');
   const strip = el('bars'),
     timeline = backingTimeline(el('progress'), select),
+    jamMenu = el('jam'),
     progressions = el('progressions'),
     positions = backingSwitch(progressions),
     message = el('status');
@@ -88,6 +109,10 @@ export function enableBackingTracks(getState) {
   );
   const query = new URLSearchParams(location.search);
   const saved = readSettings();
+  const mixer = enableBackingMix(el('volume-popup'), saved.mixes, () => {
+    syncMix(selection(getState()));
+    remember(false);
+  });
   const practice = bandSettings(query, selection(getState()).scaleData, saved);
   style.value = practice.style;
   volume.value = practice.volume;
@@ -105,7 +130,7 @@ export function enableBackingTracks(getState) {
   let context, decoder, instruments, band, transport, menuKey;
   let preparation = 0;
   let score,
-    charts,
+    jams,
     harmony,
     queued,
     current = 0,
@@ -117,17 +142,65 @@ export function enableBackingTracks(getState) {
     request = 0,
     failed = false;
   const labels = () => copy[getState().lang];
+  const chosen = () => queued ?? preset();
+  const chartFor = ({ jam, take }) => jams[jam][take] ?? jams[jam][0];
+
+  dropdowns.register(
+    jamMenu,
+    'backing-jam-label',
+    () => {
+      const { jam, take } = chosen();
+      return Object.keys(jams).map((value) => {
+        const { bars } = chartFor({ jam: value, take });
+        return {
+          value,
+          label: labels().backingJams[value],
+          detail: chartPreview(bars),
+          selected: value === jam,
+        };
+      });
+    },
+    (jam) => chooseChart(jam, chosen().take),
+  );
+
+  // The controls reflect the requested chart. The chord and fretboard
+  // keep following the audible chart until the band reaches the next bar.
+  function showChoices() {
+    const { jam, take } = chosen();
+    const charts = jams[jam];
+    const t = labels();
+    jamMenu.hidden = !jams.one;
+    el('jam-value').textContent = t.backingJams[jam];
+    jamMenu.setAttribute('aria-busy', String(Boolean(queued)));
+    progressions.hidden = charts.length === 1;
+    if (!progressions.hidden) {
+      charts.forEach(({ bars, preview }, index) => {
+        positions.label(
+          index,
+          preview ?? t.backingBluesForms[index],
+          bars.map((bar) => bar.label).join(' · '),
+        );
+      });
+    }
+    positions.select(take);
+    progressions.setAttribute('aria-busy', String(Boolean(queued)));
+  }
+
+  function setChart({ jam, take, style: id = style.value }) {
+    Object.assign(choices[id], { jam, take });
+  }
 
   function snapshot() {
     const active = style.value;
-    const take = queued?.take ?? preset().take;
+    const { take, jam } = chosen();
     return {
       style: active,
       volume: volume.valueAsNumber,
       muted,
+      mixes: mixer.mixes,
       choices: {
         ...choices,
-        [active]: { ...preset(), take },
+        [active]: { ...preset(), take, jam },
       },
     };
   }
@@ -171,8 +244,6 @@ export function enableBackingTracks(getState) {
     el('notes').textContent = chord.notes.join(' ');
     el('count').textContent =
       t.backingBar.replace('{n}', current + 1) + ' / ' + score.bars.length;
-    positions.select(queued?.take ?? preset().take);
-    progressions.setAttribute('aria-busy', String(Boolean(queued)));
   }
   function highlight() {
     const chord = score.bars[current];
@@ -203,10 +274,10 @@ export function enableBackingTracks(getState) {
       );
     }
   }
-  function show(bar, beat = -1, nextPass = pass, audibleTake) {
-    if (audibleTake !== undefined && audibleTake !== preset().take) {
-      if (queued?.take === audibleTake) queued = null;
-      preset().take = audibleTake;
+  function show(bar, beat = -1, nextPass = pass, audible) {
+    if (audible && !sameChart(audible, preset())) {
+      if (sameChart(queued, audible)) queued = null;
+      setChart(audible);
       render(true);
     }
     const previous = strip.children[current];
@@ -243,11 +314,22 @@ export function enableBackingTracks(getState) {
     band?.master(value);
     const mute = el('mute');
     mute.setAttribute('aria-pressed', String(value === 0));
-    const icon = 'icon fa-solid fa-' + (value ? 'volume-high' : 'volume-xmark');
-    mute.firstElementChild.className = icon;
-    el('volume-trigger').firstElementChild.className = icon;
+    mute.setAttribute('aria-label', labels().backingMute + ' · ' + value + '%');
+    const icon = (on) => 'icon fa-solid fa-' + (on ? 'volume-high' : 'volume-xmark');
+    mute.firstElementChild.className = icon(value);
+    el('volume-trigger').firstElementChild.className = icon(value && !mixer.silent);
     mute.lastElementChild.textContent = value + '%';
-    showVolume(volume.valueAsNumber, muted);
+    showVolume(volume.valueAsNumber, muted || mixer.silent);
+  }
+  function syncMix(state) {
+    const summary = mixer.show(state.instrument, labels());
+    const name = rootName(state) + ' ' + scaleName(state.scaleData, state.lang);
+    el('context').textContent = summary ? name + ' · ' + summary : name;
+    if (band) {
+      for (const [part, value] of Object.entries(mixer.levels(instruments.levels)))
+        band.volume(part, value);
+    }
+    syncVolume();
   }
   function labelGroove(index) {
     const name = labels().backingGrooves[style.value][index];
@@ -271,14 +353,14 @@ export function enableBackingTracks(getState) {
 
   function stop() {
     ++request;
-    const chosen = queued?.take;
+    const next = queued;
     queued = null;
     pending = failed = false;
     transport?.stop();
     transport = band = null;
     suspendWhenIdle(context);
-    if (chosen !== undefined) {
-      preset().take = chosen;
+    if (next) {
+      setChart(next);
       render();
     }
     renderPlay();
@@ -299,6 +381,7 @@ export function enableBackingTracks(getState) {
       intensity: preset().intensity,
       start: current,
       take: preset().take,
+      jam: preset().jam,
       pass,
     };
   }
@@ -350,9 +433,7 @@ export function enableBackingTracks(getState) {
     const { createBand, levels, startBacking } = instruments;
     transport?.stop();
     transport = null;
-    const mix = { ...levels };
-    if (getState().instrument === 'bass') mix.bass = 0;
-    band = createBand(context, bank, mix);
+    band = createBand(context, bank, mixer.levels(levels));
     syncVolume();
     try {
       transport = startBacking(context, band, settings(), show, failure, (fraction) => {
@@ -410,6 +491,7 @@ export function enableBackingTracks(getState) {
   function select(bar, nextPass = pass) {
     if (queued) {
       queued = null;
+      showChoices();
       remember();
     }
     show(bar, -1, nextPass);
@@ -443,25 +525,17 @@ export function enableBackingTracks(getState) {
       state.spelling,
     ].join('|');
     if (key !== harmony) {
-      charts = backingProgressions(state, style.value);
+      // A transposition or style change can arrive before the queued bar.
+      // Keep the choice for its original style and rebuild its pitches.
+      if (queued) setChart(queued);
+      queued = null;
+      jams = backingJams(state, style.value);
+      if (!Object.hasOwn(jams, preset().jam)) preset().jam = 'song';
       harmony = key;
     }
-    progressions.hidden = charts.length === 1;
-    if (!progressions.hidden) {
-      charts.forEach(({ bars, preview }, index) => {
-        positions.label(
-          index,
-          preview ?? t.backingBluesForms[index],
-          bars.map((bar) => bar.label).join(' · '),
-        );
-      });
-    }
-    el('context').textContent =
-      root +
-      ' ' +
-      scaleName(state.scaleData, state.lang) +
-      (state.instrument === 'bass' ? ' · ' + t.backingNoBass : '');
-    const next = charts[preset().take] ?? charts[0];
+    showChoices();
+    syncMix(state);
+    const next = chartFor(preset());
     if (score !== next) {
       score = next;
       pass = 0;
@@ -469,9 +543,6 @@ export function enableBackingTracks(getState) {
       renderBars();
       if (!fromPlayback && (transport || pending)) playTrack();
       else if (!fromPlayback) prepareOpening();
-    } else {
-      // The fretboard can be rebuilt without changing the sounding chord.
-      band?.volume('bass', state.instrument === 'bass' ? 0 : instruments.levels.bass);
     }
     for (const button of strip.children) {
       const i = Number(button.dataset.bar);
@@ -484,10 +555,11 @@ export function enableBackingTracks(getState) {
     renderPlay();
     highlight();
   }
-  progressions.addEventListener('change', async ({ target }) => {
-    const take = Number(target.value);
+  async function chooseChart(jam, take) {
+    const next = { style: style.value, jam, take, bars: chartFor({ jam, take }).bars };
+    if (sameChart(chosen(), next)) return;
     if (!transport) {
-      preset().take = take;
+      setChart(next);
       render();
       remember();
       return;
@@ -495,11 +567,11 @@ export function enableBackingTracks(getState) {
     // Replace an unplayed choice, including when the user slides back to
     // the current position. Only the latest sample load can commit a change.
     const scheduled = transport.cancelTake();
-    const next = { take, bars: charts[take].bars };
-    queued = take === scheduled && take === preset().take ? null : next;
+    queued = sameChart(scheduled, next) && sameChart(preset(), next) ? null : next;
+    showChoices();
     cue();
     remember();
-    if (take === scheduled) return;
+    if (sameChart(scheduled, next)) return;
     try {
       // Keep the current chart and root visible until the new downbeat.
       const ids = await instruments.loadOpening(
@@ -521,6 +593,9 @@ export function enableBackingTracks(getState) {
     } catch (error) {
       if (queued === next) failure(error);
     }
+  }
+  progressions.addEventListener('change', ({ target }) => {
+    chooseChart(chosen().jam, Number(target.value));
   });
   play.addEventListener('click', () => (pending || transport ? stop() : playTrack()));
   strip.addEventListener('click', (e) => {
@@ -570,7 +645,6 @@ export function enableBackingTracks(getState) {
   window.addEventListener('online', () => {
     if (warming) preload();
   });
-  syncVolume();
   const update = () => {
     const firstRender = !score;
     render();

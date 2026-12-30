@@ -9,6 +9,32 @@ beat one of each F9 bar.
 The player and its menus follow the page theme. Use the sun or moon
 button at the top of the page to switch themes during playback.
 
+## Find a jam
+
+Open **Song** above the chord chart. The menu previews the chords for
+your key, scale and style. **Cm7 × 3** means three bars of Cm7. For longer
+songs the preview lists each chord once, in the order it first appears.
+
+- **1 chord** keeps the home chord for the entire jam. Try
+  [D minor pentatonic with Sparse Funk](https://tukany.com/?key=D&scale=minor-pentatonic&style=funk&groove=2&jam=one#backing-tracks).
+  Play a two-note phrase, leave a bar open and answer with a different rhythm.
+- **2 chords** adds one change. In
+  [C Dorian with Pocket Funk on bass](https://tukany.com/?key=C&scale=dorian&instrument=bass&style=funk&jam=two#backing-tracks),
+  line up a low C with the kick. Switch to F in bar four and back to C on the repeat.
+  Both short jams keep a four-bar chart so the band can vary the groove.
+- **Song** brings back the **Progression** switch and your previous choice.
+  Select [E natural minor with Classic Rock](https://tukany.com/?key=E&scale=natural-minor&style=rock&intensity=1#backing-tracks).
+  Try the same phrase on each chord at Light intensity, then listen for
+  the extra rhythm guitar strokes at Steady.
+- **Dominant blues** appears in Blues with the named minor pentatonic
+  and minor blues scales. Try [A minor pentatonic with Shuffle](https://tukany.com/?key=A&scale=minor-pentatonic&style=blues&jam=dominant#backing-tracks).
+  Play C over A7 and bend it toward the chord’s C♯. Keep C natural over D7.
+  Switch back to **Song** to hear Am7, Dm7 and Em7 over the same twelve bars.
+
+You can switch while playing. After the sounds load, the new chart starts
+on the next downbeat. Fixed-chord studies already hold one harmony, so
+they have no **Song** menu.
+
 ## Follow the chord changes
 
 The controls sit to the left of the chart. On narrow screens the chart
@@ -50,8 +76,8 @@ The play and stop control stays available.
 The [scale chart](https://tukany.com/scale-chart/#dorian) lists both formulas.
 PDF links preserve the diagram. To share the accompaniment too, use
 **Copy practice link** beside the fretboard title. It includes the style,
-groove, progression, intensity and tempo.
-Opening a link leaves playback stopped. Volume and mute stay on the device.
+groove, harmony, progression, intensity and tempo.
+Opening a link leaves playback stopped. The mix, volume and mute stay on the device.
 
 ## Choose a progression
 
@@ -65,7 +91,8 @@ Each position plays twelve bars.
 
 For shorter charts, the switch shows four chord roots from each progression.
 If the openings repeat, it shows the last four roots. Hover over any position
-to see the full chord sequence. Single-chord exercises hide the switch.
+to see the full chord sequence. The short jams and fixed-chord exercises
+hide the switch.
 
 While playing, the band finishes the current bar once the sounds are ready.
 The chart and fretboard update together on beat one. You can
@@ -97,7 +124,8 @@ progress bar covers 16 or 24 bars.
 
 The band follows the root and scale you choose above the fretboard. Select
 [Bass](https://tukany.com/?key=C&scale=dorian&instrument=bass) to play the bass
-line yourself. The ring still marks the root. Switch back to **Guitar** to bring the bass part back.
+line yourself. The ring still marks the root. Bass starts muted for bass
+players and at full level for guitarists.
 
 - **Style** starts with a match for your scale, such as Funk for Dorian.
   The menu always lists the seven styles in alphabetical order. You can
@@ -114,12 +142,20 @@ line yourself. The ring still marks the root. Switch back to **Guitar** to bring
 - **Volume** starts at 100% on a new device. Tap the percentage to adjust it. The marks run from 0% to
   100% in 25% steps. Tap the speaker inside the popup to mute and restore the mix.
 
-Both sliders snap to nearby marks as you drag. Tap a mark to jump directly
+Under **Volume**, each part has its own slider. **100%** is the band's
+original level for that part. Set **Chords** to **0%** to take over the
+guitars and keyboards. On bass this gives you drums alone. Bring up
+**Bass** briefly to hear how the band approaches the next chord, then
+turn it down and try your own line. **Reset mix** restores the parts for
+your instrument and leaves the master volume and mute as you set them.
+Tukany remembers a separate mix for guitar and bass on this device.
+
+Tempo and master volume snap to nearby marks as you drag. Tap a mark to jump directly
 to it. The arrow keys move a focused slider by one BPM or one percentage
 point. Press **Escape** or tap outside a popup to close it.
 
-The band keeps its place in the progression when you change groove, tempo
-or intensity. Each style remembers its progression, groove and intensity.
+The band keeps its place when you change groove, tempo, intensity or mix.
+Each style remembers its harmony, progression, groove and intensity.
 Each groove remembers its own tempo. Return to the homepage on the same
 device to resume your settings. You can save multiple setups in **Favorites**.
 
@@ -141,7 +177,8 @@ C minor pentatonic leaves out D, but the band can play D as the ninth of Cm9.
 Try C major pentatonic with Soul. Play C over the opening C6/9. Hold C through
 the last G9sus and listen to it settle as the bass returns to C.
 
-All 55 named scales offer three progressions per style. The 12 arpeggios
+All 55 named scales offer three song progressions and both short jams
+in every style. The 12 arpeggios
 keep one chord so you can practice against a stable sound. Custom formulas
 stay within your selected pitches. A formula without a matching progression
 uses a single chord or root note.

@@ -164,8 +164,10 @@ and string count, regardless of what the recipient last played.
   `notes=all` reveals pitches outside the scale. In a complete practice link,
   the path sets the language. An explicit legacy `lang` overrides it on entry and is then folded into the path.
 - `style`, `groove`, `bpm`, `intensity` and `progression` reproduce the
-  active backing setup. The numbered choices start at 1. Volume,
-  mute and playback state stay local. Opening a link never starts audio.
+  active backing setup. The numbered choices start at 1. Optional
+  `jam=one`, `jam=two` or `jam=dominant` selects a different harmony.
+  An omitted or unsupported option plays the regular song. Volume,
+  mix, mute and playback state stay local. Opening a link never starts audio.
 
 A bare URL resumes saved practice. A language path such as `/fr/` or an older
 language-only link such as `/?lang=fr` opens that session in French. The root
@@ -215,7 +217,7 @@ Left-handed updates the fretboard geometry, range labels, and PDF output.
 Native radio groups expose the available string and fret counts directly.
 The full-width tuning picker includes the open pitches from lowest to highest.
 Choosing a custom tuning reveals its pitch fields in place.
-One shared listbox serves tuning, language, scale family and backing style.
+One shared listbox serves tuning, language, scale family, backing style and harmony.
 Keyboard, pointer and touch selections use the same change handlers.
 
 The formula below the fretboard title pairs each degree with its spelled note in
@@ -335,7 +337,10 @@ The [inline player](../src/backing-player.mjs) sits between the fretboard and
 the staff. The selected root, scale and style determine the
 [progression](../src/backing-chart.mjs). Its bars supply both the visible
 chord symbols and the [instrumental parts](../src/backing-grooves.mjs).
-Bass mode leaves out the bass line. The [modal palettes](../src/backing-modes.mjs)
+The [mixer](../src/backing-mix.mjs) stores separate settings for guitar and bass.
+Each slider attenuates a part from its original level. The bass part starts
+at zero for bass players. The chord slider covers the keyboards, acoustic
+and electric guitars. The [modal palettes](../src/backing-modes.mjs)
 pair scale positions with specific chord qualities and a form for each style.
 Arpeggios and custom formulas without a progression use a single harmony.
 See [Playing with the backing band](backing-tracks.md).
@@ -350,7 +355,7 @@ scale intact.
 
 Each style offers three grooves. [Starting settings](backing-research.md)
 depend on the active scale when the style is first chosen. The player saves
-the progression, groove and intensity for each style, plus a tempo for each
+the harmony, progression, groove and intensity for each style, plus a tempo for each
 groove, in `tukany.band.v1`. A bare visit restores those preferences. Shared
 setups use the values in the link and defaults for omitted musical choices.
 Changing groove, tempo or intensity preserves the current playback position. The arranger
@@ -383,8 +388,12 @@ returns to the verse with a variation. Each section button maps its first
 bar to a chart position and pass within the current variation. This lets
 the two turnarounds share the same chords and start on different passes.
 
-The **Progression** switch offers three charts when the harmony changes. Each
-style remembers its selected position. Choosing a chart during playback
+The **Song** menu includes four-bar tonic and two-chord jams for named
+scales. The planner chooses their degrees before calculating voicings
+and bass pickups. **Dominant blues** borrows major thirds only for the
+named minor pentatonic and minor blues scales in Blues.
+The **Progression** switch offers three charts for **Song** and **Dominant blues**.
+Each style remembers its selected position. Choosing a chart during playback
 prepares the opening sounds while the current chart continues. A later
 selection cancels an earlier one until its first beat is scheduled. The
 [transport](../src/backing-transport.mjs) switches on a downbeat, keeping

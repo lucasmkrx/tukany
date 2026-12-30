@@ -154,6 +154,39 @@ test('light and strong settings change dynamics and density without moving the d
   }
 });
 
+test('Light gives every rock and metal riff more space without losing the downbeat or final chord', () => {
+  for (const groove of ['rock', 'metal']) {
+    for (const variant of [0, 1, 2]) {
+      const counts = [0, 0];
+      const length = 4;
+      for (let i = 0; i < 32; i++) {
+        const bar = i % length;
+        const pass = Math.floor(i / length);
+        const attacks = [0, 1].map((intensity) => {
+          const events = grooveBar(groove, variant, 120, bar, {
+            pass,
+            length,
+            intensity,
+          });
+          const guitar = events.filter((event) => event.guitar);
+          const steps = new Set(guitar.map((event) => event.step));
+          assert.ok(steps.has(0));
+          counts[intensity] += steps.size;
+          return guitar;
+        });
+        if (phraseFor(bar, pass, length).end) {
+          const [light, steady] = attacks;
+          const landing = steady.at(-1).step;
+          const held = light.filter((event) => event.step === landing);
+          assert.equal(held.length, 3);
+          assert.ok(held.every((event) => event.offset + event.duration > 1.9));
+        }
+      }
+      assert.ok(counts[0] < counts[1], groove + ' ' + variant);
+    }
+  }
+});
+
 test('all rhythm and intensity combinations respect the bar, pitch and sample limits', () => {
   const options = [0, 1, 2].flatMap((variant) =>
     [0, 1, 2].map((intensity) => ({ variant, intensity })),

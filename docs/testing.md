@@ -247,6 +247,11 @@ without changing the files used by the other tests.
 - Switch between light and dark themes during playback. The backing
   panel, chord grid, style menu and tempo and volume sliders should
   follow the theme without resetting the bar or the settings.
+- In C Dorian Funk open **Song**, switch to **1 chord** and check for
+  four Cm7 bars. Choose **2 chords** for three Cm7 bars and one F9.
+  Return to **Song** and check that the previous progression returns.
+  In A minor pentatonic Blues, select **Dominant blues** for A7, D7
+  and E7. Save a favorite and check that it reopens with the same harmony.
 - Open E Phrygian on a fresh page and check that Metal is selected. On a
   desktop, open **Style** and verify that all seven options fit without
   scrolling in alphabetical order from Blues to Soul. Choose Blues and
@@ -294,8 +299,12 @@ without changing the files used by the other tests.
   intensity, try the other six styles and return to Funk. Confirm that Pocket,
   its tempo and the selected intensity return. Check the groove and intensity
   labels at phone width in every language.
-- Switch to bass and check that the bass line drops out. Switch back to guitar
-  and check that it returns. Change the root and scale, then open a custom
+- Start with **Reset mix** in **Volume** for each instrument. In guitar mode
+  turn **Chords** down to zero. Listen for bass and drums. Switch to bass
+  and check that the bass line drops out and the chords return. Turn
+  **Chords** down again for drums alone. Restore the default bass mix,
+  then switch back to guitar and check that you still hear bass and drums.
+  Change the root and scale, then open a custom
   formula. Check that the progression follows the selection and the player
   works in a translated edition. Verify that the sound files come from Tukany.
 - In a fresh browser profile, open the explorer and watch the network panel.

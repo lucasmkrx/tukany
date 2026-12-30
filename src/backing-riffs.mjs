@@ -3,11 +3,13 @@
 // Each two-bar guitar figure sits over its groove's kick and bass. The reply
 // keeps the opening of both bars. From beat three the players answer together.
 // Guitar rows are [sixteenth, length, strings], bass rows [sixteenth, tone, length].
+// Light leaves selected attacks to the rhythm section, one list per bar.
 // prettier-ignore
 const riffs = {
   rock: [
     { // Backbeat. Low downstroke, high upstroke, then lean into the next two.
       landing: 8,
+      lightRests: [[4,14], [12]],
       chorus: [
         [[0,5.6],[6,1.5,'high'],[8,5.5],[14,1.5,'octave']],
         [[0,1.6],[2,5.5],[8,1.5,'high'],[10,5.5]],
@@ -25,6 +27,7 @@ const riffs = {
     },
     { // Half-time. Let the snare answer the long chord on beat three.
       landing: 10,
+      lightRests: [[6,11], [14]],
       chorus: [
         [[0,7.5],[8,3.5,'high'],[12,3.5]],
         [[0,2.5],[3,6.5],[10,3.5],[14,1.4,'octave']],
@@ -42,6 +45,7 @@ const riffs = {
     },
     { // Driving eighths. Two clipped low notes frame the ringing treble pair.
       landing: 12,
+      lightRests: [[2,10], [2,10]],
       chorus: [
         [[0,3.5],[4,1.6],[6,1.6,'high'],[8,3.5],[12,1.6],[14,1.6,'high']],
         [[0,1.6],[2,1.4,'mute'],[4,1.6],[6,3.5],[10,1.4,'mute'],[12,3.4]],
@@ -61,6 +65,7 @@ const riffs = {
   metal: [
     { // Gallop. Mirror the pair of short chugs around the backbeat.
       landing: 12,
+      lightRests: [[4,10,11], [10,11]],
       chorus: [
         [[0,1.6],[2,0.7,'mute'],[3,0.7,'mute'],[4,1,'mute'],[6,1.6],[8,1.5,'mute'],[10,0.7,'mute'],[11,0.7,'mute'],[12,3.5]],
         [[0,1.5],[2,3.5,'octave'],[6,3.4],[10,0.7,'mute'],[11,0.7,'mute'],[14,1.5]],
@@ -78,6 +83,7 @@ const riffs = {
     },
     { // Breakdown. The 3+3 accents leave room around the half-time snare.
       landing: 10,
+      lightRests: [[9,11], [6,14]],
       chorus: [
         [[0,2.6],[3,1.2,'mute'],[6,2.6],[11,0.7,'mute'],[12,3.5]],
         [[0,0.7,'mute'],[1,4.4],[6,2.6,'high'],[10,3.6],[14,1.2,'mute']],
@@ -95,6 +101,7 @@ const riffs = {
     },
     { // Double kick. Let the feet carry the sixteenths under longer chords.
       landing: 12,
+      lightRests: [[6,10,14], [2,10]],
       chorus: [
         [[0,3.5],[4,1.2,'mute'],[6,1.3,'mute'],[8,5.5],[14,1.5,'high']],
         [[0,3.5],[4,1.2,'mute'],[6,3.5],[10,1.2,'mute'],[12,3.5]],
@@ -135,6 +142,8 @@ export function riffParts({
     chords = chords.filter(([step]) => step < 8).concat(reply.chords);
     if (reply.kicks) kicks = kicks.filter((step) => step < 8).concat(reply.kicks);
   }
+
+  if (light) chords = chords.filter(([step]) => !riff.lightRests[row].includes(step));
 
   // Trade registers on each return. Open up the low dyad for the chorus,
   // preserving the picking rhythm and the pockets for the soloist.

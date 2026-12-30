@@ -3,13 +3,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mod, parseTonic, SCALES, selection } from '../src/music.mjs';
-import { backingChart, backingProgressions } from '../src/backing-chart.mjs';
+import { backingChart, backingJams, backingProgressions } from '../src/backing-chart.mjs';
 
 const grooves = ['blues', 'rock', 'metal', 'bossa', 'funk', 'soul', 'swing'];
 
 function labels(scale, groove, root = 0) {
   const { bars } = backingChart(selection({ root, scale }), groove);
   return bars.map((bar) => bar.label).join(' ');
+}
+
+function checkJams(jams, { id, family }, root, groove) {
+  const context = `${id} ${root} ${groove}`;
+  const dominant = groove === 'blues' && ['minor-pentatonic', 'minor-blues'].includes(id);
+  assert.equal(jams.dominant?.length, dominant ? 3 : undefined, context);
+  if (family === 'arpeggio') {
+    assert.deepEqual(Object.keys(jams), ['song'], context);
+    assert.equal(jams.song.length, 1, context);
+    return;
+  }
+  assert.equal(jams.song.length, 3, context);
+  for (const [jam, count] of [
+    ['one', 1],
+    ['two', 2],
+  ]) {
+    assert.equal(jams[jam].length, 1, context);
+    const { bars } = jams[jam][0];
+    assert.equal(bars.length, 4, context);
+    assert.equal(bars[0].label, jams.song[0].bars[0].label, context);
+    assert.equal(new Set(bars.map((bar) => bar.tones[0])).size, count, context);
+    assert.equal(new Set(bars.map((bar) => bar.label)).size, count, context);
+  }
+  const sequences = Object.values(jams)
+    .flat()
+    .map(({ bars }) => bars.map((bar) => bar.label).join(' '));
+  assert.equal(new Set(sequences).size, sequences.length, context);
 }
 
 test('chords are playable, spelled and in scale across every key, scale and groove', () => {
@@ -24,9 +51,9 @@ test('chords are playable, spelled and in scale across every key, scale and groo
     for (let root = 0; root < 12; root++) {
       const state = selection({ root, scale: id });
       for (const groove of grooves) {
-        const charts = backingProgressions(state, groove);
-        assert.equal(charts.length, family === 'arpeggio' ? 1 : 3, id + ' ' + groove);
-        for (const { bars } of charts) {
+        const jams = backingJams(state, groove);
+        checkJams(jams, state.scaleData, root, groove);
+        for (const { bars } of Object.values(jams).flat()) {
           assert.ok([4, 8, 12].includes(bars.length));
           assert.equal(bars[0].tones[0], root);
           for (const [i, { tones, keys, notes, label }] of bars.entries()) {
@@ -55,9 +82,55 @@ test('chords are playable, spelled and in scale across every key, scale and groo
                 offsets.every((n) => intervals.includes(n)),
                 context,
               );
+            if (groove === 'swing' && family !== 'arpeggio') {
+              const target = bars[(i + 1) % bars.length].tones[0];
+              const steps = [-2, -1, 1, 2].filter((n) =>
+                intervals.includes(mod(target + n - root)),
+              );
+              assert.deepEqual(bars[i].approach, { target, steps }, context);
+            }
             if (family === 'arpeggio') assert.deepEqual(offsets, intervals, context);
           }
         }
+      }
+    }
+  }
+});
+
+test('two-chord jams bring out the mode and leave room for the return', () => {
+  for (const [scale, groove, expected] of [
+    ['dorian', 'funk', 'Cm7 Cm7 Cm7 F9'],
+    ['natural-minor', 'funk', 'Cm9 Cm9 Fm9 Fm9'],
+    ['natural-minor', 'rock', 'C5 C5 A♭5 A♭5'],
+    ['mixolydian', 'soul', 'C9 C9 B♭maj7 B♭maj7'],
+    ['harmonic-minor', 'bossa', 'CmΔ7 CmΔ7 G7♭9 G7♭9'],
+    ['phrygian', 'metal', 'C5 C5 D♭5 D♭5'],
+    ['lydian', 'swing', 'Cmaj7 Cmaj7 D9 D9'],
+    ['whole-tone', 'funk', 'Caug Caug Caug D7♭5'],
+    ['major-pentatonic', 'soul', 'C6/9 C6/9 Fmaj9 Fmaj9'],
+    ['minor-blues', 'blues', 'Cm7 Cm7 Fm7 Fm7'],
+  ]) {
+    const { two } = backingJams(selection({ scale }), groove);
+    assert.equal(two[0].bars.map((bar) => bar.label).join(' '), expected, scale);
+  }
+});
+
+test('dominant blues keeps all three 12-bar forms alongside minor blues', () => {
+  for (const scale of ['minor-pentatonic', 'minor-blues']) {
+    const state = selection({ root: 9, scale });
+    const { song, dominant } = backingJams(state, 'blues');
+    assert.deepEqual(song, backingProgressions(state, 'blues'));
+    for (const [take, { bars, preview }] of dominant.entries()) {
+      assert.equal(preview, undefined);
+      assert.equal(bars.length, 12);
+      for (const [i, { label, tones }] of bars.entries()) {
+        const minor = song[take].bars[i];
+        assert.equal(minor.label, label.replace('7', 'm7'));
+        assert.equal(tones[0], minor.tones[0]);
+        assert.deepEqual(
+          tones.map((tone) => mod(tone - tones[0])),
+          [0, 4, 7, 10],
+        );
       }
     }
   }
@@ -138,6 +211,7 @@ test('custom formulas preserve the selected pitches from a lone note to a full m
     '1 5',
     '1 3 #5',
     '1 b3 4 5 b7',
+    '1 b3 4 b5 5 b7',
     '1 2 b3 4 5 6 b7',
   ]) {
     const state = selection({
@@ -148,9 +222,14 @@ test('custom formulas preserve the selected pitches from a lone note to a full m
       formula,
     });
     for (const groove of grooves) {
-      const { bars } = backingChart(state, groove);
+      const jams = backingJams(state, groove);
+      const { bars } = jams.song[0];
+      assert.equal(jams.dominant, undefined);
+      if (jams.song.length === 1) assert.deepEqual(Object.keys(jams), ['song']);
       assert.equal(bars[0].notes[0], 'D♭');
-      for (const bar of bars) {
+      for (const bar of Object.values(jams)
+        .flat()
+        .flatMap((chart) => chart.bars)) {
         assert.ok(
           bar.tones.every((pc) => state.scaleData.intervals.includes(mod(pc - 1))),
         );
@@ -159,8 +238,8 @@ test('custom formulas preserve the selected pitches from a lone note to a full m
       if (formula === '1') assert.deepEqual(bars[0].tones, [1]);
       if (formula === '1 2 b3 4 5 6 b7') {
         assert.deepEqual(
-          bars,
-          backingChart(selection({ ...state, scale: 'dorian' }), groove).bars,
+          jams,
+          backingJams(selection({ ...state, scale: 'dorian' }), groove),
         );
       }
     }
@@ -175,8 +254,8 @@ test('custom bebop and chromatic formulas can use a complete parent scale', () =
     const named = selection({ scale: scale.id });
     for (const groove of grooves) {
       assert.deepEqual(
-        backingProgressions(custom, groove),
-        backingProgressions(named, groove),
+        backingJams(custom, groove),
+        backingJams(named, groove),
         scale.id + ' ' + groove,
       );
     }

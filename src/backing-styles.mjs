@@ -95,5 +95,5 @@ export function backingPreset(style, scale) {
     // Slow blues, Soft, Sparse, Two-feel, Half-time or Breakdown.
     variant = 1;
   }
-  return { variant, tempos, intensity: study ? 0 : 1, take: 0 };
+  return { variant, tempos, intensity: study ? 0 : 1, take: 0, jam: 'song' };
 }

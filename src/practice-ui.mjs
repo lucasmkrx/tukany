@@ -243,7 +243,9 @@ function describe(element, query, lang) {
     variant,
     t.backingDynamics[Number(params.get('intensity')) - 1],
     params.has('bpm') && params.get('bpm') + ' BPM',
-    params.has('progression') &&
+    Object.hasOwn(t.backingJams, params.get('jam')) && t.backingJams[params.get('jam')],
+    !['one', 'two'].includes(params.get('jam')) &&
+      params.has('progression') &&
       t.backingProgressionLabel + ' ' + params.get('progression'),
   ]
     .filter(Boolean)

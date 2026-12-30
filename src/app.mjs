@@ -85,7 +85,7 @@ let family = initialScaleFamily(state.scale),
 const $ = (id) => document.getElementById(id);
 const dropdowns = createDropdowns();
 const staff = enableStaff(inspectNote, soundNote);
-const renderBackingTracks = enableBackingTracks(() => state);
+const renderBackingTracks = enableBackingTracks(() => state, dropdowns);
 const explorerTools = enableExplorerTools({
   getState: () => state,
   chooseScale(id) {

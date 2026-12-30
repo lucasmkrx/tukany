@@ -7,6 +7,39 @@ The references below explain the techniques that informed them. For a
 short listening exercise, [compare C Dorian and C natural minor](backing-tracks.md#compare-two-scales-on-the-same-root)
 over the first Funk progression.
 
+## Choosing an improvisation setup
+
+Three questions guided the review. Can the player settle into a groove
+without chasing changes? Can they hear which note makes the next chord
+different? Can they take over a part without stopping the band?
+
+- [StudyBass Jam](https://www.studybass.com/tools/jam-tracks/) offers individual
+  chords, progressions and drum grooves. [Marc Schonbrun’s one-chord lesson](https://www.premierguitar.com/lessons/kick-out-the-jams-one-chord-monte)
+  explores how different scales sound over a fixed chord. Tukany's **1 chord**
+  keeps the home harmony while the drummer, bass and chord parts vary over
+  four bars. Try leaving the second and fourth bars empty.
+- [Ted Pease on modal harmony](https://online.berklee.edu/takenote/harmonic-considerations-modal-harmony/)
+  describes the notes that distinguish a mode. **2 chords** pairs the
+  tonic with a contrasting chord. Try E Phrygian in Metal for E5 and F5,
+  or C Dorian in Funk for Cm7 and F9. Most pairs split four bars evenly.
+  If the first song already does that, the jam gives the tonic three bars
+  and the reply one.
+- [Pat Smith’s blues jam lesson](https://www.premierguitar.com/goin-to-the-blues-jam-part-2)
+  covers minor pentatonic over both minor and dominant harmony.
+  [JustinGuitar](https://www.justinguitar.com/guitar-lessons/arpeggios-why-how-which-when-ar-101)
+  connects the A7, D7 and E7 arpeggios to pentatonic improvisation.
+  **Dominant blues** lets a player hear that change of thirds while
+  keeping the twelve-bar form and the same scale on the neck.
+- [iReal Pro’s mixer guide](https://www.irealpro.com/learn/customize-your-backing-tracks/)
+  shows how to take over a chord or bass part. [StudyBass on the kick and backbeat](https://www.studybass.com/lessons/meter/common-beat-terms/)
+  explains the rhythmic relationship between bass and drums. In Tukany,
+  lower **Chords** in **Volume** to practice rhythm guitar with bass and
+  drums, or play bass against just the kit.
+
+The example tempos and chord pairings are starting points. The quickest
+comparison is to play one phrase, change just the harmony or mix and play
+it again. See [Find a jam](backing-tracks.md#find-a-jam) for playable setups.
+
 ## Starting tempos
 
 Each cell gives the groove name and beats per minute. When a style opens
@@ -35,7 +68,7 @@ exceptions below.
   keeps a custom formula's harmony within its selected pitches, even when
   a named pentatonic or blues scale would use extra chord tones.
 - The band chooses these defaults on the first visit to a style. The player
-  remembers changes per style and tempo per groove until the page reloads.
+  remembers changes per style and tempo per groove on this device.
   Volume starts at 100%. Intensity changes the playing, leaving BPM alone.
 
 ## Harmony and phrasing
@@ -94,7 +127,16 @@ and [Sound On Sound on kick and bass](https://www.soundonsound.com/techniques/mi
 
 - The [chart tests](../tests/backing-chart.test.mjs) cover all 12 roots,
   seven styles and 67 catalog entries. Each of the 55 scales offers three
-  progressions. The 12 arpeggios hold one harmony each.
+  song progressions and two short jams. The 12 arpeggios hold one harmony each.
+- Over 32 bars, the six Rock and Metal grooves at Light use 19–32% fewer
+  rhythm guitar attacks than Steady. Count a simultaneous strum as one
+  attack. The [groove tests](../tests/backing-grooves.test.mjs) check the
+  downbeats, final sustained chord and relative attack counts.
+- In a 48 kHz stereo browser render of all 21 grooves, each example played
+  eight bars or a full twelve-bar blues. The guitar and bass practice
+  mixes produced 42 excerpts. The highest sample peak before AAC encoding
+  was −3.53 dBFS, in the bass practice mix of E Mixolydian Boogie at 132 BPM.
+  These checks used the starting tempos and a mix of Light and Steady settings.
 - In a previous 48 kHz stereo browser render, the opening two bars of each of the
   469 style and scale combinations in C produced audio. The highest sample
   peak was −4.1 dBFS at the starting settings.

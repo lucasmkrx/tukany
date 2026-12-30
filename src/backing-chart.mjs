@@ -34,10 +34,12 @@ const shapes = {
 };
 
 // One scale degree per bar. Each list of chord qualities starts at degree one.
+// The vamp pairs the tonic with a degree that brings out the mode's color.
 // The blues form has its own tonic, subdominant and turnaround qualities.
 const forms = {
   major: {
     chords: ['maj7', 'm7', 'm7', 'maj7', '9', 'm7'],
+    vamp: 4,
     bars: '1625',
     funk: '1125',
     soul: '14364125',
@@ -49,6 +51,7 @@ const forms = {
   },
   'natural-minor': {
     chords: ['m9', 'm7♭5', 'maj7', 'm7', 'm7', 'maj7', '7'],
+    vamp: 6,
     bars: '16451345',
     funk: '1147',
     soul: '1436',
@@ -60,6 +63,7 @@ const forms = {
   },
   dorian: {
     chords: ['m7', 'm7', 'maj7', '9', 'm7', 'm7♭5', 'maj7'],
+    vamp: 4,
     bars: '14143214',
     funk: '1144',
     soul: '1147',
@@ -71,6 +75,7 @@ const forms = {
   },
   mixolydian: {
     chords: ['9', 'm7', 'm7♭5', 'maj7', 'm7', 'm7', 'maj7'],
+    vamp: 7,
     bars: '17415471',
     funk: '1174',
     soul: '1417',
@@ -82,6 +87,7 @@ const forms = {
   },
   phrygian: {
     chords: ['m7', 'maj7', '7', 'm7', 'm7♭5', 'maj7', 'm7'],
+    vamp: 2,
     bars: '12147621',
     metal: '1121',
     funk: '1122',
@@ -89,14 +95,16 @@ const forms = {
   },
   lydian: {
     chords: ['maj7', '9', 'm7', 'm7♭5', 'maj7'],
+    vamp: 2,
     bars: '12125132',
     rock: '1252',
     funk: '1122',
     soul: '1215',
   },
-  locrian: { chords: ['m7♭5', 'maj7'], bars: '1121' },
+  locrian: { chords: ['m7♭5', 'maj7'], vamp: 2, bars: '1121' },
   'harmonic-minor': {
     chords: ['m', 'm7♭5', 'aug', 'm7', '7', 'maj7'],
+    vamp: 5,
     bars: '1645',
     bossa: '1425',
     swing: '1251',
@@ -104,6 +112,7 @@ const forms = {
   },
   'melodic-minor': {
     chords: ['m6', 'm7', 'aug', '9', '7'],
+    vamp: 5,
     bars: '1245',
     swing: '1251',
     funk: '1144',
@@ -111,6 +120,7 @@ const forms = {
   },
   'phrygian-dominant': {
     chords: ['7', 'maj7', 'dim', 'm'],
+    vamp: 2,
     bars: '1242',
     funk: '1124',
     metal: '1214',
@@ -347,7 +357,23 @@ function chordQuality(id, groove, degree, original, next, lead) {
   return original;
 }
 
-export function backingChart(state, groove, take = 0) {
+// Swing pickups and voicings depend on the return to bar one. Choose the
+// whole vamp before spelling and voicing the chords. In the modal palettes
+// the first move away from home is the characteristic contrast.
+function vampDegrees(degrees, form, degree) {
+  const tonic = degrees[0];
+  const contrast = form
+    ? [degree, form.chords[degree - 1]]
+    : degrees.find(([n]) => n !== 1);
+  const vamp = [tonic, tonic, contrast, contrast];
+  // A few songs already split the four bars evenly (e.g. Dorian Funk).
+  // Give the player one more bar on the tonic and a quick answer instead.
+  if (degrees.length === 4 && degrees.every(([n], i) => n === vamp[i][0]))
+    vamp[2] = tonic;
+  return vamp;
+}
+
+function planChart(state, groove, take, jam) {
   const { root, scaleData } = state;
   const leadId = catalogScale(scaleData).id;
   // A custom bebop or chromatic formula already contains its parent.
@@ -363,14 +389,22 @@ export function backingChart(state, groove, take = 0) {
   const form = forms[id];
   const blues = groove === 'blues' && form?.blues;
   const dominantBlues =
-    blues && ['major-blues', 'major-pentatonic', 'chromatic'].includes(leadId);
+    jam === 'dominant' ||
+    ['major-blues', 'major-pentatonic', 'chromatic'].includes(leadId);
   const modal = modalChanges(id, groove, take);
-  const degrees =
+  let degrees =
     modal ??
     [...formFor(id, form, groove, blues, take)].map((degree) => [
       Number(degree),
       form?.chords[degree - 1],
     ]);
+  if (jam === 'one') degrees = Array(4).fill(degrees[0]);
+  if (jam === 'two') {
+    // In Funk the minor iv answers Dorian's major IV over the same bass roots.
+    const degree =
+      blues || (id === 'natural-minor' && groove === 'funk') ? 4 : form?.vamp;
+    degrees = vampDegrees(degrees, form, degree);
+  }
   const spelling = state.spelling === 'both' ? 'key' : state.spelling;
   const names = spellScale({
     ...state,
@@ -418,6 +452,10 @@ export function backingChart(state, groove, take = 0) {
   return { bars };
 }
 
+export function backingChart(state, groove, take = 0) {
+  return planChart(state, groove, take, 'song');
+}
+
 // Show a short, distinct root sequence for each position. Some swing charts
 // share their opening four bars, so compare the closing line in that case.
 export function backingProgressions(state, groove) {
@@ -432,4 +470,22 @@ export function backingProgressions(state, groove) {
     bars,
     preview: distinct ? openings[index] : roots(bars.slice(-4)),
   }));
+}
+
+export function backingJams(state, groove) {
+  const song = backingProgressions(state, groove);
+  if (song.length === 1) return { song };
+  const jams = {
+    song,
+    one: [planChart(state, groove, 0, 'one')],
+    two: [planChart(state, groove, 0, 'two')],
+  };
+  // Offer the minor-against-major blues sound alongside the minor forms.
+  // Custom formulas and natural minor keep their selected pitches.
+  if (
+    groove === 'blues' &&
+    ['minor-pentatonic', 'minor-blues'].includes(state.scaleData.id)
+  )
+    jams.dominant = song.map((_, take) => planChart(state, groove, take, 'dominant'));
+  return jams;
 }

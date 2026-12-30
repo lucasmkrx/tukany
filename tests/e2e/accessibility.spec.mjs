@@ -33,6 +33,19 @@ test('axe checks the explorer with a selected left-handed pattern', async ({ pag
   await checkAccessibility(page);
 });
 
+test('the harmony menu and live mixer have accessible names and controls', async ({
+  page,
+}) => {
+  await page.goto('/?key=A&scale=minor-pentatonic&style=blues#backing-tracks');
+  await page.addScriptTag({ path: axePath });
+  for (const button of ['#backing-jam', '#backing-volume-trigger']) {
+    await page.locator(button).click();
+    await expect(page.locator(button)).toHaveAttribute('aria-expanded', 'true');
+    await checkAccessibility(page);
+    await page.keyboard.press('Escape');
+  }
+});
+
 test.describe('touch controls', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 

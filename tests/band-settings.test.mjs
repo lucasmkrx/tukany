@@ -60,3 +60,27 @@ test('retired practice settings leave the saved band unchanged and stay out of n
   assert.deepEqual(bandSettings(query, major, saved), current);
   assert.equal(bandParams(saved).toString(), edited.toString());
 });
+
+test('jam links preserve the selected song progression and keep the local mix private', () => {
+  for (const jam of ['one', 'two', 'dominant']) {
+    const params = new URLSearchParams('style=blues&progression=2&jam=' + jam);
+    const scale = selection({ scale: 'minor-pentatonic' }).scaleData;
+    const saved = bandSettings(params, scale);
+    assert.equal(saved.choices.blues.jam, jam);
+    const home = bandSettings(new URLSearchParams(), scale, saved);
+    assert.deepEqual(home, saved);
+    const link = bandParams({ ...home, mixes: { bass: { bass: 45 } } });
+    assert.equal(
+      link.toString(),
+      'style=blues&groove=1&bpm=88&intensity=2&progression=2&jam=' + jam,
+    );
+    assert.deepEqual(bandSettings(link, scale), saved);
+    const diagram = bandSettings(new URLSearchParams('key=C'), scale, saved);
+    assert.equal(diagram.choices.blues.jam, 'song');
+  }
+  for (const jam of ['__proto__', 'constructor', 'all', '']) {
+    const settings = bandSettings(new URLSearchParams({ jam }), major);
+    assert.equal(settings.choices.rock.jam, 'song');
+    assert.equal(bandParams(settings).has('jam'), false);
+  }
+});
