@@ -667,6 +667,37 @@ test('the formula ascends from the root even when the selected pattern starts lo
   }
 });
 
+test('PDF downloads fit in one row on desktop and stack on phones', async ({ page }) => {
+  await page.goto(url());
+  const panel = page.locator('#pdf-export');
+  const choices = panel.getByRole('button');
+  await expect(choices).toHaveCount(4);
+  for (const [width, columns] of [
+    [1360, 4],
+    [768, 2],
+    [390, 1],
+    [320, 1],
+  ]) {
+    await page.setViewportSize({ width, height: 850 });
+    const boxes = await choices.evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect().toJSON()),
+    );
+    expect(new Set(boxes.map(({ x }) => x)).size).toBe(columns);
+    expect(new Set(boxes.map(({ y }) => y)).size).toBe(4 / columns);
+    for (const box of boxes) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
+  }
+  await expect(choices.first()).toHaveAccessibleName(
+    /Practice chart.*C Major.*Download PDF/,
+  );
+  await expect(choices.last()).toHaveAccessibleDescription(
+    'Compare scales and arpeggios on C',
+  );
+});
+
 test.describe('PDF download with a stalled script', () => {
   test.use({ serviceWorkers: 'block' });
   test('PDF downloads share a saved paper size and support cancellation', async ({
@@ -699,16 +730,16 @@ test.describe('PDF download with a stalled script', () => {
     await expect(page.locator('#pdf-export button:visible')).toHaveCount(4);
     await expect(sheet).toContainText('1 página');
     await expect(sheet).toContainText('A Menor armónica');
-    await expect(keys).toContainText('Menor armónica en las 12 tonalidades');
-    await expect(keys).toContainText('12 mapas de escala · 14 páginas');
+    await expect(keys).toContainText('Menor armónica en las 12 tonalidades · 14 páginas');
     await expect(page.locator('#compare-root')).toHaveText(
       'Compara escalas y arpegios en A',
     );
-    await expect(family).toContainText('9 páginas');
-    await expect(catalog).toContainText('70 páginas');
+    await expect(family).toContainText('A · 7 mapas de escala · 9 páginas');
+    await expect(catalog).toContainText('A · 67 mapas de escala · 70 páginas');
     expect(generatorRequests).toHaveLength(0);
     await family.click();
     await expect(family).toContainText('Cancelar');
+    await expect(family.locator('.export-verb')).not.toHaveClass(/sr-only/);
     await expect(keys).toBeDisabled();
     await expect(catalog).toBeDisabled();
     await expect(paper.getByRole('radio', { name: 'A4' })).toBeDisabled();

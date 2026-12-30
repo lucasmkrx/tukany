@@ -488,7 +488,7 @@ input[type='checkbox'] {
   text-align: center;
 }
 .site-header {
-  padding-block-start: clamp(16px, 2.5vw, 28px);
+  padding-block: clamp(8px, 1.25vw, 14px);
   background: var(--header-background);
   border-bottom: 1px solid var(--rule);
 }
@@ -592,7 +592,7 @@ input::placeholder {
   align-items: flex-start;
   gap: calc(var(--wordmark-height) * 0.12);
   margin-inline-start: calc(-1 * var(--brand-inset));
-  padding: 6px var(--brand-inset);
+  padding: 4px var(--brand-inset);
   border-radius: 12px;
   text-decoration: none;
 }
@@ -600,14 +600,11 @@ input::placeholder {
 .brand-wordmark {
   display: block;
   width: auto;
-}
-.brand-icon {
-  height: calc(var(--wordmark-height) * 0.75);
+  height: var(--wordmark-height);
 }
 .brand-wordmark {
-  height: var(--wordmark-height);
   /* The capital T ends 73% down the SVG. Align its foot with the toucan's tail. */
-  margin-block-start: calc(var(--wordmark-height) * 0.02);
+  margin-block-start: calc(var(--wordmark-height) * 0.27);
 }
 :root[data-theme='dark'] .brand-icon {
   content: url('./assets/tukany-logo-dark.svg');
@@ -3413,17 +3410,29 @@ input.backing-slider[type='range'] {
   color: var(--error) !important;
 }
 .export-panel {
-  padding: 20px;
+  container-type: inline-size;
+  min-width: 0;
+  padding: 12px 20px 10px;
+  scroll-margin-top: 14px;
 }
 .export-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 18px;
+  gap: 6px 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
 }
 .export-header .settings-heading {
   margin: 0;
+}
+.export-setup {
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .export-paper {
   display: flex;
@@ -3448,104 +3457,158 @@ input.backing-slider[type='range'] {
 }
 .export-cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 6px 12px;
+  margin: 4px -10px 0;
 }
 .export-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  padding: 17px 20px 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
   min-width: 0;
-  border: 1px solid var(--control-border);
+  border: 0;
   border-radius: 10px;
-  background: var(--subtle);
+  background: transparent;
   color: var(--ink);
   text-align: start;
   overflow-wrap: anywhere;
 }
-.export-card[data-export='selected'] {
-  border-color: var(--hover-border);
-  background: var(--paper);
+.export-card:is(:hover:enabled, :focus-visible) {
+  background: var(--subtle);
 }
-.export-card:hover:enabled {
-  border-color: var(--hover-border);
-  background: var(--pale);
+.export-cover {
+  position: relative;
+  display: block;
+  width: 35px;
+  border-radius: 2px 5px 5px 2px;
+  box-shadow:
+    0 1px 0 #fff5e1,
+    0 2px 0 #aaa396,
+    0 3px 5px #1c14162b;
+  transition: transform 180ms ease;
 }
-.export-scope,
-.export-action {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--accent);
-  font-weight: 600;
+.export-cover svg {
+  display: block;
+  width: 100%;
+  border-radius: inherit;
+  overflow: hidden;
 }
-.export-scope,
-.export-setup {
-  font-size: 13px;
+.export-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #1b151317;
+  background: linear-gradient(
+    90deg,
+    #0003,
+    #fff3 2px,
+    #0002 4px,
+    #0003 4.5px,
+    transparent 5.5px
+  );
+}
+.export-copy {
+  display: grid;
+  gap: 3px;
+  font-weight: 400;
+  font-size: 12.5px;
+  line-height: 1.32;
 }
 .export-title {
-  margin-block: 4px 1px;
-  font: 600 22px/1.25 var(--type);
-  letter-spacing: -0.025em;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
 }
 .export-estimate {
   color: var(--muted);
-  font-size: 14px;
-  font-weight: 400;
-  text-wrap: balance;
+  text-wrap: pretty;
+  font-variant-numeric: tabular-nums;
 }
-.export-card .export-estimate {
-  padding-bottom: 12px;
-}
-.export-setup {
-  padding-block: 8px 14px;
-  font-weight: 400;
-  color: var(--muted);
-}
-.export-action {
-  margin-top: auto;
-  padding-block: 12px;
-  border-top: 1px solid var(--control-border);
-  justify-content: space-between;
-}
-.export-comparisons h3 {
-  margin: 20px 0 8px;
-  font-size: 16px;
+.export-verb {
   font-weight: 600;
+  font-size: 12px;
 }
-.export-row {
+.export-card .icon {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) auto;
-  gap: 3px 14px;
-  width: 100%;
-  padding: 12px 8px;
-  border: 0;
-  border-top: 1px solid var(--rule);
-  border-radius: 0;
-  background: transparent;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-.export-row:hover:enabled {
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   background: var(--subtle);
-  border-color: var(--rule);
-}
-.export-row .export-title {
-  margin: 0;
-  font: 550 15px/1.4 var(--type);
-  letter-spacing: normal;
-}
-.export-row .export-action {
-  margin: 0;
-  padding: 0;
-  border: 0;
+  color: var(--accent);
   font-size: 13px;
 }
-.export-row .export-action span {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.export-card:is(:hover:enabled, :focus-visible) .export-cover {
+  transform: translateY(-2px) rotate(-4deg);
+}
+.export-card:is(:hover:enabled, :focus-visible) .icon,
+.export-card .fa-xmark {
+  color: var(--accent-contrast);
+  background: var(--accent-solid);
+}
+@container (width < 1070px) {
+  .export-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 18px;
+  }
+  .export-card {
+    border-radius: 8px;
+  }
+}
+@container (width < 865px) {
+  .export-header {
+    grid-template-columns: 1fr auto;
+    column-gap: 8px;
+  }
+  .export-setup {
+    grid-column: 1/-1;
+    grid-row: 2;
+    border: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+}
+@container (width < 570px) {
+  .export-cards {
+    grid-template-columns: 1fr;
+    margin-top: 3px;
+  }
+  .export-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding-bottom: 9px;
+  }
+  .export-setup {
+    order: 1;
+    width: 100%;
+  }
+  .export-paper legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .export-paper .segmented label > span {
+    min-width: 36px;
+    padding-inline: 8px;
+  }
+}
+@container (width < 290px) {
+  .export-card {
+    gap: 8px;
+  }
+  .export-cover {
+    width: 30px;
+  }
+  .export-copy {
+    font-size: 12px;
+  }
 }
 #export-status {
   margin-bottom: 0;
@@ -3744,24 +3807,11 @@ button:not(:disabled):active {
   }
 }
 @media (max-width: 720px) {
-  .export-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .export-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding-inline: 0;
-  }
-  .export-row .export-action {
-    grid-area: 1 / 2 / 3 / 3;
-  }
-  .export-row .export-estimate {
-    font-size: 13px;
-  }
   .scale-header {
     padding: 16px 20px 12px;
   }
   .site-header {
-    padding-block-start: 0;
+    padding-block: 0;
   }
   .masthead {
     flex-wrap: nowrap;
@@ -3808,31 +3858,6 @@ button:not(:disabled):active {
   .settings-card,
   .export-panel {
     padding: 14px;
-  }
-  .export-card {
-    padding: 14px 15px 0;
-  }
-  .export-card .export-title {
-    font-size: 20px;
-    text-wrap: balance;
-  }
-  .export-comparisons h3 {
-    text-wrap: balance;
-  }
-  .export-row .export-action {
-    background: var(--subtle);
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    justify-content: center;
-  }
-  .export-row .export-action span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .scale-header {
     flex-direction: column;

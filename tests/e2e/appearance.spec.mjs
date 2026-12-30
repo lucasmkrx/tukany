@@ -407,7 +407,11 @@ test('a fresh visit starts in light mode before the app loads, even on a dark de
   const desktopViewport = page.viewportSize();
   const checkLogos = async () => {
     const sizes = [];
-    for (const viewport of [{ width: 390, height: 844 }, desktopViewport]) {
+    for (const viewport of [
+      { width: 320, height: 675 },
+      { width: 390, height: 844 },
+      desktopViewport,
+    ]) {
       await page.setViewportSize(viewport);
       const measurements = await logos.evaluateAll((brands) =>
         brands.map((brand) => {
@@ -434,7 +438,7 @@ test('a fresh visit starts in light mode before the app loads, even on a dark de
       );
       for (const logo of measurements) {
         expect(logo.wordmarkHeight).toBeGreaterThan(0);
-        expect(logo.iconHeight).toBeCloseTo(logo.wordmarkHeight * 0.75, 0);
+        expect(logo.iconHeight).toBeCloseTo(logo.wordmarkHeight, 0);
         expect(logo.baselineError).toBeLessThanOrEqual(1);
         expect(logo.insideLink).toBe(true);
         sizes.push([

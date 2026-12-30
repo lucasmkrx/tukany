@@ -2,9 +2,8 @@
 
 [Tukany's toucan](public/assets/tukany-logo.svg) and
 [wordmark](public/assets/tukany-wordmark.svg) are the editable SVG originals.
-The toucan is 75% of the wordmark's SVG height in the header, footer, and
-printable charts and guides. Its wing starts just above the capital T, and its
-tail lines up with the foot of the T. The y descends below the tail.
+The site header and footer use the same SVG height for the toucan and wordmark.
+The bird's tail lines up with the foot of the capital T. The y descends below it.
 Charcoal (`#12171B`) colors the plumage and lettering, and orange (`#D85A16`)
 colors the musical note. In dark mode, cream (`#FAF8F2`) colors the plumage and
 lettering, with the orange note on a transparent background.
@@ -13,8 +12,9 @@ lettering, with the orange note on a transparent background.
 
 The [PDF renderer](src/pdf.mjs) reads the paths and fills from both SVGs.
 Keep the view boxes and vector paths intact when editing the artwork.
-The wordmark is 44 points high on a chart or reading guide and 68 points
-on a book cover. Leave room to its left for translated titles and instrument
+The printed toucan is 75% of the wordmark's height. The wordmark is 44 points
+high on a chart or reading guide and 68 points on a book cover.
+Leave room to its left for translated titles and instrument
 details. The printed mark uses charcoal and orange in either app theme.
 
 Check the [one-page reference](docs/assets/pdf-reference.png) and generate

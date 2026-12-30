@@ -493,8 +493,8 @@ function renderExport({ resetStatus = true } = {}) {
   const root = rootName(s);
   const scale = scaleName(s.scaleData, state.lang);
   const titles = {
-    selected: `${root} ${scale}`,
-    'all-keys': t.scaleInAllKeys.replace('{scale}', scale),
+    selected: t.practiceSheet,
+    'all-keys': t.transposeGuide,
     family: FAMILIES[s.scaleData.family]?.[state.lang],
     catalog: t.catalogScope,
   };
@@ -518,16 +518,23 @@ function renderExport({ resetStatus = true } = {}) {
     if (card.hidden) continue;
     const { count, pages } = exportPreview(s, exportOptions(card));
     card.querySelector('.export-title').textContent = titles[choice];
-    const pageCount = countLabel(s.lang, t, 'pages', pages);
-    const detail =
-      choice === 'selected'
-        ? pattern && `${t.pattern} ${pattern.number}`
-        : countLabel(s.lang, t, 'scaleMaps', count);
-    card.querySelector('.export-estimate').textContent = [detail, pageCount]
-      .filter(Boolean)
-      .join(' · ');
-    card.querySelector('.export-action span').textContent = active ? t.cancel : t.pdf;
-    card.querySelector('.export-action i').className =
+    const summary = [];
+    if (choice === 'selected') {
+      summary.push(`${root} ${scale}`);
+      if (pattern) summary.push(`${t.pattern} ${pattern.number}`);
+    } else if (choice === 'all-keys') {
+      summary.push(t.scaleInAllKeys.replace('{scale}', scale));
+    } else {
+      summary.push(root, countLabel(s.lang, t, 'scaleMaps', count));
+    }
+    summary.push(countLabel(s.lang, t, 'pages', pages));
+    const estimate = card.querySelector('.export-estimate');
+    estimate.textContent = summary.join(' · ');
+    estimate.hidden = active;
+    const verb = card.querySelector('.export-verb');
+    verb.textContent = active ? t.cancel : t.pdf;
+    verb.classList.toggle('sr-only', !active);
+    card.querySelector('i').className =
       `icon fa-solid fa-${active ? 'xmark' : 'download'}`;
     card.disabled = Boolean(exporting && !active);
   }

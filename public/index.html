@@ -823,6 +823,7 @@
               <i class="icon fa-solid fa-file-pdf" aria-hidden="true"></i>
               <span data-i18n="pdfDownloads">PDF downloads</span>
             </h2>
+            <p class="export-setup" id="export-setup"></p>
             <fieldset class="export-paper" id="export-paper">
               <legend data-i18n="paperSize">Paper size</legend>
               <div class="segmented">
@@ -840,50 +841,113 @@
               </div>
             </fieldset>
           </div>
-          <p class="export-setup" id="export-setup"></p>
           <div class="export-cards">
             <button type="button" class="export-card" data-export="selected">
-              <span class="export-scope"
-                ><i class="icon fa-solid fa-file-pdf" aria-hidden="true"></i
-                ><span data-i18n="practiceSheet">Practice chart</span></span
-              >
-              <strong class="export-title"></strong>
-              <span class="export-estimate"></span>
-              <span class="export-action"
-                ><span data-i18n="pdf">Download PDF</span
-                ><i class="icon fa-solid fa-download" aria-hidden="true"></i
-              ></span>
+              <span class="export-cover" aria-hidden="true">
+                <svg viewBox="0 0 42 54">
+                  <path fill="#8be1c3" d="M0 0h42v54H0z" />
+                  <g transform="rotate(-24 22 26)" stroke="#144b46">
+                    <path stroke-width="1.4" d="M-8 8h63M-8 20h63M-8 32h63M-8 44h63" />
+                    <path d="M4-8v72M13-8v72M22-8v72M31-8v72M40-8v72" />
+                  </g>
+                  <g transform="rotate(-24 22 26)" fill="#123e38">
+                    <circle cx="13" cy="14" r="4" />
+                    <circle cx="31" cy="14" r="4" />
+                    <circle cx="22" cy="26" r="4.5" fill="#fff8de" />
+                    <circle cx="13" cy="38" r="4" />
+                    <circle cx="31" cy="38" r="4" />
+                  </g>
+                </svg>
+              </span>
+              <span class="export-copy">
+                <strong class="export-title" data-i18n="practiceSheet"
+                  >Practice chart</strong
+                >
+                <span class="export-estimate"></span>
+                <span class="export-verb sr-only" data-i18n="pdf">Download PDF</span>
+              </span>
+              <i class="icon fa-solid fa-download" aria-hidden="true"></i>
             </button>
             <button type="button" class="export-card" data-export="all-keys">
-              <span class="export-scope"
-                ><i class="icon fa-solid fa-book-open" aria-hidden="true"></i
-                ><span data-i18n="transposeGuide">Transposition guide</span></span
-              >
-              <strong class="export-title"></strong>
-              <span class="export-estimate"></span>
-              <span class="export-action"
-                ><span data-i18n="pdf">Download PDF</span
-                ><i class="icon fa-solid fa-download" aria-hidden="true"></i
-              ></span>
+              <span class="export-cover" aria-hidden="true">
+                <svg viewBox="0 0 42 54">
+                  <path fill="#ffb565" d="M0 0h42v54H0z" />
+                  <circle cx="29" cy="28" r="23" fill="#c54521" />
+                  <g fill="none" stroke="#ffc883" stroke-width="1.1">
+                    <circle cx="29" cy="28" r="19" />
+                    <circle cx="29" cy="28" r="15" />
+                    <circle cx="29" cy="28" r="11" />
+                  </g>
+                  <path fill="#632825" d="M29 28 16 0h13z" />
+                  <circle cx="29" cy="28" r="7" fill="#ffebbc" />
+                  <circle cx="29" cy="28" r="2.4" fill="#56221a" />
+                </svg>
+              </span>
+              <span class="export-copy">
+                <strong class="export-title" data-i18n="transposeGuide"
+                  >Transposition guide</strong
+                >
+                <span class="export-estimate"></span>
+                <span class="export-verb sr-only" data-i18n="pdf">Download PDF</span>
+              </span>
+              <i class="icon fa-solid fa-download" aria-hidden="true"></i>
             </button>
-          </div>
-          <div class="export-comparisons" role="group" aria-labelledby="compare-root">
-            <h3 id="compare-root"></h3>
-            <button type="button" class="export-row" data-export="family">
-              <strong class="export-title"></strong>
-              <span class="export-estimate"></span>
-              <span class="export-action"
-                ><span data-i18n="pdf">Download PDF</span
-                ><i class="icon fa-solid fa-download" aria-hidden="true"></i
-              ></span>
+            <h3 class="sr-only" id="compare-root"></h3>
+            <button
+              type="button"
+              class="export-card"
+              data-export="family"
+              aria-describedby="compare-root"
+            >
+              <span class="export-cover" aria-hidden="true">
+                <svg viewBox="0 0 42 54">
+                  <path fill="#c7b6ff" d="M0 0h42v54H0z" />
+                  <path fill="#7960d4" d="M0 52V27Q22 27 22 4h20v50H0z" />
+                  <path fill="#36285f" d="M0 54V45Q30 45 30 18h12v36z" />
+                  <path
+                    fill="none"
+                    stroke="#fff0d7"
+                    stroke-width="2"
+                    d="M-4 33C40 33 4 6 50 6M-4 39C40 39 4 12 50 12M-4 45C40 45 4 18 50 18M-4 51C40 51 4 24 50 24"
+                  />
+                  <circle cx="13" cy="13" r="5" fill="#433077" />
+                </svg>
+              </span>
+              <span class="export-copy">
+                <strong class="export-title"></strong>
+                <span class="export-estimate"></span>
+                <span class="export-verb sr-only" data-i18n="pdf">Download PDF</span>
+              </span>
+              <i class="icon fa-solid fa-download" aria-hidden="true"></i>
             </button>
-            <button type="button" class="export-row" data-export="catalog">
-              <strong class="export-title"></strong>
-              <span class="export-estimate"></span>
-              <span class="export-action"
-                ><span data-i18n="pdf">Download PDF</span
-                ><i class="icon fa-solid fa-download" aria-hidden="true"></i
-              ></span>
+            <button
+              type="button"
+              class="export-card"
+              data-export="catalog"
+              aria-describedby="compare-root"
+            >
+              <span class="export-cover" aria-hidden="true">
+                <svg viewBox="0 0 42 54">
+                  <path fill="#28323a" d="M0 0h42v54H0z" />
+                  <path fill="#ffb565" d="M7 6h15v14H7zM22 34h15v14H22z" />
+                  <path
+                    fill="#a794ed"
+                    d="M22 6h1a14 14 0 0 1 14 14H22zM7 34h15v14h-1A14 14 0 0 1 7 34"
+                  />
+                  <path
+                    fill="#8be1c3"
+                    d="M7 34a14 14 0 0 1 14-14h1v14zM22 20h15a14 14 0 0 1-14 14h-1z"
+                  />
+                  <circle fill="#27313a" cx="14.5" cy="13" r="5" />
+                  <circle fill="#27313a" cx="29.5" cy="41" r="5" />
+                </svg>
+              </span>
+              <span class="export-copy">
+                <strong class="export-title"></strong>
+                <span class="export-estimate"></span>
+                <span class="export-verb sr-only" data-i18n="pdf">Download PDF</span>
+              </span>
+              <i class="icon fa-solid fa-download" aria-hidden="true"></i>
             </button>
           </div>
           <progress

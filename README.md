@@ -163,12 +163,12 @@ or choose your own setup above the fretboard. Check the instrument, tuning,
 frets, handedness, labels and language shown above the downloads. Choose A4
 or US Letter. Both print in landscape. Tukany creates each PDF in your browser.
 
-| What you want to practice                                | Choose                                                     | Example with C major selected                                                             |
-| -------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| One scale in one key                                     | **Practice chart**                                         | C major on one page, including the selected pattern and your **Show other notes** setting |
-| One scale in every key                                   | **Transposition guide**                                    | Major in all 12 keys, one chart per key, 14 pages including the cover and reading guide   |
-| Related sounds on the same root                          | The selected family under **Compare scales and arpeggios** | **Major & modes** compares C major, C Dorian and the other modes on C                     |
-| Every built-in scale, mode and arpeggio on the same root | **Full catalog**                                           | One chart per entry on C, with family bookmarks and an alphabetical index                 |
+| What you want to practice                                | Choose                    | Example with C major selected                                                             |
+| -------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
+| One scale in one key                                     | **Practice chart**        | C major on one page, including the selected pattern and your **Show other notes** setting |
+| One scale in every key                                   | **Transposition guide**   | Major in all 12 keys, one chart per key, 14 pages including the cover and reading guide   |
+| Related sounds on the same root                          | The selected scale family | **Major & modes** compares C major, C Dorian and the other modes on C                     |
+| Every built-in scale, mode and arpeggio on the same root | **Full catalog**          | One chart per entry on C, with family bookmarks and an alphabetical index                 |
 
 The guides show complete scales without a selected pattern or notes outside
 the scale. A [custom formula](https://tukany.com/?key=A&formula=1+b3+5#pdf-export)

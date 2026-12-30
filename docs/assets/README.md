@@ -9,12 +9,12 @@ next PDF you generate.
 
 - [Light desktop](desktop.png) and [dark desktop](desktop-dark.png) show the full
   page at 1360 CSS pixels wide. Stars identify suggestions for Rock. The neck
-  shows all five CAGED positions. The practice chart keeps C major, and the
-  transposition guide takes major through all 12 keys. The two comparison
-  rows keep C as the root.
+  shows all five CAGED positions. The four PDF downloads share one row.
+  The chart shows C major, the transposition guide covers all 12 keys,
+  and the family and catalog use C as the root.
 - [Light phone](mobile.png) and [dark phone](mobile-dark.png) show the full page
   at 390 CSS pixels wide. Scroll the neck sideways to see higher frets.
-  The two main downloads stack above the comparison rows. Links to the reference
+  The downloads stack in a single column. Links to the reference
   charts and answers to practice questions follow the downloads.
 - [Phone scale picker](mobile-picker.png) shows the Pentatonic family at
   390 × 860 CSS pixels. C major stays selected while the player browses.
