@@ -793,6 +793,9 @@ main {
 .switch-control label:nth-of-type(3) {
   grid-column: 3;
 }
+.switch-control label:nth-of-type(4) {
+  grid-column: 4;
+}
 .switch-thumb {
   grid-row: 1;
   border-radius: var(--pill-radius);
@@ -807,6 +810,10 @@ main {
 .switch-control:not([data-preview]):has(label:nth-of-type(3) input:checked) .switch-thumb,
 .switch-control[data-preview='2'] .switch-thumb {
   transform: translateX(200%);
+}
+.switch-control:not([data-preview]):has(label:nth-of-type(4) input:checked) .switch-thumb,
+.switch-control[data-preview='3'] .switch-thumb {
+  transform: translateX(300%);
 }
 .switch-control label,
 .number-keys label {
@@ -853,7 +860,8 @@ main {
 .switch-control:not([data-preview]) input:checked + .switch-option,
 .switch-control[data-preview='0'] label:first-of-type .switch-option,
 .switch-control[data-preview='1'] label:nth-of-type(2) .switch-option,
-.switch-control[data-preview='2'] label:nth-of-type(3) .switch-option {
+.switch-control[data-preview='2'] label:nth-of-type(3) .switch-option,
+.switch-control[data-preview='3'] label:nth-of-type(4) .switch-option {
   --check-visibility: visible;
   color: var(--accent-contrast);
   font-weight: 700;
@@ -2370,7 +2378,12 @@ input.backing-slider[type='range'] {
   line-height: 1.35;
   margin-top: 4px;
 }
-#backing-section {
+/* Only the compact player needs a section name beside the scale. */
+#backing-collapse[aria-expanded='true'] + .backing-layout #backing-section {
+  display: none;
+}
+#backing-section,
+.playing #backing-status {
   color: var(--style-ink);
   font-weight: 600;
 }
@@ -2402,11 +2415,24 @@ input.backing-slider[type='range'] {
 }
 .backing-switches {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
   margin-top: 12px;
 }
+.backing-switches .setup-switch {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.backing-switches .backing-caption {
+  margin-block: 0;
+}
 .backing-switches .switch-control {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.backing-switches .switch-control:has(label:nth-of-type(4):not([hidden])) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 @media (forced-colors: none) {
   .backing-switches .switch-control {
@@ -2426,6 +2452,33 @@ input.backing-slider[type='range'] {
   padding: 3px;
   overflow-wrap: anywhere;
 }
+#backing-harmony .switch-control:has([value='dominant']:enabled) .switch-option {
+  font-size: clamp(11px, 3.15cqi, 12px);
+  padding: 2px 1px;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+/* Keep the chord preview above the player's finger during a slide. */
+#backing-harmony .switch-control[data-preview] {
+  position: relative;
+  z-index: 1;
+}
+#backing-harmony .switch-control[data-preview]::after {
+  content: attr(data-preview-hint);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 12px/1.4 var(--mono);
+  text-align: center;
+  pointer-events: none;
+}
 @media (forced-colors: active) {
   input.backing-slider[type='range'] {
     appearance: auto;
@@ -2439,27 +2492,6 @@ input.backing-slider[type='range'] {
   align-items: center;
   gap: var(--spacing);
   line-height: 1.2;
-}
-#backing-jam {
-  min-height: 34px;
-  flex: none;
-  max-width: 42%;
-  padding: 5px 11px;
-  background: var(--field);
-  border-color: var(--edge);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-#backing-jam .icon {
-  color: var(--muted);
-  font-size: 9px;
-}
-#backing-jam:is(:hover, [aria-expanded='true']) {
-  background: var(--hover);
-  border-color: var(--style-ink);
-}
-#backing-jam[aria-expanded='true'] .icon {
-  transform: rotate(180deg);
 }
 #backing-chord {
   font-size: clamp(16px, 3cqi, 34px);
@@ -2477,23 +2509,6 @@ input.backing-slider[type='range'] {
   color: var(--muted);
   font: 600 clamp(10px, 1.5cqi, 12px) var(--mono);
   white-space: nowrap;
-}
-@container (width < 370px) or (630px <= width < 860px) {
-  .backing-readout:has(#backing-jam:not([hidden])) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 3px 8px;
-  }
-  #backing-count {
-    grid-column: 1 / 3;
-    margin-inline-start: 0;
-  }
-  #backing-jam {
-    grid-area: 1 / 3 / 3 / 4;
-    max-width: 110px;
-    font-size: 12px;
-    padding-inline: 8px;
-  }
 }
 #backing-bars {
   display: grid;
@@ -2681,20 +2696,6 @@ input.backing-slider[type='range'] {
     padding: 5px 1px 7px;
   }
 }
-@container (min-width: 340px) {
-  .backing-switches {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .backing-switches .setup-switch {
-    display: grid;
-    grid-column: 1/-1;
-    grid-template-columns: subgrid;
-    align-items: center;
-  }
-  .backing-switches .backing-caption {
-    margin-block: 0;
-  }
-}
 @container (max-width: 460px) {
   .backing-switches .switch-option {
     font-size: 12px;
@@ -2766,27 +2767,28 @@ input.backing-slider[type='range'] {
   #backing-meter {
     display: none;
   }
-  /* Use the second line for the live section and root while playing. */
+  /* Leave the second line for the live chord root on narrow screens. */
   .playing #backing-context,
-  .backing-tracks:not(.playing) #backing-section,
   #backing-section::before {
     display: none;
+  }
+  #backing-line {
+    border-inline-start: 0;
+    padding-inline-start: 0;
   }
 }
 @container (max-width: 350px) {
   .backing-readout {
     margin-block: 4px;
   }
-  #backing-jam {
-    min-height: 32px;
-    padding-block: 3px;
-  }
   .backing-switches {
     gap: 4px;
     margin-top: 6px;
   }
   .backing-switches .backing-caption {
-    margin-bottom: 2px;
+    margin-inline-start: 2px;
+    font-size: 9.5px;
+    letter-spacing: 0.025em;
   }
   #backing-progress {
     margin-top: 7px;
@@ -2826,6 +2828,15 @@ input.backing-slider[type='range'] {
     padding-inline: 8px 17px;
   }
 }
+/* Let all four choices use the full row on the smallest phones. */
+@container (width < 316px) {
+  #backing-harmony:has([value='dominant']:enabled) {
+    display: block;
+  }
+  #backing-harmony:has([value='dominant']:enabled) .backing-caption {
+    margin-bottom: 2px;
+  }
+}
 @container (max-width: 295px) {
   #backing-count,
   #backing-volume-trigger .fa-chevron-down {
@@ -2834,6 +2845,13 @@ input.backing-slider[type='range'] {
   #backing-volume-trigger {
     justify-content: center;
     gap: 5px;
+  }
+  .backing-switches .backing-caption {
+    font-size: 9px;
+  }
+  .backing-switches .switch-option {
+    line-height: 1.1;
+    font-size: 11px;
   }
   .backing-cue {
     font-size: 11px;
@@ -3955,5 +3973,11 @@ button:not(:disabled):active {
   }
   .backing-tracks {
     padding-block: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .backing-tracks {
+    margin-inline: 4px;
+    padding-inline: 6px;
   }
 }

@@ -72,28 +72,35 @@ export function backingTimeline(track, select) {
 
 // Create the radios once. Relabeling a style or changing language should
 // preserve keyboard focus and any drag in progress.
-export function backingSwitch(group) {
+export function backingSwitch(group, values = [0, 1, 2]) {
   const control = document.createElement('div');
   control.className = 'switch-control';
   control.innerHTML = '<span class="switch-thumb" aria-hidden="true"></span>';
-  const positions = [0, 1, 2].map((index) => {
+  const positions = new Map();
+  for (const value of values) {
     const label = document.createElement('label');
     label.innerHTML =
       '<input type="radio"><span class="switch-option"><span></span></span>';
     const input = label.querySelector('input');
     input.name = group.id;
-    input.value = index;
+    input.value = value;
     control.append(label);
-    return { input, text: label.querySelector('.switch-option > span') };
-  });
+    positions.set(value, {
+      label,
+      input,
+      text: label.querySelector('.switch-option > span'),
+    });
+  }
   group.append(control);
   return {
-    label(index, name, hint = '') {
-      positions[index].text.textContent = name;
-      positions[index].input.title = hint;
+    label(value, name, hint = '') {
+      const { label, input, text } = positions.get(value);
+      label.hidden = input.disabled = !name;
+      text.textContent = name ?? '';
+      input.title = hint;
     },
-    select(index) {
-      positions[index].input.checked = true;
+    select(value) {
+      positions.get(value).input.checked = true;
     },
   };
 }

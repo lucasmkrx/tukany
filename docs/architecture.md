@@ -217,7 +217,7 @@ Left-handed updates the fretboard geometry, range labels, and PDF output.
 Native radio groups expose the available string and fret counts directly.
 The full-width tuning picker includes the open pitches from lowest to highest.
 Choosing a custom tuning reveals its pitch fields in place.
-One shared listbox serves tuning, language, scale family, backing style and harmony.
+One shared listbox serves tuning, language, scale family and backing style.
 Keyboard, pointer and touch selections use the same change handlers.
 
 The formula below the fretboard title pairs each degree with its spelled note in
@@ -362,8 +362,10 @@ Changing groove, tempo or intensity preserves the current playback position. The
 uses the groove to place accents and the intensity to vary playing dynamics
 and note density. The volume control adjusts the master gain.
 
-The [backing controls](../src/backing-controls.mjs) use the same draggable
-radio groups for groove, intensity and progression. Tempo and volume use
+The [backing controls](../src/backing-controls.mjs) group **Style**, **Tempo**
+and **Volume** in one row. On a normal start or a regular song link, three
+draggable radio groups follow in consecutive rows for **Groove**, **Intensity**
+and **Progression**. Fixed-chord studies omit **Progression**. Tempo and volume use
 native range inputs with clickable marks. Pointer adjustments snap to nearby
 marks. Keyboard changes retain single-unit precision. Both sliders share the
 instrument editor’s [popover placement and keyboard handling](../src/dropdown.mjs).
@@ -388,8 +390,11 @@ returns to the verse with a variation. Each section button maps its first
 bar to a chart position and pass within the current variation. This lets
 the two turnarounds share the same chords and start on different passes.
 
-The **Song** menu includes four-bar tonic and two-chord jams for named
-scales. The planner chooses their degrees before calculating voicings
+Opening a supported `jam=one`, `jam=two` or `jam=dominant` link or resuming
+one of those saved jams enables an extra **Harmony** switch under **Intensity**
+for the session. It stays available after choosing **Song**. Fixed-chord
+studies hide the switch. The planner chooses the scale degrees for four-bar
+tonic and two-chord jams before calculating voicings
 and bass pickups. **Dominant blues** borrows major thirds only for the
 named minor pentatonic and minor blues scales in Blues.
 The **Progression** switch offers three charts for **Song** and **Dominant blues**.

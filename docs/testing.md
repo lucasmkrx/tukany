@@ -248,11 +248,19 @@ without changing the files used by the other tests.
 - Switch between light and dark themes during playback. The backing
   panel, chord grid, style menu and tempo and volume sliders should
   follow the theme without resetting the bar or the settings.
-- In C Dorian Funk open **Song**, switch to **1 chord** and check for
-  four Cm7 bars. Choose **2 chords** for three Cm7 bars and one F9.
-  Return to **Song** and check that the previous progression returns.
-  In A minor pentatonic Blues, select **Dominant blues** for A7, D7
-  and E7. Save a favorite and check that it reopens with the same harmony.
+- On a fresh start and on a [regular song link](https://tukany.com/?key=C&scale=dorian&style=funk#backing-tracks),
+  verify that **Style**, **Tempo** and **Volume** share a row. Check the
+  next three rows in order for **Groove**, **Intensity** and **Progression**.
+  Check that **Harmony** and **Feel** are absent. Open a fixed-chord
+  study and confirm that **Progression** disappears.
+- Open [C Dorian Funk with two chords](https://tukany.com/?key=C&scale=dorian&style=funk&progression=3&jam=two#backing-tracks).
+  Check for three Cm7 bars and one F9. Slide **Harmony** to **1 chord**
+  and check the preview for four Cm7 bars before releasing. Choose **Song**
+  and verify that the third progression returns and **Harmony** stays visible.
+- Open [A minor pentatonic with Dominant blues](https://tukany.com/?key=A&scale=minor-pentatonic&style=blues&jam=dominant#backing-tracks).
+  Check for A7, D7 and E7. Save a favorite and verify that both the favorite
+  and a return to the homepage restore the jam and **Harmony**. Open the
+  regular song link again and confirm that **Harmony** disappears.
 - Open E Phrygian on a fresh page and check that Metal is selected. On a
   desktop, open **Style** and verify that all seven options fit without
   scrolling in alphabetical order from Blues to Soul. Choose Blues and

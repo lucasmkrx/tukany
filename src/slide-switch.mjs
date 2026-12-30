@@ -4,19 +4,20 @@
 // destination, and releasing commits it through the same radio change handler.
 export function enableSlideSwitch(group) {
   const control = group.querySelector('.switch-control');
-  const radios = control.querySelectorAll('input[type="radio"]');
   let gesture;
 
   function positionAt(x) {
     const { left, width } = control.getBoundingClientRect();
-    const index = Math.floor(((x - left) / width) * radios.length);
-    return Math.max(0, Math.min(radios.length - 1, index));
+    const count = gesture.radios.length;
+    const index = Math.floor(((x - left) / width) * count);
+    return Math.max(0, Math.min(count - 1, index));
   }
 
   function clear(event) {
     if (gesture?.id !== event.pointerId) return;
     gesture = undefined;
     delete control.dataset.preview;
+    delete control.dataset.previewHint;
     if (control.hasPointerCapture(event.pointerId))
       control.releasePointerCapture(event.pointerId);
   }
@@ -32,12 +33,17 @@ export function enableSlideSwitch(group) {
         return;
       }
     }
-    control.dataset.preview = String(positionAt(event.clientX));
+    const index = positionAt(event.clientX);
+    if (control.dataset.preview === String(index)) return;
+    control.dataset.preview = String(index);
+    control.dataset.previewHint = gesture.radios[index].title;
   }
 
   control.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0 || gesture) return;
     gesture = {
+      // Harmony can gain a fourth position when the style or scale changes.
+      radios: control.querySelectorAll('input[type="radio"]:enabled'),
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
@@ -50,9 +56,9 @@ export function enableSlideSwitch(group) {
     if (gesture?.id !== event.pointerId) return;
     move(event);
     const select = !gesture.scrolling && event.button === 0;
+    const radio = gesture.radios[positionAt(event.clientX)];
     clear(event);
-    if (select) {
-      const radio = radios[positionAt(event.clientX)];
+    if (select && radio && !radio.disabled) {
       radio.focus({ preventScroll: true });
       radio.click();
     }

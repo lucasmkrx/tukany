@@ -461,7 +461,7 @@
                     <div class="backing-cue">
                       <p id="backing-context"></p>
                       <p id="backing-status" role="status" hidden></p>
-                      <span id="backing-section"></span>
+                      <span id="backing-section" hidden></span>
                       <span id="backing-line" hidden>
                         <span id="backing-root-label" data-i18n="chordRoot"
                           >Chord root</span
@@ -702,6 +702,20 @@
                   </div>
                   <div
                     class="setup-switch"
+                    id="backing-harmony"
+                    role="radiogroup"
+                    aria-labelledby="backing-harmony-label"
+                    hidden
+                  >
+                    <span
+                      class="backing-caption"
+                      id="backing-harmony-label"
+                      data-i18n="backingHarmony"
+                      >Harmony</span
+                    >
+                  </div>
+                  <div
+                    class="setup-switch"
                     id="backing-progressions"
                     role="radiogroup"
                     aria-labelledby="backing-progression-label"
@@ -720,18 +734,6 @@
                   <strong id="backing-chord"></strong>
                   <span id="backing-notes"></span>
                   <span id="backing-count"></span>
-                  <span class="sr-only" id="backing-jam-label" data-i18n="backingHarmony"
-                    >Harmony</span
-                  >
-                  <button
-                    type="button"
-                    id="backing-jam"
-                    aria-labelledby="backing-jam-label backing-jam-value"
-                    hidden
-                  >
-                    <span id="backing-jam-value"></span>
-                    <i aria-hidden="true" class="icon fa-solid fa-chevron-down"></i>
-                  </button>
                 </div>
                 <div
                   id="backing-bars"

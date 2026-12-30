@@ -115,11 +115,16 @@ for the selected scale. Practice links can specify a spelling, as in
 
 ### Play along with the backing band
 
-Pick a style below the fretboard. Stars in the scale picker mark suggestions
-for that style. Open **Song** above the chart to try a one- or two-chord
-jam. For a twelve-bar shuffle, try **Dominant blues** with A minor
-pentatonic. Press **Play** and follow each chord’s root on the neck.
-A dashed outline marks a root outside your scale.
+Below the fretboard, set **Style**, **Tempo** and **Volume** in the top row.
+Use the three sliders below to choose **Groove**, **Intensity** and
+**Progression**. Fixed-chord studies skip **Progression**. Stars in the scale
+picker mark suggestions for your style. Press **Play** and follow each chord’s
+root on the neck. A dashed outline marks a root outside your scale.
+
+Try a [two-chord Funk jam](https://tukany.com/?key=C&scale=dorian&style=funk&jam=two#backing-tracks)
+or a [dominant blues shuffle](https://tukany.com/?key=A&scale=minor-pentatonic&style=blues&jam=dominant#backing-tracks).
+Opening a [jam link](docs/backing-tracks.md#find-a-jam) or resuming a saved jam
+adds a **Harmony** switch for that session.
 
 Open **Volume** to adjust the drums, bass and chords separately. Bass
 players start with the bass line muted. Guitarists can turn **Chords**

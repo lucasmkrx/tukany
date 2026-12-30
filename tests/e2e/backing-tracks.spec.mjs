@@ -155,6 +155,8 @@ test('song progress follows bar jumps and the audible chorus across the end of t
   const active = sections.locator('[aria-current]');
   const play = page.locator('#backing-play');
   const bars = page.locator('#backing-bars button');
+  const sectionLabel = page.locator('#backing-section');
+  await expect(sectionLabel).toBeHidden();
   await expect(sections.getByRole('button')).toHaveText([
     'Verse',
     'Build',
@@ -180,7 +182,8 @@ test('song progress follows bar jumps and the audible chorus across the end of t
   await expect(active).toHaveText('Chorus');
   await expect(sections.locator('.past')).toHaveCount(3);
   await expect(bars.first()).toHaveAttribute('aria-current', 'step');
-  await expect(page.locator('#backing-section')).toHaveText('Chorus');
+  await expect(sectionLabel).toBeHidden();
+  await expect(progress).toHaveAttribute('aria-valuetext', /^Chorus · Bar /);
   await bars.last().click();
   await expect(sections.locator('.past')).toHaveCount(4);
   await expect(active).toHaveText('Turnaround');
@@ -195,6 +198,35 @@ test('song progress follows bar jumps and the audible chorus across the end of t
   await expect(active).toHaveText('Build');
   await expect(progress).toHaveAttribute('aria-valuetext', 'Build · Bar 1 / 2');
   await play.click();
+});
+
+test('the compact player shows the live section only while the timeline is hidden', async ({
+  page,
+}) => {
+  await page.goto('/?key=A&scale=minor-pentatonic&style=blues&bpm=60#backing-tracks');
+  const collapse = page.locator('#backing-collapse');
+  const timeline = page.locator('#backing-progress');
+  const label = page.locator('#backing-section');
+  const play = page.locator('#backing-play');
+  await timeline.getByRole('button', { name: 'Chorus' }).click();
+  await play.click();
+  await expect(page.locator('#backing-pitch')).toBeVisible();
+  for (const width of [1360, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(timeline.locator('[aria-current]')).toHaveText('Chorus');
+    await expect(label).toBeHidden();
+    await collapse.click();
+    await expect(timeline).toBeHidden();
+    await expect(label).toBeVisible();
+    await expect(label).toHaveText('Chorus');
+    await collapse.click();
+    await expect(timeline).toBeVisible();
+    await expect(label).toBeHidden();
+  }
+  await collapse.click();
+  await play.click();
+  await expect(label).toBeHidden();
+  await expect(page.locator('#backing-context')).toBeVisible();
 });
 
 test('section buttons cue and seek the correct chart pass, including both turnarounds', async ({
@@ -566,15 +598,22 @@ test.describe('touch practice', () => {
 
   test('touch targets and open sliders fit a 320px screen', async ({ page }) => {
     await page.goto('/pt' + workspace);
+    await expect(page.locator('#backing-harmony')).toBeHidden();
     const targets = page.locator(
-      '#backing-groove input, #backing-intensity input, #backing-tempo-trigger, #backing-volume-trigger',
+      '#backing-switches input:visible, #backing-style-trigger, #backing-tempo-trigger, #backing-volume-trigger',
     );
-    await expect(targets).toHaveCount(8);
+    await expect(targets).toHaveCount(12);
     for (const target of await targets.all()) {
       const { width, height } = await target.boundingBox();
       expect(width).toBeGreaterThanOrEqual(44);
       expect(height).toBeGreaterThanOrEqual(32);
     }
+    for (const name of ['groove', 'intensity', 'progressions']) {
+      const option = page.locator(`#backing-${name} input[value="2"]`);
+      await option.tap();
+      await expect(option).toBeChecked();
+    }
+    await expect(page.locator('#backing-bars button').nth(10)).toHaveText('Em7');
     for (const [name, step] of [
       ['tempo', 120],
       ['volume', 25],
@@ -618,19 +657,21 @@ test('progressions can be selected directly or with the arrow keys', async ({ pa
 async function dragSwitch(page, name, preview) {
   const control = page.locator(`#backing-${name} .switch-control`);
   await control.scrollIntoViewIfNeeded();
+  const radios = control.getByRole('radio');
+  const count = await radios.count();
   const { x, y, width, height } = await control.boundingBox();
   const slide = (position) =>
-    page.mouse.move(x + (width * (position + 0.5)) / 3, y + height / 2);
+    page.mouse.move(x + (width * (position + 0.5)) / count, y + height / 2);
   await slide(0);
   await page.mouse.down();
-  await slide(1);
-  await expect(control).toHaveAttribute('data-preview', '1');
-  await slide(2);
-  await expect(control).toHaveAttribute('data-preview', '2');
-  await expect(control.getByRole('radio').first()).toBeChecked();
+  for (let i = 1; i < count; i++) {
+    await slide(i);
+    await expect(control).toHaveAttribute('data-preview', String(i));
+  }
+  await expect(radios.first()).toBeChecked();
   await preview?.();
   await page.mouse.up();
-  await expect(control.getByRole('radio').last()).toBeChecked();
+  await expect(radios.last()).toBeChecked();
   await expect(control).not.toHaveAttribute('data-preview');
 }
 
@@ -650,6 +691,34 @@ test('dragging previews each switch position and commits only on release', async
   await expect(
     page.locator('#backing-intensity').getByRole('radio', { name: 'Full' }),
   ).toBeChecked();
+});
+
+test('a jam link allows Harmony drags across styles and remembers each selection', async ({
+  page,
+}) => {
+  await page.goto('/?key=A&scale=minor-blues&style=blues&jam=one#backing-tracks');
+  const harmony = page.locator('#backing-harmony');
+  await harmony.getByRole('radio', { name: 'Song' }).check();
+  const radios = harmony.getByRole('radio');
+  const bars = page.locator('#backing-bars button');
+  await expect(radios).toHaveCount(4);
+  const control = harmony.locator('.switch-control');
+  await dragSwitch(page, 'harmony', async () => {
+    await expect(bars.first()).toHaveText('Am7');
+    await expect(control).toHaveAttribute('data-preview-hint', 'A7 · D7 · E7');
+  });
+  await expect(control).not.toHaveAttribute('data-preview-hint');
+  await expect(harmony.locator('input[value="dominant"]')).toBeChecked();
+  await expect(bars.first()).toHaveText('A7');
+  await chooseStyle(page, 'Funk');
+  await expect(radios).toHaveCount(3);
+  await dragSwitch(page, 'harmony', () => expect(bars.last()).toHaveText('G7'));
+  await expect(harmony.locator('input[value="two"]')).toBeChecked();
+  await expect(bars.last()).toHaveText('Dm9');
+  await chooseStyle(page, 'Blues');
+  await expect(radios).toHaveCount(4);
+  await expect(harmony.locator('input[value="dominant"]')).toBeChecked();
+  await expect(bars.first()).toHaveText('A7');
 });
 
 test('chord roots cross fretboard pattern boundaries while the staff stays unchanged', async ({
@@ -906,6 +975,7 @@ test('the latest queued progression wins when the next downbeat is heard', async
   const group = panel.locator('#backing-progressions');
   const second = group.locator('input[value="1"]');
   const third = group.locator('input[value="2"]');
+  const status = panel.locator('#backing-status');
   await expect(bars).toHaveCount(4);
   await bars.nth(1).click();
   await play.click();
@@ -913,8 +983,11 @@ test('the latest queued progression wins when the next downbeat is heard', async
   // Send the four choices in quick succession before the next downbeat.
   await second.press('Space');
   await expect(group).toHaveAttribute('aria-busy', 'true');
+  await expect(status).toBeVisible();
+  await expect(status).toHaveText('Next bar…');
   await second.press('ArrowLeft');
   await expect(group).toHaveAttribute('aria-busy', 'false');
+  await expect(status).toBeHidden();
   await second.press('Space');
   await second.press('ArrowRight');
   await expect(group).toHaveAttribute('aria-busy', 'true');
@@ -922,6 +995,7 @@ test('the latest queued progression wins when the next downbeat is heard', async
   await expect(panel).toHaveClass(/playing/);
   await expect(panel.locator('#backing-pitch')).toHaveText('A');
   await expect(group).toHaveAttribute('aria-busy', 'false');
+  await expect(status).toBeHidden();
   await expect(third).toBeChecked();
   await expect(bars).toHaveCount(8);
   await expect(bars.nth(1)).toHaveText('F♯5');

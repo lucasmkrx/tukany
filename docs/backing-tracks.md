@@ -11,9 +11,17 @@ button at the top of the page to switch themes during playback.
 
 ## Find a jam
 
-Open **Song** above the chord chart. The menu previews the chords for
-your key, scale and style. **Cm7 × 3** means three bars of Cm7. For longer
-songs the preview lists each chord once, in the order it first appears.
+On a fresh start or a regular song link, **Style**, **Tempo** and **Volume**
+share the top row. The **Groove**, **Intensity** and **Progression** sliders
+sit directly below, one per row. Fixed-chord studies omit **Progression**.
+
+Try [E natural minor with Classic Rock](https://tukany.com/?key=E&scale=natural-minor&style=rock&intensity=1#backing-tracks).
+Play the same phrase on each chord at Light intensity, then listen for
+the extra rhythm guitar strokes at Steady.
+
+Open one of the three jam links below to add a **Harmony** switch under
+**Intensity** for this session. Resuming one of these jams from a saved
+setup also shows the switch.
 
 - **1 chord** keeps the home chord for the entire jam. Try
   [D minor pentatonic with Sparse Funk](https://tukany.com/?key=D&scale=minor-pentatonic&style=funk&groove=2&jam=one#backing-tracks).
@@ -22,18 +30,20 @@ songs the preview lists each chord once, in the order it first appears.
   [C Dorian with Pocket Funk on bass](https://tukany.com/?key=C&scale=dorian&instrument=bass&style=funk&jam=two#backing-tracks),
   line up a low C with the kick. Switch to F in bar four and back to C on the repeat.
   Both short jams keep a four-bar chart so the band can vary the groove.
-- **Song** brings back the **Progression** switch and your previous choice.
-  Select [E natural minor with Classic Rock](https://tukany.com/?key=E&scale=natural-minor&style=rock&intensity=1#backing-tracks).
-  Try the same phrase on each chord at Light intensity, then listen for
-  the extra rhythm guitar strokes at Steady.
 - **Dominant blues** appears in Blues with the named minor pentatonic
   and minor blues scales. Try [A minor pentatonic with Shuffle](https://tukany.com/?key=A&scale=minor-pentatonic&style=blues&jam=dominant#backing-tracks).
   Play C over A7 and bend it toward the chord’s C♯. Keep C natural over D7.
   Switch back to **Song** to hear Am7, Dm7 and Em7 over the same twelve bars.
 
+Tap a **Harmony** option or use the arrow keys. Slide to preview the chords
+and release to choose. Hovering over a choice also shows its chords.
+**Cm7 × 3** means three bars of Cm7. For longer songs the preview lists
+each chord once, in the order it first appears.
+
 You can switch while playing. After the sounds load, the new chart starts
-on the next downbeat. Fixed-chord studies already hold one harmony, so
-they have no **Song** menu.
+on the next downbeat. Choosing **Song** restores your previous **Progression**
+and keeps **Harmony** available for the rest of the session. Fixed-chord
+studies hide both **Harmony** and **Progression**.
 
 ## Follow the chord changes
 
@@ -105,7 +115,9 @@ Select **Verse**, **Build**, **Turnaround**, **Chorus** or the second
 your starting point. During playback, the band jumps to the first beat of
 that section. You can also Tab to a section and press Enter or Space.
 Each turnaround lasts two bars. When the progress bar returns to the verse,
-the band varies the accompaniment.
+the band varies the accompaniment. If you collapse the player during
+playback, the current section appears under **Backing track** until you
+reopen the chart.
 
 Try the four-bar Funk chart in C Dorian. On the second pass, listen for
 the build and the turnaround. The fuller chorus starts on the third pass.

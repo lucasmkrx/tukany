@@ -67,7 +67,7 @@ export default {
     song: 'Song',
     one: '1 Akkord',
     two: '2 Akkorde',
-    dominant: 'Dominantblues',
+    dominant: 'Dominant-Blues',
   },
   backingDrums: 'Schlagzeug',
   backingBass: 'Bass',

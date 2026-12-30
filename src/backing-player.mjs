@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { resumeAudio, suspendWhenIdle } from './audio-idle.mjs';
-import { backingJams } from './backing-chart.mjs';
+import { backingJams, backingProgressions } from './backing-chart.mjs';
 import { backingSlider, backingSwitch, backingTimeline } from './backing-controls.mjs';
 import { enableBackingMix } from './backing-mix.mjs';
 import { backingPreset } from './backing-styles.mjs';
@@ -67,7 +67,7 @@ function chartPreview(bars) {
     .join(' · ');
 }
 
-export function enableBackingTracks(getState, dropdowns) {
+export function enableBackingTracks(getState) {
   const el = (name) => document.getElementById('backing-' + name);
   const panel = el('tracks'),
     meter = levelMeter(el('meter'));
@@ -77,9 +77,11 @@ export function enableBackingTracks(getState, dropdowns) {
     play = el('play'),
     bpm = el('bpm'),
     volume = el('volume');
+  const jamTypes = ['song', 'one', 'two', 'dominant'];
   const strip = el('bars'),
     timeline = backingTimeline(el('progress'), select),
-    jamMenu = el('jam'),
+    jamGroup = el('harmony'),
+    jamSwitch = backingSwitch(jamGroup, jamTypes),
     progressions = el('progressions'),
     positions = backingSwitch(progressions),
     message = el('status');
@@ -116,6 +118,9 @@ export function enableBackingTracks(getState, dropdowns) {
   const practice = bandSettings(query, selection(getState()).scaleData, saved);
   style.value = practice.style;
   volume.value = practice.volume;
+  // Only a linked or resumed jam needs a Harmony switch. Keep it available
+  // for that session so the player can compare the jam with the full song.
+  let jamSession = practice.choices[practice.style].jam !== 'song';
   // Seed a style when it is first chosen, then keep its settings. A
   // scale change during a song must never silently change the groove or BPM.
   const choices = practice.choices;
@@ -145,33 +150,23 @@ export function enableBackingTracks(getState, dropdowns) {
   const chosen = () => queued ?? preset();
   const chartFor = ({ jam, take }) => jams[jam][take] ?? jams[jam][0];
 
-  dropdowns.register(
-    jamMenu,
-    'backing-jam-label',
-    () => {
-      const { jam, take } = chosen();
-      return Object.keys(jams).map((value) => {
-        const { bars } = chartFor({ jam: value, take });
-        return {
-          value,
-          label: labels().backingJams[value],
-          detail: chartPreview(bars),
-          selected: value === jam,
-        };
-      });
-    },
-    (jam) => chooseChart(jam, chosen().take),
-  );
-
   // The controls reflect the requested chart. The chord and fretboard
   // keep following the audible chart until the band reaches the next bar.
   function showChoices() {
     const { jam, take } = chosen();
     const charts = jams[jam];
     const t = labels();
-    jamMenu.hidden = !jams.one;
-    el('jam-value').textContent = t.backingJams[jam];
-    jamMenu.setAttribute('aria-busy', String(Boolean(queued)));
+    jamGroup.hidden = !jamSession || !jams.one;
+    for (const value of jamTypes) {
+      const chart = jams[value] && chartFor({ jam: value, take });
+      jamSwitch.label(
+        value,
+        chart && t.backingJams[value],
+        chart && chartPreview(chart.bars),
+      );
+    }
+    jamSwitch.select(jam);
+    jamGroup.setAttribute('aria-busy', String(Boolean(queued)));
     progressions.hidden = charts.length === 1;
     if (!progressions.hidden) {
       charts.forEach(({ bars, preview }, index) => {
@@ -224,17 +219,20 @@ export function enableBackingTracks(getState, dropdowns) {
     play.classList.toggle('loading', pending);
     panel.classList.toggle('playing', Boolean(transport));
     if (!transport) meter.reset();
-    message.hidden = !failed && !pending;
     loading.hidden = !pending;
-    message.textContent = failed ? t.backingFailed : pending ? t.backingLoading : '';
+    const status = failed ? t.backingFailed : pending ? t.backingLoading : '';
+    message.hidden = !status && !queued;
+    message.textContent = queued ? t.backingNextBar : status;
     message.classList.toggle('error', failed);
-    el('context').hidden = failed || pending;
+    el('context').hidden = !message.hidden;
+    el('section').hidden = !transport || Boolean(queued);
   }
 
   function showProgress() {
     const t = labels();
     const section = timeline.show(current, pass, currentBeat, score.bars.length, t);
-    el('section').textContent = queued ? t.backingNextBar : section;
+    const label = el('section');
+    if (label.textContent !== section) label.textContent = section;
   }
   function cue() {
     const t = labels();
@@ -529,8 +527,13 @@ export function enableBackingTracks(getState, dropdowns) {
       // Keep the choice for its original style and rebuild its pitches.
       if (queued) setChart(queued);
       queued = null;
-      jams = backingJams(state, style.value);
-      if (!Object.hasOwn(jams, preset().jam)) preset().jam = 'song';
+      jams = jamSession
+        ? backingJams(state, style.value)
+        : { song: backingProgressions(state, style.value) };
+      if (!Object.hasOwn(jams, preset().jam)) {
+        preset().jam = 'song';
+        if (!score) jamSession = false;
+      }
       harmony = key;
     }
     showChoices();
@@ -569,7 +572,7 @@ export function enableBackingTracks(getState, dropdowns) {
     const scheduled = transport.cancelTake();
     queued = sameChart(scheduled, next) && sameChart(preset(), next) ? null : next;
     showChoices();
-    cue();
+    renderPlay();
     remember();
     if (sameChart(scheduled, next)) return;
     try {
@@ -594,6 +597,9 @@ export function enableBackingTracks(getState, dropdowns) {
       if (queued === next) failure(error);
     }
   }
+  jamGroup.addEventListener('change', ({ target }) => {
+    chooseChart(target.value, chosen().take);
+  });
   progressions.addEventListener('change', ({ target }) => {
     chooseChart(chosen().jam, Number(target.value));
   });

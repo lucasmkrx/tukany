@@ -38,7 +38,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: 'How do I practice a scale with a backing track?',
         answer:
-          'Under Backing track, open “Song” and choose “1 chord” to try a phrase or “2 chords” to hear it over a change. Press Play and aim for the chord root circled on the fretboard. The bass line is muted by default for bass players. Open “Volume” to adjust drums, bass and chords.',
+          'Under “Progression”, choose a chord sequence and press “Play backing track”. As each chord changes, try landing on the root circled on the fretboard. The bass line is muted by default for bass players. Open “Volume” to adjust drums, bass and chords.',
       },
       {
         id: 'downloads',
@@ -105,7 +105,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: 'Como praticar uma escala com acompanhamento?',
         answer:
-          'Em Acompanhamento, abra “Música” e escolha “1 acorde” para testar uma frase ou “2 acordes” para ouvir como ela soa na troca. Inicie a reprodução e tente tocar a fundamental marcada com um círculo no braço. Para baixistas, a linha de baixo vem silenciada por padrão. Em “Volume”, ajuste a bateria, o baixo e os acordes.',
+          'Em “Progressão”, escolha uma sequência de acordes e pressione “Tocar acompanhamento”. A cada troca de acorde, tente tocar a fundamental marcada com um círculo no braço. Para baixistas, a linha de baixo vem silenciada por padrão. Em “Volume”, ajuste a bateria, o baixo e os acordes.',
       },
       {
         id: 'downloads',
@@ -172,7 +172,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: '¿Cómo practico una escala con acompañamiento?',
         answer:
-          'En Acompañamiento, abre «Canción» y elige «1 acorde» para probar una frase o «2 acordes» para oír cómo suena con el cambio. Inicia la reproducción e intenta tocar la fundamental marcada con un círculo en el diapasón. Para los bajistas, la línea de bajo está silenciada por defecto. En «Volumen», ajusta la batería, el bajo y los acordes.',
+          'En «Progresión», elige una secuencia de acordes y pulsa «Reproducir acompañamiento». En cada cambio de acorde, intenta tocar la fundamental marcada con un círculo en el diapasón. Para los bajistas, la línea de bajo está silenciada por defecto. En «Volumen», ajusta la batería, el bajo y los acordes.',
       },
       {
         id: 'downloads',
@@ -240,7 +240,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: 'Come posso esercitarmi su una scala con una base musicale?',
         answer:
-          'In Base musicale apri «Brano» e scegli «1 accordo» per provare una frase o «2 accordi» per sentirla al cambio di accordo. Avvia la riproduzione e prova a suonare la fondamentale cerchiata sulla tastiera. Per chi suona il basso, la linea di basso è disattivata di default. In «Volume» regola batteria, basso e accordi.',
+          'In «Progressione» scegli una sequenza di accordi e premi «Riproduci la base». A ogni cambio di accordo prova a suonare la fondamentale cerchiata sulla tastiera. Per chi suona il basso, la linea di basso è disattivata di default. In «Volume» regola batteria, basso e accordi.',
       },
       {
         id: 'downloads',
@@ -308,7 +308,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: 'Comment travailler une gamme avec un accompagnement ?',
         answer:
-          'Dans Accompagnement, ouvrez « Morceau » et choisissez « 1 accord » pour essayer une phrase ou « 2 accords » pour l’entendre sur un changement d’accord. Lancez la lecture et visez la fondamentale entourée sur le manche. Pour les bassistes, la ligne de basse est coupée par défaut. Dans « Volume », réglez la batterie, la basse et les accords.',
+          'Dans « Progression », choisissez une suite d’accords et appuyez sur « Lire l’accompagnement ». À chaque changement d’accord, essayez de jouer la fondamentale entourée sur le manche. Pour les bassistes, la ligne de basse est coupée par défaut. Dans « Volume », réglez la batterie, la basse et les accords.',
       },
       {
         id: 'downloads',
@@ -377,7 +377,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: 'Wie übe ich eine Tonleiter mit Begleitung?',
         answer:
-          'Öffne unter Begleitung das Menü „Song“. Wähle „1 Akkord“, um eine Phrase auszuprobieren, oder „2 Akkorde“, um sie beim Akkordwechsel zu hören. Starte die Wiedergabe und spiele den eingekreisten Akkordgrundton auf dem Griffbrett. Wenn du Bass spielst, ist die Basslinie standardmäßig stummgeschaltet. Unter „Lautstärke“ regelst du Schlagzeug, Bass und Akkorde.',
+          'Wähle unter „Akkordfolge“ eine Variante und drücke auf „Begleitung abspielen“. Versuche bei jedem Wechsel, den eingekreisten Akkordgrundton auf dem Griffbrett zu spielen. Wenn du Bass spielst, ist die Basslinie standardmäßig stummgeschaltet. Unter „Lautstärke“ regelst du Schlagzeug, Bass und Akkorde.',
       },
       {
         id: 'downloads',
@@ -445,7 +445,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: 'バッキングトラックに合わせてスケールを練習するには？',
         answer:
-          '「バッキングトラック」の「曲全体」を開き、フレーズを試すなら「1コード」、コードチェンジを練習するなら「2コード」を選びます。再生し、指板上で丸く囲まれたコードのルートを狙ってみましょう。楽器が「ベース」の場合、伴奏のベースは初期設定でミュートされます。「音量」でドラム、ベース、コードを個別に調整できます。',
+          '「コード進行」から一つ選び、「バッキングトラックを再生」を押します。コードが変わるたびに、指板上で丸く囲まれたコードのルートを狙ってみましょう。楽器が「ベース」の場合、伴奏のベースは初期設定でミュートされます。「音量」でドラム、ベース、コードを個別に調整できます。',
       },
       {
         id: 'downloads',
@@ -513,7 +513,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: '如何跟着伴奏练习音阶？',
         answer:
-          '在“伴奏”中打开“整曲”，选择“单和弦”试弹一段乐句，或选择“双和弦”练习跟随和弦变化。播放伴奏，试着用指板上圈出的和弦根音结束乐句。选择“贝斯”作为乐器时，伴奏中的贝斯默认静音。打开“音量”可分别调节鼓、贝斯和和弦的音量。',
+          '在“和弦进行”中选择一组和弦，点击“播放伴奏”。每次换和弦时，试着弹出指板上圈出的和弦根音。选择“贝斯”作为乐器时，伴奏中的贝斯默认静音。打开“音量”可分别调节鼓、贝斯和和弦的音量。',
       },
       {
         id: 'downloads',
@@ -580,7 +580,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: '반주에 맞춰 스케일을 연습하려면 어떻게 하나요?',
         answer:
-          '‘반주’에서 ‘곡 전체’를 여세요. 짧은 프레이즈를 연습하려면 ‘코드 1개’를, 코드 변화에 맞춰 연주하려면 ‘코드 2개’를 선택하세요. 반주를 재생하고 지판에 동그라미로 표시된 코드 근음을 짚어 보세요. 악기가 ‘베이스’이면 반주의 베이스 파트는 기본적으로 음소거됩니다. ‘음량’에서 드럼, 베이스, 코드의 음량을 따로 조절할 수 있습니다.',
+          '‘코드 진행’에서 원하는 진행을 선택하고 ‘반주 재생’을 누르세요. 코드 변화에 맞춰 지판에 동그라미로 표시된 코드 근음을 짚어 보세요. 악기가 ‘베이스’이면 반주의 베이스 파트는 기본적으로 음소거됩니다. ‘음량’에서 드럼, 베이스, 코드의 음량을 따로 조절할 수 있습니다.',
       },
       {
         id: 'downloads',
@@ -648,7 +648,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: 'Bagaimana cara berlatih tangga nada dengan iringan?',
         answer:
-          'Di bagian “Iringan”, buka “Lagu”. Pilih “1 akor” untuk mencoba sebuah frasa atau “2 akor” untuk mendengarnya saat akor berganti. Putar iringan dan coba mainkan nada dasar akor yang dilingkari di fretboard. Jika Anda memilih Bas, suara bas pengiring dinonaktifkan secara default. Buka “Volume” untuk mengatur drum, bas, dan akor.',
+          'Di bagian “Progresi”, pilih salah satu urutan akor lalu tekan “Putar iringan”. Setiap kali akor berganti, coba mainkan nada dasar akor yang dilingkari di fretboard. Jika Anda memilih Bas, suara bas pengiring dinonaktifkan secara default. Buka “Volume” untuk mengatur drum, bas, dan akor.',
       },
       {
         id: 'downloads',
@@ -716,7 +716,7 @@ export const discoveryCopy = {
         id: 'backing',
         question: 'Как играть гамму под аккомпанемент?',
         answer:
-          'В разделе «Аккомпанемент» откройте меню «Вся песня». Выберите «1 аккорд», чтобы разучить фразу, или «2 аккорда», чтобы услышать её при смене аккорда. Включите аккомпанемент и сыграйте основной тон аккорда, отмеченный кружком на грифе. Для басистов партия баса по умолчанию отключена. В меню «Громкость» настройте уровни ударных, баса и аккордов.',
+          'В разделе «Прогрессия» выберите последовательность аккордов и нажмите «Включить аккомпанемент». При каждой смене аккорда попробуйте сыграть его основной тон, отмеченный кружком на грифе. Для басистов партия баса по умолчанию отключена. В меню «Громкость» настройте уровни ударных, баса и аккордов.',
       },
       {
         id: 'downloads',
