@@ -662,6 +662,8 @@ test('a second explorer tab receives theme changes and clearing the preference r
 test('dark appearance keeps controls contained and preserves mirrored pattern geometry', async ({
   page,
 }) => {
+  // All eleven locales load a fresh page and switch themes twice.
+  test.slow();
   await page.addInitScript(() => localStorage.setItem('scales.theme', 'dark'));
   for (const state of [
     { width: 320, lang: 'en', hand: 'right' },

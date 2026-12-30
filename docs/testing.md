@@ -24,9 +24,10 @@ npm run test:browser
 Playwright builds and serves `dist/` on port 4187. Run it after the Node
 suite finishes so the two builds do not replace each other’s files.
 The [GitHub Pages workflow](../.github/workflows/pages.yml) runs checks on
-pull requests, pushes to `main` and manual runs. It deploys passing builds
-from pushes and manual runs. Browser failures in CI retain traces,
-screenshots and an HTML report.
+pull requests, pushes to `main` and manual runs. Chromium, Firefox and
+WebKit run in parallel jobs. Deployment on pushes and manual runs waits
+for the build and all three browsers to pass. Each browser job retains
+traces, screenshots and an HTML report on failure.
 
 On macOS 27, if Playwright's Firefox exits with `Could not find profile folder`
 before opening the page, give the test run a temporary application data
